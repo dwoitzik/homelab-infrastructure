@@ -83,6 +83,10 @@ spec:
         deploymentMode: SingleBinary
         singleBinary:
           replicas: 1
+          # Migration window: the chart cannot scale to 0, so the pod is held
+          # Pending while its state is copied to the HDD export.
+          nodeSelector:
+            homelab/migration-hold: "true"
           # ADR-036: soft preference off vm-srv-k3s-11, which had
           # accumulated most of this cluster's stateful/heavy workload with
           # nothing steering new placements elsewhere.
@@ -96,8 +100,9 @@ spec:
                         operator: NotIn
                         values:
                           - vm-srv-k3s-11
+          # Static PV loki-storage-hdd (storage-nfs-hdd.yml), HDD not NVMe.
           persistence:
-            storageClass: nfs-client
+            storageClass: nfs-hdd
           resources:
             requests:
               cpu: 100m
