@@ -6,3 +6,7 @@ k3s_node_tuning_root_commit_seconds: 60
 # RAM cap for the volatile journal (/run/log/journal); a few hours of k3s logs
 # on the server node, more on the workers. Loki holds the long history.
 k3s_node_tuning_journal_runtime_max_use: 128M
+
+# Extra data disks (zvols on the archive HDD, attached by pve_host_mounts),
+# formatted once and mounted for static local PVs. Set per host.
+k3s_node_tuning_data_disks: []
