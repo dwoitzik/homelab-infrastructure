@@ -33,17 +33,18 @@
     state: directory
     mode: '0755'
 
-- name: Cap and persist journald storage
+# The journal stays in RAM: Alloy ships it to Loki (job="node/journal"), so a
+# crashed node's logs up to the last push survive there, not on the NVMe.
+- name: Keep the journal in RAM only, capped
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/write-reduction.conf
     mode: '0644'
     content: |
       [Journal]
-      Storage=persistent
+      Storage=volatile
       Compress=yes
-      SystemMaxUse=150M
-      SystemMaxFileSize=15M
-      MaxRetentionSec=2week
+      RuntimeMaxUse={{ k3s_node_tuning_journal_runtime_max_use }}
+      RuntimeMaxFileSize=16M
   notify: Restart journald
 
 # 2026-08-13: real bug found and fixed live during disaster recovery, closing
