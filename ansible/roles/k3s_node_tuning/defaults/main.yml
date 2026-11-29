@@ -2,3 +2,7 @@
 # ext4 journal commit interval for the root filesystem (kernel default 5s).
 # kine and Postgres fsync what must be durable; this only batches the rest.
 k3s_node_tuning_root_commit_seconds: 60
+
+# RAM cap for the volatile journal (/run/log/journal); a few hours of k3s logs
+# on the server node, more on the workers. Loki holds the long history.
+k3s_node_tuning_journal_runtime_max_use: 128M
