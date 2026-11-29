@@ -15,3 +15,9 @@
     name: bazarr
     state: started
     restart: true
+
+- name: Restart nzbhydra2
+  community.docker.docker_container:
+    name: nzbhydra2
+    state: started
+    restart: true
