@@ -29,6 +29,13 @@ metadata:
   namespace: database
 spec:
   instances: 1
+  # Renewed every retryPeriodSeconds; the 2 s default made these Leases the
+  # largest source of k3s datastore writes (docs/HARDWARE.md, NVMe wear).
+  # Values are the upstream failover.md example; one instance, no replica waits.
+  primaryLease:
+    leaseDurationSeconds: 60
+    renewDeadlineSeconds: 40
+    retryPeriodSeconds: 15
   priorityClassName: node-pinned-stateful
   # Pinned so an operator upgrade never moves the cluster to a new default image or major.
   # trixie: same glibc as the Pi standby (ADR-030) that streams from this cluster.

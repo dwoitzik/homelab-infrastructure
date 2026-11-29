@@ -14,6 +14,13 @@ spec:
   # via database contents matching the Phase 1 EVIDENCE.md record), then
   # un-hibernated. Real recovered data, not a fresh-empty cluster.
   instances: 1
+  # Renewed every retryPeriodSeconds; the 2 s default made these Leases the
+  # largest source of k3s datastore writes (docs/HARDWARE.md, NVMe wear).
+  # Values are the upstream failover.md example; one instance, no replica waits.
+  primaryLease:
+    leaseDurationSeconds: 60
+    renewDeadlineSeconds: 40
+    retryPeriodSeconds: 15
   priorityClassName: node-pinned-stateful
   # Pinned so an operator upgrade never moves the cluster to a new default image or major.
   imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie@sha256:14f7842047c843a1a055024c0ba63a8740b08f886ab3fc2e1d2bb87af0988b67
