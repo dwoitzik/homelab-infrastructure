@@ -139,7 +139,9 @@ metadata:
   name: firefly-iii-cron
   namespace: apps
 spec:
-  schedule: "*/5 * * * *"
+  # Upstream runs it once a day (docs: how-to/firefly-iii/advanced/cron); its
+  # jobs are daily. Every 5 min was 288 pods/day of datastore and disk writes.
+  schedule: "0 3 * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 1
