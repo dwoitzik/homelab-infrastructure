@@ -551,6 +551,21 @@
     regexp: '^  proxyIgnoreLocal: false'
     replace: '  proxyIgnoreLocal: true'
 
+# NZBHydra2 H2 write batching. Defaults (500 ms write delay, 1 s retention)
+# rewrite ~100 MiB of the H2 file per search, ~30 GB/day on the worn NVMe.
+# Values from theotherp/nzbhydra2#582; read at startup.
+- name: Batch NZBHydra2 database writes
+  ansible.builtin.replace:
+    path: "{{ media_acquisition_base_dir }}/nzbhydra2/config/nzbhydra.yml"
+    regexp: '^  {{ item.key }}: \d+$'
+    replace: '  {{ item.key }}: {{ item.value }}'
+  loop:
+    - {key: databaseWriteDelay, value: 20000}
+    - {key: databaseRetentionTime, value: 45000}
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart nzbhydra2
+
 # ── Jellyseerr: point at local Docker services ────────────────────
 # Jellyseerr settings.json stores Sonarr/Radarr hostnames which initially
 # point at the old Kubernetes service DNS. Update them to use Docker
