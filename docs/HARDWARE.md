@@ -262,6 +262,92 @@ stores the control-plane series duplicated by the kubelet scrape; retention stay
   `zfs_vdev_async_write_max_active` — see `ansible/roles/pve_power/defaults/
   main.yml`). No further headroom identified without diminishing returns.
 
+### Write-rate reduction, second pass (2026-11-29, 88% used)
+
+SMART over the 21 days before this pass: 81% to 88% for 3.6 TB written, about
+0.52 TB per percentage point and 0.33 points per day. Host writes averaged
+178 GB/day over 7 days (`node_disk_written_bytes_total` from node-exporter-pve).
+
+**Method.** `scripts/nvme-write-sample.sh` (per device-mapper LV on the host,
+plus kine rows per key) for before/after windows; `/proc/<pid>/io` write_bytes
+inside the guests; cgroup `io.stat` per container on the host for LXC Docker
+workloads; Prometheus `rate(...[24h|7d])` for the long averages. Short windows
+are noisy (bursty writers), so every number below names its window.
+
+**Where it went (7-day average, GB/day):** k3s server VM root 45 (kine 33,
+Garage metadata runs on its own disk), media-acq CT 34 (NZBHydra2's H2 file
+30), claude-agent CT 19, Garage metadata disk 13, worker VMs 15 + 11,
+NFS server data LV 11 (Prometheus, Loki WAL, app DBs), games CT 6, swap 5,
+host root 4.
+
+**Changed (one PR each):**
+
+| Change | Measured effect |
+| --- | --- |
+| CNPG `spec.primaryLease` 60/40/15 s (#1369), clusters restarted | 5 Leases from 28.9k to 5.8k writes/day each |
+| CNPG operator and barman plugin without leader election (#1370, #1374) | 2 Leases from 28.9k/day each to 0 |
+| Velero `--backup-sync-period=1h` (#1371) | 2 BSL status patches/min to 2/h |
+| Loki `chunk_idle_period: 2h`, `compaction_interval: 1h` (#1372) | Loki PutObject about 3.1k to about 1.6k/day (first hour) |
+| Firefly III cron daily (#1373) | 288 Jobs/Pods per day to 1 |
+| NZBHydra2 H2 `WRITE_DELAY=20000`, `RETENTION_TIME=45000` (#1375) | about 145 MB to about 49 MB per search; 29.7 to 9.0 GB/day (47 min after restart) |
+| Six unused apiserver histogram families dropped (#1376) | about 24k of 170k Prometheus head series |
+| `LogLevelMax=notice` on the 30 s LXC memory metrics unit (#1377) | 348 host journal lines/h to 0 |
+| postfix alias map rebuilt (#1378) | 91 deferred cron mails no longer retried and logged |
+
+kine rows: 422k/day before (10-minute sample), 160k/day after (20 minutes).
+k3s server write_bytes: 32.5 GB/day before, 17.9 and 15.6 GB/day in two windows
+after. `vm-211-disk-0` on the host: 45 GB/day (7 days) before, 30 to 33 GB/day
+in the after windows.
+
+**Projection.** Short windows swing by tens of GB/day (Hydra searches, the
+claude-agent updater, Garage bursts at backup time), so the honest estimate is
+by source: about 15 GB/day less from kine, about 20 less from NZBHydra2, a few
+from Loki/Garage and the rest, so roughly 140 GB/day instead of 178. At the
+measured 0.52 TB per point, the 12 points left to 100% are about 6.2 TB: about
+35 days at the old rate, about 44 days at 140 GB/day, about 51 days if the
+claude-agent updater loop below is also fixed. Re-check with
+`rate(node_disk_written_bytes_total{device="nvme0n1"}[7d])` a week after this
+pass. `percentage_used` passing 100 is a rated-endurance mark, not a hard
+failure point, but this drive is unbranded and the replacement trigger above
+still applies.
+
+**Investigated, deliberately not changed:**
+
+- **ArgoCD "APPLY" churn.** The 20k APPLY requests/day are `dry_run="All"`
+  (server-side diff), which never reach the datastore. ArgoCD Application status
+  patches were under 300 kine rows/day per app. Nothing to fix.
+- **Velero Schedule PATCHes every minute.** No-op patches; they produce no kine rows.
+- **kine/SQLite DSN tuning** (`_synchronous=NORMAL` etc.). It would not reduce bytes
+  written (WAL frames are the same), only fsync count, and it trades the last
+  commits on power loss on a host with a documented history of hard resets. kine
+  does not document it as supported. Not worth risking the datastore.
+- **CNPG `checkpoint_timeout`/`max_wal_size`.** `pg_stat_checkpointer` shows about
+  15 MB/day of checkpoint buffer writes per cluster. The roughly 0.9 GB/day per
+  busy cluster comes from `archive_timeout: 30min`: a forced WAL switch writes out
+  the rest of the 16 MB segment (48/day). Raising it would cut about 1.3 GB/day
+  in total but stretch the archive RPO exactly while this disk is the likely thing
+  to fail; kept at 30 min. Segments are recycled, so `wal_init_zero` changes nothing.
+- **journald `Storage=volatile` in the k3s VMs.** Node journals are not shipped to
+  Loki, so volatile storage would lose the logs needed after a crash. About 60% of
+  k3s's journal lines on vm-srv-k3s-11 are one repeating `Failed to watch
+  *v1.PartialObjectMetadata ... could not find the requested resource` error, which
+  started 2026-11-26 19:44 (Kyverno 1.20 / Velero 1.18 upgrades) and comes from a
+  metadata informer for an API that is no longer served; every currently served
+  resource lists fine. The next k3s restart (nightly upgrade) clears it.
+- **Uptime Kuma** (3 GB/day, SQLite on local-path): 32 monitors at 60 s. Less
+  frequent checks would trade detection latency; left as is.
+- **Prometheus on NFS**: beyond the dropped series, retention and scrape intervals
+  stay. Moving its TSDB to the Pi SSD is the open roadmap item.
+
+**Biggest remaining lever, not changed here:** ct-srv-claude-agent (CT 100)
+writes about 505 MB every 30 minutes (about 20 GB/day, 11% of the total). Its
+long-running `claude --continue` session is on an older version than the
+installed one, so the auto-updater reinstalls the same npm package (400 MB
+binary) every 30 minutes (`.last-update-result.json`: 2.1.303 to 2.1.332,
+"success", every run). The fix is `DISABLE_AUTOUPDATER=1` in that CT's Claude
+settings plus a scheduled update and session restart; the CT is not managed by
+this repo, so it is left to the owner.
+
 **Honesty note on the earlier Section G right-sizing pass**: that work
 (`feat/section-g-right-sizing`) bumped four Kubernetes pod memory *requests* --
 a scheduling hint inside the k3s guests, not a change to actual memory consumption,
