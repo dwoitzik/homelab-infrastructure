@@ -164,6 +164,14 @@ these usually point at storage that's physically independent of the k3s cluster'
 lifecycle and may not need restoring at all — check what the PV actually points at
 before assuming a restore is needed.
 
+Monitoring state is on the archive HDD (ADR-089). A rebuilt `ct-srv-nfs-01` needs
+`pct set 220 -mp3 /mnt/k8s-monitoring,mp=/archive-k8s-monitoring` before the
+`nfs_server` role runs (it fails when an extra export is not mounted); a rebuilt
+vm-srv-k3s-13 gets the Uptime Kuma zvol back from `site.yml --limit pve-mgmt-01`
+(attach) and `--limit vm-srv-k3s-13` (format if blank, mount). Losing the `archive` pool
+loses Prometheus history, Loki's local index cache and Kuma's database together with
+PBS and Garage.
+
 If the Immich library itself is lost, its daily hard-link snapshots live on rpi-srv-02
 under `/mnt/ssd/immich-library/snapshots/<date>/` (role `immich_library_backup`). Copy the
 newest snapshot back to the library path, start Immich, then run the thumbnail and video

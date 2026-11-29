@@ -11,6 +11,21 @@ mostly kube-prometheus-stack's stock imports (some, like the AIX/macOS Node Expo
 ones, are irrelevant to this all-Linux homelab), not yet curated down to a small
 useful set. Tracked as open follow-up work, not fixed as of this README.
 
+## Storage
+
+Prometheus's TSDB (30 days, `retentionSize` 12 GiB) and Loki's local state (WAL, TSDB
+index cache, compactor; chunks are in Garage) are on the `nfs-hdd` StorageClass in
+`storage-nfs-hdd.yml`: static PVs on CT220's `/archive-k8s-monitoring`, a ZFS dataset on
+the archive HDD, not the boot NVMe (ADR-089). Grafana stays on `local-path`; Uptime
+Kuma has its own HDD zvol (`kubernetes/apps/uptime-kuma/README.md`).
+
+Changing either `volumeClaimTemplates` storage class is not an in-place edit: the
+Prometheus operator recreates its StatefulSet by itself, Loki's needs
+`kubectl delete sts loki --cascade=orphan` after the sync is rejected. Data moves need
+the workload stopped (Prometheus `replicas: 0`; the Loki chart forces at least one
+replica, so hold the pod Pending with a nodeSelector no node has), a copy, and the old
+claim deleted so the template claim binds to the new PV.
+
 ## k3s-specific tuning (don't "correct" these back to kubeadm defaults)
 
 `kubeControllerManager`/`kubeScheduler` are disabled in `application.yml`. k3s bundles
