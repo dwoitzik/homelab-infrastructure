@@ -71,6 +71,50 @@
 # service restart (`systemctl restart k3s` / `k3s-agent`) is required to pick
 # it up, not automated here since that's a control-plane-affecting action
 # that deserves the same deliberate-restart caution as any other node change.
+- name: Create ext4 on blank data disks
+  community.general.filesystem:
+    dev: "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_{{ item.serial }}"
+    fstype: ext4
+    opts: "-L {{ item.label }}"
+  loop: "{{ k3s_node_tuning_data_disks }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: Check which data disk mount points are mounted
+  ansible.builtin.command:
+    argv: [mountpoint, -q, "{{ item.path }}"]
+  register: k3s_node_tuning_data_disk_mounted
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  loop: "{{ k3s_node_tuning_data_disks }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+# Immutable while unmounted: if the disk is missing at boot, the app fails
+# instead of starting on an empty directory on the root disk.
+- name: Create the data disk mount points, immutable while unmounted
+  ansible.builtin.file:
+    path: "{{ item.item.path }}"
+    state: directory
+    mode: "0755"
+    attributes: "+i"
+  loop: "{{ k3s_node_tuning_data_disk_mounted.results }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+  when: item.rc != 0
+
+- name: Mount the data disks
+  ansible.posix.mount:
+    path: "{{ item.path }}"
+    src: "LABEL={{ item.label }}"
+    fstype: ext4
+    opts: noatime,nofail,x-systemd.device-timeout=30s
+    state: mounted
+  loop: "{{ k3s_node_tuning_data_disks }}"
+  loop_control:
+    label: "{{ item.path }}"
+
 - name: Ensure /etc/rancher/k3s directory exists
   ansible.builtin.file:
     path: /etc/rancher/k3s

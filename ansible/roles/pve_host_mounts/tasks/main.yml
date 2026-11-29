@@ -35,3 +35,39 @@
   loop: "{{ pve_host_mounts_datasets }}"
   loop_control:
     label: "{{ item.mountpoint }}"
+
+- name: Ensure VM data zvols exist
+  community.general.zfs:
+    name: "{{ item.zvol }}"
+    state: present
+    extra_zfs_properties:
+      volsize: "{{ item.size }}"
+      compression: lz4
+  loop: "{{ pve_host_mounts_vm_disks }}"
+  loop_control:
+    label: "{{ item.zvol }}"
+
+- name: Read the configs of VMs that get a data zvol
+  ansible.builtin.command:
+    argv: [qm, config, "{{ item.vmid }}"]
+  register: pve_host_mounts_vm_configs
+  changed_when: false
+  check_mode: false
+  loop: "{{ pve_host_mounts_vm_disks }}"
+  loop_control:
+    label: "{{ item.vmid }}"
+
+# Hotplugged into the running VM; the serial gives the guest a stable by-id path.
+- name: Attach data zvols to their VMs
+  ansible.builtin.command:
+    argv:
+      - qm
+      - set
+      - "{{ item.item.vmid }}"
+      - "--{{ item.item.slot }}"
+      - "/dev/zvol/{{ item.item.zvol }},backup=0,cache=none,discard=on,serial={{ item.item.serial }}"
+  loop: "{{ pve_host_mounts_vm_configs.results }}"
+  loop_control:
+    label: "{{ item.item.vmid }} {{ item.item.slot }}"
+  when: item.stdout_lines | select('match', item.item.slot ~ ':') | list | length == 0
+  changed_when: true
