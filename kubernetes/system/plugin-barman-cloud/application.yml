@@ -17,6 +17,10 @@ spec:
           - key: node-role.kubernetes.io/control-plane
             operator: Exists
             effect: NoSchedule
+        # Single replica on Recreate (chart default): the lease is only a Lease
+        # write every 2 s. Later flag overrides the chart's --leader-elect.
+        additionalArgs:
+          - --leader-elect=false
         resources:
           requests:
             cpu: 10m
