@@ -17,11 +17,11 @@ spec:
           auth_enabled: false
           commonConfig:
             replication_factor: 1
-          # Few, quiet streams: short chunk lifetimes meant one tiny Garage
-          # object per stream every 30 min. A longer WAL checkpoint keeps the
-          # bigger in-memory chunks from being rewritten every 5 min instead.
+          # Few, quiet streams: every Garage object is a metadata write on the
+          # worn NVMe. Idle period = max age, so chunks flush only when full or
+          # 2h old (still inside the 3h query_ingesters_within window).
           ingester:
-            chunk_idle_period: 30m
+            chunk_idle_period: 2h
             max_chunk_age: 2h
             chunk_target_size: 1572864
             wal:
@@ -29,7 +29,9 @@ spec:
               checkpoint_duration: 15m
           compactor:
             working_directory: /var/loki/compactor
-            compaction_interval: 10m
+            # Each run re-uploads and deletes the day's index; hourly is plenty
+            # at this volume.
+            compaction_interval: 1h
             retention_enabled: true
             retention_delete_delay: 2h
             retention_delete_worker_count: 150
