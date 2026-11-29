@@ -31,12 +31,16 @@ spec:
             INHERITED_ANNOTATIONS: app.kubernetes.io/*
             INHERITED_LABELS: app.kubernetes.io/*
         # Single replica: the lease is only a Lease write every 2 s and a restart
-        # on apiserver stalls. Later flag overrides the chart's --leader-elect;
-        # Recreate keeps two operators from overlapping.
+        # on apiserver stalls. Later flag overrides the chart's --leader-elect.
         additionalArgs:
           - --leader-elect=false
+        # Recreate semantics without the type switch: an old Helm field owner
+        # keeps rollingUpdate set, which SSA cannot drop. No surge, no overlap.
         updateStrategy:
-          type: Recreate
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
   destination:
     server: https://kubernetes.default.svc
     namespace: cnpg-system
