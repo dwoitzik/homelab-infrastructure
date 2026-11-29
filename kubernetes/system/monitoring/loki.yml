@@ -243,6 +243,16 @@ spec:
                 hostPath:
                   path: /var/lib/alloy
                   type: DirectoryOrCreate
+              # Node journals live here once journald runs with Storage=volatile.
+              - name: run-journal
+                hostPath:
+                  path: /run/log/journal
+                  type: DirectoryOrCreate
+              # sd_journal only opens journal files of the local machine-id.
+              - name: machine-id
+                hostPath:
+                  path: /etc/machine-id
+                  type: File
         serviceMonitor:
           enabled: true
           additionalLabels:
@@ -256,6 +266,12 @@ spec:
             extra:
               - name: alloy-data
                 mountPath: /var/lib/alloy
+              - name: run-journal
+                mountPath: /run/log/journal
+                readOnly: true
+              - name: machine-id
+                mountPath: /etc/machine-id
+                readOnly: true
           extraEnv:
             - name: NODE_NAME
               valueFrom:
@@ -368,6 +384,44 @@ spec:
 
               loki.process "pods" {
                 stage.cri {}
+                forward_to = [loki.write.default.receiver]
+              }
+
+              // Node journal (k3s, kubelet, containerd, kernel, sshd ...), read from
+              // /run/log/journal and /var/log/journal. The cursor is kept in storagePath.
+              loki.relabel "journal" {
+                forward_to = []
+                rule {
+                  source_labels = ["__journal__systemd_unit"]
+                  target_label  = "unit"
+                }
+                rule {
+                  source_labels = ["__journal__transport"]
+                  regex         = "kernel"
+                  replacement   = "kernel"
+                  target_label  = "unit"
+                }
+                rule {
+                  source_labels = ["__journal__hostname"]
+                  target_label  = "host"
+                }
+                rule {
+                  source_labels = ["__journal_priority_keyword"]
+                  target_label  = "level"
+                }
+                rule {
+                  source_labels = ["__journal_syslog_identifier"]
+                  target_label  = "syslog_identifier"
+                }
+              }
+
+              loki.source.journal "node" {
+                max_age       = "12h"
+                relabel_rules = loki.relabel.journal.rules
+                labels        = {
+                  job       = "node/journal",
+                  node_name = sys.env("NODE_NAME"),
+                }
                 forward_to = [loki.write.default.receiver]
               }
 
