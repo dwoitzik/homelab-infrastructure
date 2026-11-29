@@ -54,6 +54,10 @@ spec:
             # 4h default. The slowest healthy volume takes about 2 minutes.
             - --fs-backup-timeout=45m
             - --default-item-operation-timeout=45m
+            # Default 1m patches every BSL's lastSyncedTime each minute (datastore
+            # writes on the worn NVMe, R2 list calls). Sync only matters for restores
+            # of backups written by another cluster; a new BSL syncs at once.
+            - --backup-sync-period=1h
         initContainers:
           - name: velero-plugin-for-aws
             # ADR-038: v1.14.3+ is the first tagged release that omits the empty
