@@ -15,3 +15,15 @@ pve_host_mounts_datasets:
     owner: "101000"
     group: "101000"
     mode: "0777"
+  # Prometheus TSDB and Loki's local state, exported over NFS by ct-srv-nfs-01
+  # (pct mp3) to keep their writes off the boot NVMe. docs/HARDWARE.md.
+  - name: archive/k8s-monitoring
+    mountpoint: /mnt/k8s-monitoring
+    owner: root
+    group: root
+    mode: "0755"
+    properties:
+      quota: 60G
+      atime: "off"
+      compression: lz4
+      logbias: throughput
