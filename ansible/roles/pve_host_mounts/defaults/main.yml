@@ -23,7 +23,8 @@ pve_host_mounts_datasets:
     group: root
     mode: "0755"
     properties:
-      quota: 60G
+      # Bytes, as zfs get reports them; "60G" would show as a change every run.
+      quota: "64424509440"
       atime: "off"
       compression: lz4
       logbias: throughput
@@ -33,7 +34,7 @@ pve_host_mounts_datasets:
 # backup=0 because Velero's file-system backup covers the data.
 pve_host_mounts_vm_disks:
   - zvol: archive/k8s-uptime-kuma
-    size: 4G
+    size: "4294967296"  # bytes (4 GiB), see quota above
     vmid: 213
     slot: scsi1
     serial: uptime-kuma
