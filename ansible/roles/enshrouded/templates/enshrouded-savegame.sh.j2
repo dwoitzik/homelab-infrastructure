@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# seed:  fill the tmpfs savegame from the disk copy (before the server starts).
+# flush: copy the tmpfs savegame to disk, replacing the old copy atomically.
+set -euo pipefail
+
+live="{{ enshrouded_savegame_dir }}"
+disk="{{ enshrouded_savegame_disk_dir }}"
+user="{{ enshrouded_user }}"
+
+has_files() { [ -n "$(find "$1" -maxdepth 1 -type f -print -quit 2>/dev/null)" ]; }
+
+case "${1:-}" in
+  seed)
+    mountpoint -q "$live" || { echo "$live is not mounted" >&2; exit 1; }
+    if has_files "$live"; then
+      exit 0
+    fi
+    if has_files "$disk"; then
+      cp -a "$disk/." "$live/"
+      echo "seeded $live from $disk"
+    fi
+    chown "$user:$user" "$live"
+    ;;
+  flush)
+    mountpoint -q "$live" || { echo "$live is not mounted -- nothing to flush"; exit 0; }
+    # An empty tmpfs (failed seed, fresh mount) must never replace the world on disk.
+    if ! has_files "$live"; then
+      echo "no savegame in $live -- keeping $disk" >&2
+      exit 1
+    fi
+    # The server may write while we copy; retry until the copy matches.
+    for _ in 1 2 3 4 5; do
+      rm -rf "$disk.new"
+      cp -a "$live" "$disk.new"
+      if diff -rq "$live" "$disk.new" >/dev/null; then
+        sync -f "$disk.new"
+        rm -rf "$disk.old"
+        if [ -d "$disk" ]; then mv "$disk" "$disk.old"; fi
+        mv "$disk.new" "$disk"
+        rm -rf "$disk.old"
+        exit 0
+      fi
+      sleep 5
+    done
+    echo "savegame kept changing during the copy -- $disk left as it was" >&2
+    rm -rf "$disk.new"
+    exit 1
+    ;;
+  *)
+    echo "usage: $0 seed|flush" >&2
+    exit 2
+    ;;
+esac

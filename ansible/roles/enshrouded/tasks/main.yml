@@ -168,6 +168,106 @@
     - Reload systemd
     - Restart enshrouded
 
+# The live savegame moves to tmpfs once: stop the server, move the on-disk
+# savegame to the disk-copy path, mount tmpfs in its place. The service's
+# ExecStartPre seeds the tmpfs from the disk copy.
+- name: Look up the service user's uid and gid for the tmpfs mount options
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ enshrouded_user }}"
+
+- name: Name the savegame mount unit
+  ansible.builtin.set_fact:
+    enshrouded_savegame_mount_unit: >-
+      {{ enshrouded_savegame_dir | regex_replace('^/', '') | replace('/', '-') }}.mount
+    enshrouded_uid: "{{ ansible_facts.getent_passwd[enshrouded_user][1] }}"
+    enshrouded_gid: "{{ ansible_facts.getent_passwd[enshrouded_user][2] }}"
+
+- name: Deploy the savegame tmpfs script
+  ansible.builtin.template:
+    src: enshrouded-savegame.sh.j2
+    dest: "{{ enshrouded_savegame_script }}"
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Deploy the savegame tmpfs mount unit
+  ansible.builtin.template:
+    src: enshrouded-savegame.mount.j2
+    dest: "/etc/systemd/system/{{ enshrouded_savegame_mount_unit }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload systemd
+
+- name: Check whether the savegame is already on tmpfs
+  ansible.builtin.command:
+    argv: [findmnt, -n, -o, FSTYPE, "{{ enshrouded_savegame_dir }}"]
+  register: enshrouded_savegame_fstype
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Move the on-disk savegame aside and mount tmpfs over it
+  when: enshrouded_savegame_fstype.stdout != 'tmpfs'
+  block:
+    - name: Stop the server so the savegame is not written during the move
+      ansible.builtin.systemd_service:
+        name: enshrouded
+        state: stopped
+
+    - name: Move the savegame to the disk-copy path
+      ansible.builtin.command:
+        argv: [mv, "{{ enshrouded_savegame_dir }}", "{{ enshrouded_savegame_disk_dir }}"]
+        creates: "{{ enshrouded_savegame_disk_dir }}"
+        removes: "{{ enshrouded_savegame_dir }}"
+
+    - name: Create the empty savegame mount point
+      ansible.builtin.file:
+        path: "{{ enshrouded_savegame_dir }}"
+        state: directory
+        owner: "{{ enshrouded_user }}"
+        group: "{{ enshrouded_user }}"
+        mode: '0755'
+
+- name: Mount the savegame tmpfs
+  ansible.builtin.systemd_service:
+    name: "{{ enshrouded_savegame_mount_unit }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  # The unit files do not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Deploy the savegame flush service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - enshrouded-savegame-flush.service
+    - enshrouded-savegame-flush.timer
+  notify: Reload systemd
+
+- name: Enable the savegame flush timer
+  ansible.builtin.systemd_service:
+    name: enshrouded-savegame-flush.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  # The unit files do not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Start the server (seeds the tmpfs from the disk copy)
+  ansible.builtin.systemd_service:
+    name: enshrouded
+    enabled: true
+    state: started
+  # The unit files do not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"
+
 - name: Create the backup directory
   ansible.builtin.file:
     path: "{{ enshrouded_backup_dir }}"

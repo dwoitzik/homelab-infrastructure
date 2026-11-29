@@ -1,0 +1,12 @@
+[Unit]
+Description=tmpfs for the live Enshrouded savegame
+Before=enshrouded.service
+
+[Mount]
+What=tmpfs
+Where={{ enshrouded_savegame_dir }}
+Type=tmpfs
+Options=mode=0755,uid={{ enshrouded_uid }},gid={{ enshrouded_gid }},size={{ enshrouded_savegame_tmpfs_size }}
+
+[Install]
+WantedBy=local-fs.target
