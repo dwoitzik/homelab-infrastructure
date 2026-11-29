@@ -90,13 +90,20 @@ crash loops.
 - **Longhorn for k8s storage.** Its own replication traffic is additional sustained
   write load this drive can't absorb well, on top of being architecturally redundant on
   an effectively single-host topology anyway. Storage classes are `local-path`
-  (node-pinned, for small/latency-sensitive state) and `nfs-client` (for shared/larger
-  state, backed by the NFS server LXC, not this NVMe).
+  (node-pinned, for small/latency-sensitive state), `nfs-client` (shared/larger state,
+  served by the NFS server LXC from an LV on this same NVMe) and `nfs-hdd` (static PVs
+  on the archive HDD for monitoring state, ADR-089).
 
 **What's still allowed on this drive, deliberately:** SQLite-backed application state
-(Vaultwarden, Headscale, Garage metadata, Uptime Kuma, Mealie, Open WebUI) — these have
+(Vaultwarden, Headscale, Garage metadata, Mealie, Open WebUI) — these have
 a much lighter write pattern than etcd or ZFS's own metadata overhead, and moving them
-elsewhere wasn't justified by any measured problem.
+elsewhere wasn't justified by any measured problem. Uptime Kuma was on this list
+until it was measured at 3 GB/day; it moved to an archive-HDD zvol (ADR-089).
+
+**Deliberate exception to "no stateful PVs on USB storage":** Prometheus's TSDB, Loki's
+local state and Uptime Kuma's SQLite live on the archive HDD (ADR-089). Monitoring data
+is the one class whose loss affects no service, so NVMe wear outweighs HDD latency and
+the single-disk risk there. Everything else stays where it was.
 
 ## SSD wear tracking and replacement trigger
 
@@ -327,17 +334,19 @@ still applies.
   the rest of the 16 MB segment (48/day). Raising it would cut about 1.3 GB/day
   in total but stretch the archive RPO exactly while this disk is the likely thing
   to fail; kept at 30 min. Segments are recycled, so `wal_init_zero` changes nothing.
-- **journald `Storage=volatile` in the k3s VMs.** Node journals are not shipped to
-  Loki, so volatile storage would lose the logs needed after a crash. About 60% of
+- **journald `Storage=volatile` in the k3s VMs** (done in the third pass below, after
+  shipping the journals to Loki). Node journals were not shipped to
+  Loki, so volatile storage would have lost the logs needed after a crash. About 60% of
   k3s's journal lines on vm-srv-k3s-11 are one repeating `Failed to watch
   *v1.PartialObjectMetadata ... could not find the requested resource` error, which
   started 2026-11-26 19:44 (Kyverno 1.20 / Velero 1.18 upgrades) and comes from a
   metadata informer for an API that is no longer served; every currently served
   resource lists fine. The next k3s restart (nightly upgrade) clears it.
 - **Uptime Kuma** (3 GB/day, SQLite on local-path): 32 monitors at 60 s. Less
-  frequent checks would trade detection latency; left as is.
+  frequent checks would trade detection latency; left as is (moved to the HDD in the
+  third pass instead).
 - **Prometheus on NFS**: beyond the dropped series, retention and scrape intervals
-  stay. Moving its TSDB to the Pi SSD is the open roadmap item.
+  stay (its TSDB moved to the archive HDD in the third pass).
 
 **Biggest remaining lever, not changed here:** ct-srv-claude-agent (CT 100)
 writes about 505 MB every 30 minutes (about 20 GB/day, 11% of the total). Its
@@ -346,7 +355,59 @@ installed one, so the auto-updater reinstalls the same npm package (400 MB
 binary) every 30 minutes (`.last-update-result.json`: 2.1.303 to 2.1.332,
 "success", every run). The fix is `DISABLE_AUTOUPDATER=1` in that CT's Claude
 settings plus a scheduled update and session restart; the CT is not managed by
-this repo, so it is left to the owner.
+this repo, so it is left to the owner. (Third pass: the owner retired the agents
+and the CT is stopped.)
+
+### Write-rate reduction, third pass (2026-11-29, 88% used)
+
+Four cuts the owner approved, same method as the second pass
+(`scripts/nvme-write-sample.sh`, `/proc/<pid>/io`, cgroup `io.stat`, Prometheus
+`rate(node_disk_written_bytes_total[...])`). Host NVMe before: 169 GB/day (24 h),
+178 GB/day (7 d).
+
+| Change | PR | Before | After |
+| --- | --- | --- | --- |
+| ct-srv-claude-agent (CT 100) stopped, `onboot: 0` (not in Terraform; still in the nightly vzdump, a stopped CT backs up in stop mode, tested) | docs only | `vm-100-disk-0` 19.5 GB/day (7 d), 20 GB/day in the 12 h before the stop | 0 |
+| Enshrouded live savegame on tmpfs, flushed to disk every 30 min and on stop (the server saves about once a minute with nobody online and has no interval setting) | #1381 | `enshrouded_server.exe` 3.3 GB/day; `vm-302-disk-0` 5.6 GB/day (24 h) | about 0.1 GB/day of flushes; `vm-302-disk-0` 2.3 to 2.4 GB/day (30 to 45 min) |
+| Prometheus TSDB and Loki state to the archive HDD (`nfs-hdd`, ADR-089) | #1383, #1384, #1385 | Prometheus 5.2 GB/day, Loki about 1 GB/day (`write_bytes`); `vm-220-disk-1` 11.7 GB/day (24 h) | `vm-220-disk-1` 2.6 to 2.7 GB/day (30 to 45 min) |
+| Uptime Kuma SQLite to an archive-HDD zvol (ADR-089) | #1386, #1388, #1389, #1390 | 3.0 GB/day (cgroup `io.stat`, 47 h) on `vm-213-disk-0` | 0 on the NVMe (`io.stat` sda wbytes 0, sdb 2.5 GB/day) |
+| k3s node journals shipped to Loki by Alloy, then journald `Storage=volatile`, `RuntimeMaxUse=128M` | #1380, #1382 | journald `write_bytes` 2.1 GB/day (k3s-11 1.13, k3s-12 0.53, k3s-13 0.41) | no writes to `/var/log/journal` |
+
+Journal shipping was checked before anything went volatile: `{job="node/journal"}`
+carries `host`, `unit` (kernel lines `unit="kernel"`), `level` and
+`syslog_identifier`, and per-minute line counts in Loki matched `journalctl` on each
+node, including across the Loki restart of the storage move.
+
+Host NVMe after (all changes live, quiet evening hours): 80 GB/day over 30 minutes,
+77 GB/day over 45 minutes (`vm-213-disk-0` 4.7 to 7.7, `vm-212-disk-0` 6.6,
+`vm-211-disk-0` 25.5, Garage metadata `vm-211-disk-1` 14.6 to 19.8, media-acq 7.1).
+The same 30-minute sample before the changes read 274 GB/day, but 137 of that was one
+Garage metadata burst, so the short windows are not a fair pair. Summing the measured
+sources gives about 37 GB/day removed: from 169 to roughly 130 GB/day as a 24-hour
+average.
+
+**Projection.** 12 points left at 0.52 TB per point is about 6.2 TB: about 48 days at
+130 GB/day, about 37 days at the old 169, and about 78 days if the 80 GB/day evening
+rate held all day (it will not, daytime has Hydra searches and backups). Re-check
+`rate(node_disk_written_bytes_total{device="nvme0n1"}[7d])` on 2026-12-06.
+
+**Not done, with reason:**
+
+- **Journals of the Proxmox host and the LXCs.** journald `write_bytes` per day: host
+  0.11, CT 302 0.33 (mostly Enshrouded's stdout, which duplicates its own log file),
+  CT 201 0.21, the other LXCs 0.01 to 0.1 each, about 1 GB/day in total. Only CT 200,
+  205, 301 and 302 run a log shipper (Promtail, `monitoring_agent`, shared with the
+  Raspberry Pis); the host and five LXCs have none. Not cheap for about 1 GB/day.
+- **Enshrouded update check every 15 minutes.** One run writes about 86 KB (SteamCMD
+  logs and app info), about 8 MB/day. Left alone.
+- **Old Prometheus and Loki volumes.** PVs `pvc-60079a83…` and `pvc-86d3eae7…`
+  (`nfs-client`, `Retain`) are `Released` and still hold the pre-move data on
+  `vm-220-disk-1` as the rollback copy. They cost no writes; delete them
+  (`kubectl delete pv` plus the directories under `/nfs-data/k8s-general/monitoring/`)
+  once the HDD copies have run a week.
+- **Biggest remaining sources:** k3s server root (kine) about 25 to 45 GB/day,
+  Garage metadata 13 GB/day average with bursts above 100, media-acq 7 to 30 GB/day
+  (NZBHydra2 searches).
 
 **Honesty note on the earlier Section G right-sizing pass**: that work
 (`feat/section-g-right-sizing`) bumped four Kubernetes pod memory *requests* --

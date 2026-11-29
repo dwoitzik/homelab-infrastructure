@@ -1,19 +1,30 @@
 # Uptime Kuma
 
-Uptime/status monitoring.
+Uptime/status monitoring (32 active HTTP monitors, status.woitzik.dev behind Authelia).
 
 ## Storage
 
-Single `local-path` PVC — SQLite database of monitors, check history, status pages.
+SQLite (`kuma.db`) on the static local PV `uptime-kuma-data-hdd`: an ext4 filesystem on
+the zvol `archive/k8s-uptime-kuma` (archive HDD), attached to vm-srv-k3s-13 as `scsi1` by
+`ansible/roles/pve_host_mounts` and mounted at `/mnt/uptime-kuma-hdd` by
+`ansible/roles/k3s_node_tuning` (`host_vars/vm-srv-k3s-13.yml`). It moved off the boot
+NVMe because it wrote about 3 GB/day there; NFS is no option for SQLite. See ADR-089.
+The pod is pinned to vm-srv-k3s-13 by the PV and runs with `node-pinned-stateful`
+(ADR-083).
 
 ## How to restore
 
-Standard `local-path` swap-restore: scale to 0, mount the PVC via a throwaway pod,
-copy preserved data in, scale back up.
+1. Scale to 0 (in git: `replicas: 0`).
+2. On vm-srv-k3s-13, copy the preserved data into `/mnt/uptime-kuma-hdd/` (Velero
+   file-system backup of `uptime-kuma-data`, or a tar), keep ownership (`cp -a`).
+3. `sqlite3 /mnt/uptime-kuma-hdd/kuma.db 'PRAGMA integrity_check'`, then scale back up.
+
+If the zvol itself is gone: re-run `site.yml --limit pve-mgmt-01` (creates and attaches
+it) and `--limit vm-srv-k3s-13` (formats a blank disk and mounts it), then restore as
+above. While the disk is not mounted the mount point is immutable, so Kuma crash-loops
+instead of creating an empty database on the root disk.
 
 ## Known gotchas
 
-- **No monitors are actually configured** — this is a real, pre-existing gap (not
-  something the 2026-08-13 recovery caused), confirmed during that recovery's own data
-  verification (0 monitors, matching the pre-disaster state exactly). Uptime Kuma is
-  deployed and healthy but not actually watching anything yet.
+- `UPTIME_KUMA_DISABLE_AUTH=1`: the only access control is the Authelia middleware on
+  the IngressRoute in `kubernetes/system/apps-ingressroute.yml`.

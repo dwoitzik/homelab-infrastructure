@@ -12,6 +12,15 @@ concurrent access — Garage's metadata store corrupted this way in practice (se
 `local-path` instead. New apps with an embedded DB should default to `local-path`, not
 this.
 
+## HDD-backed `nfs-hdd` (static PVs, no provisioner)
+
+`nfs-hdd` (`kubernetes/system/monitoring/storage-nfs-hdd.yml`) is a StorageClass
+without a provisioner for state that must stay off the boot NVMe: the CT220 export
+`/archive-k8s-monitoring` is the ZFS dataset `archive/k8s-monitoring` on the archive HDD
+(bind mount `mp3`). Each volume is a static PV pre-bound with `claimRef` to its claim:
+Prometheus (`prometheus-db-hdd`) and Loki (`loki-storage-hdd`). A new volume needs a
+directory in `nfs_server_extra_exports[].subdirs` and a PV. See ADR-089.
+
 ## Dependencies
 
 The NFS server LXC being up and the export reachable.

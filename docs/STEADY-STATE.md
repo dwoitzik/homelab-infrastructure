@@ -210,6 +210,12 @@ that keeps it that way.
   `hashicorp/aws` is a full major version behind (5.100.0 pinned vs 6.62.0 latest)
   and both `community.general` and `community.docker` Ansible collections are a
   major version behind their installed versions.
+  **Stopped 2026-11-29:** `ct-srv-claude-agent` (CT 100) is shut down with
+  `onboot: 0` at the owner's request (its agents were retired, and it wrote about
+  20 GB/day to the boot NVMe), so this timer no longer runs. The quarterly review is
+  manual until it is rebuilt somewhere else. The CT is not in Terraform; it stays in
+  the nightly vzdump job (a stopped CT backs up in stop mode) and no alert or monitor
+  probes it.
 - **Re-read this document and `docs/ROADMAP.md`'s open items** — confirm the "what
   still needs a human" list above hasn't quietly grown stale in either direction (an
   item fixed and not removed, or a new gap that opened and was never added).

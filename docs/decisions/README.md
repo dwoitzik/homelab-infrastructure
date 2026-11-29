@@ -73,6 +73,7 @@ skipped by accident.
 | [086](ADR-086-router-brute-force-protection.md) | Router brute-force protection matches what is exposed: MAC access off the WAN port, a flood guard on WAN 443 | Accepted, applied |
 | [087](ADR-087-traefik-v3.md) | Traefik v2.11 to v3 in two chart steps (28.3.0, then 42.x) | Accepted, applied |
 | [088](ADR-088-ha-standby-tls-frontend.md) | TLS front end on rpi-srv-02 for the headscale/vaultwarden standby: cluster-issued cert pushed over the Litestream SFTP account, AdGuard switch by playbook, router netwatch for the public path | Accepted, applied |
+| [089](ADR-089-monitoring-state-on-archive-hdd.md) | Prometheus, Loki and Uptime Kuma state on the archive HDD (NFS export, static PVs; Kuma on a zvol) to cut boot-NVMe wear | Accepted, applied |
 
 ## In review, not yet in this table
 
