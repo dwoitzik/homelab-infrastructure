@@ -37,27 +37,13 @@ spec:
     requests:
       storage: 4Gi
 ---
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: uptime-kuma-data
-  namespace: monitoring
-spec:
-  accessModes:
-    - ReadWriteOnce
-  storageClassName: local-path
-  resources:
-    requests:
-      storage: 2Gi
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: uptime-kuma
   namespace: monitoring
 spec:
-  # Migration window: 0 while kuma.db is copied to the HDD volume.
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app: uptime-kuma
@@ -121,7 +107,7 @@ spec:
       volumes:
         - name: uptime-kuma-data
           persistentVolumeClaim:
-            claimName: uptime-kuma-data
+            claimName: uptime-kuma-data-hdd
         - name: tmp
           emptyDir: {}
 ---
