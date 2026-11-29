@@ -1,0 +1,7 @@
+[Unit]
+Description=Copy the tmpfs Enshrouded savegame to disk
+RequiresMountsFor={{ enshrouded_savegame_dir }}
+
+[Service]
+Type=oneshot
+ExecStart={{ enshrouded_savegame_script }} flush

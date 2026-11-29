@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy the tmpfs Enshrouded savegame to disk periodically
+
+[Timer]
+OnCalendar={{ enshrouded_savegame_flush_interval }}
+Unit=enshrouded-savegame-flush.service
+
+[Install]
+WantedBy=timers.target

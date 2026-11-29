@@ -23,6 +23,15 @@ via a `systemd` unit. See `docs/decisions/ADR-065-enshrouded-dedicated-server.md
 - `/home/enshrouded/enshroudedserver` (install), `enshrouded_server.json`, and a
   `Restart=on-failure` unit running
   `xvfb-run -a wine enshrouded_server.exe`.
+- The live `savegame/` on a 256 MB tmpfs, copied to `savegame-disk/` every 30
+  minutes (`enshrouded-savegame-flush.timer`) and whenever the service stops
+  (`ExecStopPost`). The server rewrites its world about once a minute even with
+  nobody online (about 3.3 GB/day on the host NVMe, which is near its rated
+  endurance) and has no setting for the save interval, so the disk sees one
+  write per 30 minutes instead. A host crash or power loss loses at most the
+  last 30 minutes of play; a clean stop or the 05:00 restart loses nothing.
+  `ExecStartPre` seeds an empty tmpfs from `savegame-disk/` and the flush refuses
+  to replace the disk copy with an empty tmpfs.
 - Daily cron: `savegame/` backup (14-day local retention) at 04:30, restart at
   05:00. The whole LXC rootfs is also captured by the nightly PBS job → R2, so the
   local copies are the fast-restore path, not the only backup.
@@ -75,14 +84,22 @@ shutdown and discards manual edits.
 
 ## Restore
 
+`savegame/` is the tmpfs; the stop flushes it to `savegame-disk/`, so restore
+into the tmpfs after the stop and flush again before starting:
+
 ```sh
 systemctl stop enshrouded
+rm -rf /home/enshrouded/enshroudedserver/savegame/*
 tar -xzf /var/backups/enshrouded/savegame-<stamp>/savegame.tar.gz \
   -C /home/enshrouded/enshroudedserver
 cp /var/backups/enshrouded/savegame-<stamp>/enshrouded_server.json \
   /home/enshrouded/enshroudedserver/
+/usr/local/sbin/enshrouded-savegame.sh flush
 systemctl start enshrouded
 ```
+
+A PBS restore of the LXC carries `savegame-disk/` (at most 30 minutes older
+than the live world at backup time); the tmpfs is seeded from it on start.
 
 ## Known behavior — Wine CPU/load
 

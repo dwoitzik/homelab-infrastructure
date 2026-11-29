@@ -34,3 +34,12 @@ enshrouded_restart_time: "05:00"
 # Disk needed for the install plus a same-size staging copy during steamcmd
 # updates; fail the play early rather than half-installing onto a full disk.
 enshrouded_min_free_gb: 25
+
+# The server saves about once a minute with no interval setting, so the live
+# savegame is on tmpfs, copied to disk every flush interval and on every stop.
+# A host crash loses at most one interval of play.
+enshrouded_savegame_dir: "{{ enshrouded_install_dir }}/savegame"
+enshrouded_savegame_disk_dir: "{{ enshrouded_install_dir }}/savegame-disk"
+enshrouded_savegame_tmpfs_size: 256M
+enshrouded_savegame_flush_interval: "*:00/30"
+enshrouded_savegame_script: /usr/local/sbin/enshrouded-savegame.sh
