@@ -192,6 +192,12 @@ posts already say the correct thing.
       `attrs` is empty and the label is never set. Use Docker service discovery
       (`__meta_docker_container_name`) or retire the template if Alloy has replaced it.
 
+- [ ] `renovate.json`: the `timestamp-optional` rule for updates without a release
+      timestamp matches `["digest", "pin"]` only. Check whether `pinDigest` updates for
+      GitHub Actions (from `helpers:pinGitHubActionDigests`) can sit on a pending
+      `renovate/stability-days` check the same way (renovatebot/renovate#45236 names
+      `pinDigest` explicitly) and add it to the rule if so.
+
 ## Later
 
 - [x] Publication hygiene: provider IDs, WAN details, audit lists and investigation
