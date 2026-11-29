@@ -14,6 +14,28 @@
     mode: "0777"
   loop: "{{ nfs_server_shares }}"
 
+# Extra exports are host bind mounts (pct mpN); without the mount the
+# directories below would land on the container's rootfs instead.
+- name: Check that every extra export is a mount point
+  ansible.builtin.command:
+    argv: [mountpoint, -q, "{{ item.path }}"]
+  loop: "{{ nfs_server_extra_exports }}"
+  loop_control:
+    label: "{{ item.path }}"
+  changed_when: false
+  check_mode: false
+
+- name: Create the static-PV directories inside extra exports
+  ansible.builtin.file:
+    path: "{{ item.0.path }}/{{ item.1 }}"
+    state: directory
+    owner: nobody
+    group: nogroup
+    mode: "0777"
+  loop: "{{ nfs_server_extra_exports | subelements('subdirs', skip_missing=True) }}"
+  loop_control:
+    label: "{{ item.0.path }}/{{ item.1 }}"
+
 - name: Write /etc/exports
   ansible.builtin.template:
     src: exports.j2

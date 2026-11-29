@@ -49,4 +49,8 @@ nfs_server_extra_exports:
   - path: /archive-garage-data
     description: Garage S3 data (migrated off rpool, archive pool)
   - path: /usb-immich-library
-    description: Immich photo library (SanDisk 3.2Gen1 USB stick, pct mp3 on LXC 220)
+    description: Immich photo library (SanDisk 3.2Gen1 USB stick, pct mp2 on LXC 220)
+  - path: /archive-k8s-monitoring
+    description: Prometheus TSDB and Loki state (archive pool, pct mp3 on LXC 220)
+    # One static PV each (kubernetes/system/monitoring/storage-nfs-hdd.yml).
+    subdirs: [prometheus, loki]
