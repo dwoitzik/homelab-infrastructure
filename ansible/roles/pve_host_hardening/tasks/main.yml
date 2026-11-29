@@ -61,3 +61,10 @@
   ansible.builtin.command:
     cmd: /usr/sbin/sshd -t
   changed_when: false
+
+# Without the compiled map every local delivery (cron mail to root) is
+# deferred and retried forever, logging three journal lines per attempt.
+- name: Build the postfix alias database
+  ansible.builtin.command: newaliases
+  args:
+    creates: /etc/aliases.db
