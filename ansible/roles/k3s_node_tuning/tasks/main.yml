@@ -73,7 +73,8 @@
 # that deserves the same deliberate-restart caution as any other node change.
 - name: Create ext4 on blank data disks
   community.general.filesystem:
-    dev: "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_{{ item.serial }}"
+    # QEMU names the by-id link after the drive slot, not the serial.
+    dev: "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-{{ item.slot }}"
     fstype: ext4
     opts: "-L {{ item.label }}"
   loop: "{{ k3s_node_tuning_data_disks }}"

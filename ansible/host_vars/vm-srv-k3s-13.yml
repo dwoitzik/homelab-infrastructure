@@ -2,6 +2,6 @@
 # Uptime Kuma's SQLite database on an archive-HDD zvol (pve_host_mounts),
 # static local PV in kubernetes/apps/uptime-kuma/uptime-kuma.yml.
 k3s_node_tuning_data_disks:
-  - serial: uptime-kuma
+  - slot: scsi1  # pve_host_mounts_vm_disks attaches it there
     label: uptime-kuma
     path: /mnt/uptime-kuma-hdd
