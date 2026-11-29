@@ -4,3 +4,6 @@ Description=Export LXC memory cgroup counters for node_exporter
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/lxc-memory-metrics.sh
+# Runs every 30 s; PID 1's Starting/Finished/Deactivated lines were the largest
+# steady source in the host journal (worn NVMe). Warnings and errors still log.
+LogLevelMax=notice
