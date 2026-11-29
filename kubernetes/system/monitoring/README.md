@@ -69,7 +69,12 @@ never addressed by Service name.
 (`namespace`, `pod`, `container`, `app`, `job` = `namespace/app`, `instance`,
 `component`, `node_name`, `stream`, `filename`), so existing LogQL, dashboards and
 alerts work unchanged. Read positions live on the node (`/var/lib/alloy`), so a
-restart neither re-sends nor skips lines. Hosts outside the cluster still ship with
+restart neither re-sends nor skips lines. Alloy also reads each node's systemd
+journal (`job="node/journal"`, labels `host`, `unit`, `level`, `syslog_identifier`,
+`node_name`; kernel messages get `unit="kernel"`), which is what lets the k3s VMs keep
+their journal in RAM only (`Storage=volatile`, `ansible/roles/k3s_node_tuning`):
+after a node crash, its logs up to the last push are in Loki, not on the node.
+Example: `{job="node/journal", host="vm-srv-k3s-11", unit="k3s.service"}`. Hosts outside the cluster still ship with
 the Docker Promtail from the Ansible `monitoring_agent` role. `loki-dashboard.yml`
 provisions the Grafana dashboard as code.
 
