@@ -410,8 +410,6 @@ spec:
                   value: "1"
             retention: 30d
             retentionSize: 12GiB
-            # Migration window: 0 while the TSDB is copied to the HDD export.
-            replicas: 0
             # Static PV prometheus-db-hdd (storage-nfs-hdd.yml), HDD not NVMe.
             storageSpec:
               volumeClaimTemplate:
