@@ -2,6 +2,7 @@
 # Thread border router and Matter server on rpi-srv-02 (docs/decisions/ADR-090).
 
 thread_matter_root: /opt/thread-matter
+thread_matter_otbr_root: "{{ thread_matter_root }}/otbr"
 thread_matter_data_root: /mnt/ssd/thread-matter
 thread_matter_bind_address: 10.0.20.3
 thread_matter_backbone_interface: eth0
