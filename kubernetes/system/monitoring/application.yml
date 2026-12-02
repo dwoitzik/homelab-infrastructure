@@ -691,6 +691,23 @@ spec:
                     target_label: instance
                   - target_label: __address__
                     replacement: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+              # Matter server on rpi-srv-02 (ADR-090). Not named blackbox-*: a
+              # warning, not an external-reachability page.
+              - job_name: 'thread-matter'
+                scrape_interval: 60s
+                metrics_path: /probe
+                params:
+                  module: [http_2xx]
+                static_configs:
+                  - targets:
+                      - http://10.0.20.3:5580/health
+                relabel_configs:
+                  - source_labels: [__address__]
+                    target_label: __param_target
+                  - source_labels: [__param_target]
+                    target_label: instance
+                  - target_label: __address__
+                    replacement: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
               # The tracker endpoint woitzik.dev visitors hit, resolved via public DNS
               # through the Cloudflare tunnel. http_2xx, not http_auth_ok: a 401/403
               # here would mean the tracker is blocked, not that it is up.
