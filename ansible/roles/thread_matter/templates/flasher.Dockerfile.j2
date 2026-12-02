@@ -1,0 +1,4 @@
+# universal-silabs-flasher for the Thread radio (ADR-090), pinned base and release.
+FROM {{ thread_matter_flasher_base_image }}
+RUN pip install --no-cache-dir "universal-silabs-flasher=={{ thread_matter_flasher_version }}"
+ENTRYPOINT ["universal-silabs-flasher"]

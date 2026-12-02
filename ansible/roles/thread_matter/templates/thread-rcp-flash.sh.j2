@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Flash the staged OpenThread RCP firmware and verify it (ADR-090); re-runnable.
+# Usage: thread-rcp-flash [probe]. The OTBR only starts after a good probe.
+set -euo pipefail
+
+device={{ thread_matter_rcp_device }}
+firmware={{ thread_matter_firmware_dir }}/{{ thread_matter_rcp_firmware_file }}
+firmware_sha256={{ thread_matter_rcp_firmware_sha256 }}
+image={{ thread_matter_flasher_image }}
+marker={{ thread_matter_rcp_flashed_marker }}
+
+flasher() {
+  docker run --rm --network none \
+    --device "$(readlink -f "$device"):/dev/ttyRCP" \
+    -v {{ thread_matter_firmware_dir }}:/firmware:ro \
+    "$image" --device /dev/ttyRCP {{ thread_matter_flasher_global_args }} "$@"
+}
+
+if [ ! -e "$device" ]; then
+  echo "No Thread radio at $device. Plug the stick in (USB 2.0 port, extension cable) and check: ls -l /dev/serial/by-id/" >&2
+  exit 1
+fi
+
+echo "$firmware_sha256  $firmware" | sha256sum --check --quiet
+
+# The OTBR holds the serial port; it must not run during a probe or flash.
+systemctl stop otbr.service
+
+if [ "${1:-}" = "probe" ]; then
+  flasher probe
+  exit 0
+fi
+
+flasher flash --firmware "/firmware/$(basename "$firmware")"
+
+echo "Verifying:"
+probe_out=$(flasher probe 2>&1) || { echo "$probe_out" >&2; exit 1; }
+echo "$probe_out"
+if ! grep -qi 'spinel' <<<"$probe_out"; then
+  echo "The stick does not answer as an OpenThread RCP after the flash; OTBR stays off." >&2
+  exit 1
+fi
+
+install -d -m 0755 "$(dirname "$marker")"
+date -Is > "$marker"
+systemctl start otbr.service
+echo "Flashed and verified. otbr.service started; follow it with: journalctl -fu otbr.service"

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Commission a new Matter-over-Thread device over this host's Bluetooth (ADR-090).
+# Reads the pairing code (11 digits or MT:...) without echoing it.
+set -euo pipefail
+
+tool() { docker exec -i -e MATTER_TIMEOUT_S="${2:-30}" matter-server node /tools/matter-command.mjs <<<"$1"; }
+
+if ! tool "" | grep -q '"bluetooth_enabled": true'; then
+  echo "The Matter server has no Bluetooth adapter; see the runbook (rpi_optimize_disable_bluetooth, reboot, role run)." >&2
+  exit 1
+fi
+if ! tool "" | grep -q '"thread_credentials_set": true'; then
+  echo "The Matter server has no Thread dataset yet; run thread-network-form first." >&2
+  exit 1
+fi
+
+read -r -s -p "Pairing code: " code
+echo
+code=${code//-/}
+code=${code// /}
+echo "Commissioning, this takes up to three minutes. Keep the device within a few metres of rpi-srv-02."
+tool "{\"command\":\"commission_with_code\",\"args\":{\"code\":\"$code\",\"network_only\":false}}" 300 \
+  | grep -E '"(node_id|available)"' || true
+echo "Done. The device appears in Home Assistant under Settings > Devices > Matter."

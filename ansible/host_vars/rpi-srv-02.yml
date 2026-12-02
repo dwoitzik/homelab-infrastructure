@@ -4,6 +4,9 @@ common_apt_upgrade_time: "06:40"
 # The SSD's JMicron JMS583 bridge (152d:0583) aborts and disconnects under UAS.
 rpi_optimize_usb_storage_quirks:
   - "152d:0583:u"
+# Onboard Bluetooth for Matter BLE commissioning (ADR-090). Takes effect at
+# the next reboot.
+rpi_optimize_disable_bluetooth: false
 # Root filesystem lives on the SSD (docs/runbooks/rpi-srv-02-ssd-boot.md); the
 # SD card stays bootable as the fallback in the boot order.
 rpi_optimize_eeprom_boot_order: "0xf14"
@@ -19,3 +22,9 @@ rpi_optimize_hostfw_extra_rules:
   # only); 8081 is the health endpoint for router netwatch and blackbox probes.
   - "tcp dport 8443 accept"
   - "ip saddr { 10.0.20.1, 10.0.20.11, 10.0.20.12, 10.0.20.13 } tcp dport 8081 accept"
+  # Thread border router and Matter server (ADR-090): websocket and OTBR REST
+  # API only from the k3s nodes; mDNS only on the server VLAN; the Thread mesh
+  # (wpan0) in full, since devices send Matter reports unsolicited.
+  - "ip saddr { 10.0.20.11, 10.0.20.12, 10.0.20.13 } tcp dport { 5580, 8091 } accept"
+  - "iifname \"eth0\" udp dport 5353 accept"
+  - "iifname \"wpan0\" accept"

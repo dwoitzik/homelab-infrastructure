@@ -1,0 +1,13 @@
+# Thread border router and Matter server
+
+Managed by Ansible (`ansible/roles/thread_matter`, ADR-090). Do not edit here.
+Runbook: `docs/runbooks/thread-matter-setup.md` in the homelab-infrastructure repo.
+
+- `matter-server/`: OHF Matter Server, websocket ws://{{ thread_matter_bind_address }}:{{ thread_matter_server_port }}/ws,
+  state in {{ thread_matter_data_root }}/matter-server
+- `otbr/`: OpenThread Border Router, run by `otbr.service` (started by the radio's udev
+  rule once {{ thread_matter_rcp_flashed_marker }} exists), REST http://{{ thread_matter_bind_address }}:{{ thread_matter_otbr_rest_port }}
+- `thread-rcp-flash [probe]`: flash and verify the RCP firmware in `firmware/`
+- `thread-network-form`: form the Thread network on channel {{ thread_matter_thread_channel }} and hand the dataset
+  to the Matter server
+- `matter-commission`: commission a new device over this host's Bluetooth

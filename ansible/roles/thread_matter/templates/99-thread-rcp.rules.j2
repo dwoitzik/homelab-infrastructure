@@ -1,0 +1,5 @@
+# Thread radio (ADR-090), matched on its CP2102N bridge (no other CP210x here).
+# Stable name, ModemManager off the port, no USB autosuspend (a known cause of
+# RCP timeouts), and otbr.service started when the stick appears.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="{{ thread_matter_rcp_usb_vendor }}", ATTR{idProduct}=="{{ thread_matter_rcp_usb_product }}", ATTR{power/control}="on"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="{{ thread_matter_rcp_usb_vendor }}", ATTRS{idProduct}=="{{ thread_matter_rcp_usb_product }}", SYMLINK+="{{ thread_matter_rcp_device | basename }}", ENV{ID_MM_DEVICE_IGNORE}="1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="otbr.service"

@@ -1,5 +1,7 @@
 ---
 rpi_optimize_reboot: false
+# The onboard Bluetooth is switched off in config.txt unless a host needs it.
+rpi_optimize_disable_bluetooth: true
 # VID:PID:flags entries for usb-storage.quirks (e.g. "152d:0583:u" disables UAS).
 rpi_optimize_usb_storage_quirks: []
 # EEPROM BOOT_ORDER, e.g. "0xf14" (USB mass storage, then SD, then retry).

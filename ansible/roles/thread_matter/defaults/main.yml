@@ -1,0 +1,64 @@
+---
+# Thread border router and Matter server on rpi-srv-02 (docs/decisions/ADR-090).
+
+thread_matter_root: /opt/thread-matter
+thread_matter_data_root: /mnt/ssd/thread-matter
+thread_matter_bind_address: 10.0.20.3
+thread_matter_backbone_interface: eth0
+
+# --- Matter server (OHF Matter Server, matter.js) -----------------------------
+
+# 1.6.x serves schema 15 and accepts clients from schema 11 (HA 2026.7). A bump
+# raising min_supported_schema_version above HA's client breaks the integration.
+thread_matter_server_image: "ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7"
+thread_matter_server_port: 5580
+thread_matter_server_uid: 1000
+# The values the Home Assistant Matter Server app uses, so the fabric could move
+# to it later. Never change them once devices are commissioned.
+thread_matter_server_vendor_id: 4939
+thread_matter_server_fabric_id: 2
+thread_matter_server_memory: 768m
+# BLE commissioning through the Pi's onboard adapter (BlueZ over D-Bus). Only
+# wired into the container when the adapter exists, so a host where it is
+# switched off still gets a working server.
+thread_matter_bluetooth_adapter: 0
+
+# --- OpenThread Border Router -------------------------------------------------
+thread_matter_otbr_image: "openthread/border-router:v2026.10.0@sha256:70d2260eb5022f4c40be4f50195a1952d49041fc766fb3b2f213b06dcdc31a18"
+# 8081 (the image default) is the ha-standby-proxy health endpoint on this host.
+thread_matter_otbr_rest_port: 8091
+thread_matter_otbr_web_port: 8090
+thread_matter_otbr_memory: 256m
+thread_matter_otbr_log_level: 5
+# FritzBox 2.4 GHz is pinned to Wi-Fi channel 6, which overlaps Thread 11-18.
+thread_matter_thread_channel: 25
+thread_matter_thread_network_name: home-thread
+
+# --- Radio: SONOFF Dongle Plus MG24 (EFR32MG24 behind a CP2102N) ------------
+thread_matter_rcp_usb_vendor: "10c4"
+thread_matter_rcp_usb_product: "ea60"
+thread_matter_rcp_device: /dev/thread_rcp
+thread_matter_rcp_device_unit: dev-thread_rcp.device
+thread_matter_rcp_flashed_marker: /etc/thread-matter/rcp-flashed
+# No RTS/CTS on this board; the firmware uses XON/XOFF, which the HDLC framing
+# already escapes. uart-init-deassert keeps DTR/RTS (the bootloader lines) low.
+thread_matter_rcp_baudrate: 460800
+thread_matter_rcp_radio_url: "spinel+hdlc+uart://{{ thread_matter_rcp_device }}?uart-baudrate={{ thread_matter_rcp_baudrate }}&uart-init-deassert"
+
+# OpenThread RCP firmware, Nerivec build published by SONOFF in
+# SONOFF-Technologies/sonoff-dongle-series-open-source-firmware (pinned commit).
+# Spinel RCP API 11, accepted by the OTBR above (host API 12, minimum 4).
+thread_matter_firmware_dir: "{{ thread_matter_root }}/firmware"
+thread_matter_rcp_firmware_file: sonoff_dongle-pmg24_openthread_rcp_2.7.2.0_GitHub-fb0446f53_460800_sw_flow.gbl
+thread_matter_rcp_firmware_repo: https://raw.githubusercontent.com/SONOFF-Technologies/sonoff-dongle-series-open-source-firmware
+thread_matter_rcp_firmware_commit: 62fe0e76b3f5908853743235d7f4a9aecfebb2b2
+thread_matter_rcp_firmware_url: "{{ thread_matter_rcp_firmware_repo }}/{{ thread_matter_rcp_firmware_commit }}/firmwares/nerivec/{{ thread_matter_rcp_firmware_file }}"
+thread_matter_rcp_firmware_sha256: a3cf53efb565b1492a1d9062a18ff3c4c0200941f79c7bfa3211f10e756d4ade
+
+# universal-silabs-flasher has no published image; built locally from a pinned
+# base and a pinned release so Friday's flash needs no internet.
+thread_matter_flasher_base_image: "python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+# renovate: datasource=pypi depName=universal-silabs-flasher
+thread_matter_flasher_version: "1.3.0"
+thread_matter_flasher_image: "local/universal-silabs-flasher:{{ thread_matter_flasher_version }}"
+thread_matter_flasher_global_args: "--bootloader-reset rts_dtr --probe-methods bootloader:115200,ezsp:115200,ezsp:460800,spinel:460800,spinel:115200"
