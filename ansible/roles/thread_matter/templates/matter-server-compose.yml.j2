@@ -1,0 +1,35 @@
+# OHF Matter Server (ADR-090). Host network: it reaches the Thread mesh through
+# the OTBR's wpan0 on this host and needs mDNS on eth0. The inet hostfw table
+# (rpi_optimize) admits the websocket only from the k3s nodes.
+services:
+  matter-server:
+    image: {{ thread_matter_server_image }}
+    container_name: matter-server
+    restart: unless-stopped
+    network_mode: host
+    user: "{{ thread_matter_server_uid }}:{{ thread_matter_server_uid }}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: {{ thread_matter_server_memory }}
+    environment:
+      TZ: Europe/Berlin
+      STORAGE_PATH: /data
+      PORT: "{{ thread_matter_server_port }}"
+      LISTEN_ADDRESS: "{{ thread_matter_bind_address }},127.0.0.1"
+      PRIMARY_INTERFACE: {{ thread_matter_backbone_interface }}
+      VENDOR_ID: "{{ thread_matter_server_vendor_id }}"
+      FABRIC_ID: "{{ thread_matter_server_fabric_id }}"
+      MATTER_LOG_FORMAT: plain
+{% if thread_matter_bluetooth_enabled %}
+      NOBLE_BINDINGS: dbus
+      BLUETOOTH_ADAPTER: "{{ thread_matter_bluetooth_adapter }}"
+{% endif %}
+    volumes:
+      - {{ thread_matter_data_root }}/matter-server:/data
+      - {{ thread_matter_root }}/tools:/tools:ro
+{% if thread_matter_bluetooth_enabled %}
+      - /run/dbus:/run/dbus:ro
+{% endif %}
+    tmpfs:
+      - /tmp

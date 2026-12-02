@@ -198,6 +198,34 @@ posts already say the correct thing.
       `renovate/stability-days` check the same way (renovatebot/renovate#45236 names
       `pinDigest` explicitly) and add it to the rule if so.
 
+### Smart home (Home Assistant)
+
+Bedroom and office first, bought step by step. Thread (Matter over Thread) is the radio:
+the OpenThread Border Router and the Matter server run on `rpi-srv-02` with a SONOFF
+Dongle Plus MG24 (ADR-090, `docs/runbooks/thread-matter-setup.md`). Wi-Fi Matter devices
+are avoided while phones and the TV sit on the FritzBox LAN and Home Assistant on VLAN 20.
+
+- [ ] Thread border router and Matter server live, IKEA KAJPLATS bulbs commissioned,
+      Tapo L900-5 TV backlight through the `tplink` integration
+- [ ] Off-host backup of the Matter server's fabric state
+      (`/mnt/ssd/thread-matter/matter-server` on `rpi-srv-02`); losing it means
+      re-commissioning every device
+- [ ] Companion app access past Authelia, needed for presence-based automations
+- [ ] Automations: wake-up light, warm light at sunset, evening dim, movie mode with the TV
+      light, everything off when nobody is home (Companion app zone or Wi-Fi)
+
+Later upgrades, noted rather than bought:
+
+- [ ] Broadlink RM Mini 3 to drive the under-bed SUNIX 5050 strip (IR remote, receiver
+      "eye")
+- [ ] IKEA MYGGSPRAY motion sensor for a night light under the bed
+- [ ] IKEA ALPSTUGA CO2 sensor, shown as a light cue instead of a notification
+- [ ] IKEA LILJEBAGGE radiator thermostat with a MYGGBETT window sensor
+- [ ] mmWave presence sensing (for example a Meross Thread three-pack)
+- [ ] Aqara LED Strip T2 if a better white than the Tapo RGB strip is wanted
+- [ ] IoT VLAN 40 Wi-Fi through a VLAN-capable access point on the MikroTik, needed
+      before more Wi-Fi devices are added
+
 ## Later
 
 - [x] Publication hygiene: provider IDs, WAN details, audit lists and investigation

@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Form the Thread network on channel {{ thread_matter_thread_channel }} unless one exists, then hand its
+# dataset to the Matter server (ADR-090). Never prints the network key.
+set -euo pipefail
+
+ot() { docker exec otbr ot-ctl "$@"; }
+
+if ! systemctl is-active --quiet otbr.service; then
+  echo "otbr.service is not running; flash the stick first: thread-rcp-flash" >&2
+  exit 1
+fi
+
+for _ in $(seq 1 30); do
+  ot state >/dev/null 2>&1 && break
+  sleep 2
+done
+
+if ! ot dataset active -x >/dev/null 2>&1; then
+  echo "No Thread network yet; forming one on channel {{ thread_matter_thread_channel }}."
+  ot dataset init new >/dev/null
+  ot dataset channel {{ thread_matter_thread_channel }} >/dev/null
+  ot dataset networkname {{ thread_matter_thread_network_name }} >/dev/null
+  ot dataset commit active >/dev/null
+fi
+
+ot ifconfig up >/dev/null
+ot thread start >/dev/null
+
+for _ in $(seq 1 30); do
+  state=$(ot state | head -1 | tr -d '\r')
+  [ "$state" = "leader" ] || [ "$state" = "router" ] && break
+  sleep 2
+done
+
+channel=$(ot channel | head -1 | tr -d '\r')
+echo "Thread state: $state, channel: $channel, network: $(ot networkname | head -1 | tr -d '\r'), ext PAN ID: $(ot extpanid | head -1 | tr -d '\r')"
+if [ "$channel" != "{{ thread_matter_thread_channel }}" ]; then
+  echo "WARNING: the existing network uses channel $channel, not {{ thread_matter_thread_channel }}. See the runbook before changing it." >&2
+fi
+
+ot dataset active -x | docker exec -i matter-server node /tools/set-thread-dataset.mjs

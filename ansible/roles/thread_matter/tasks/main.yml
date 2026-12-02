@@ -1,0 +1,191 @@
+---
+# Thread border router and Matter server on rpi-srv-02 (docs/decisions/ADR-090).
+# The Matter server runs all the time. The OTBR is deployed but only runs once
+# the radio is plugged in and flashed (udev rule + otbr.service condition).
+
+- name: Create the config directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - "{{ thread_matter_root }}"
+    - "{{ thread_matter_root }}/matter-server"
+    - "{{ thread_matter_root }}/otbr"
+    - "{{ thread_matter_root }}/tools"
+    - "{{ thread_matter_root }}/flasher"
+    - "{{ thread_matter_firmware_dir }}"
+    - "{{ thread_matter_rcp_flashed_marker | dirname }}"
+
+- name: Create the data root
+  ansible.builtin.file:
+    path: "{{ thread_matter_data_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The image runs unprivileged as uid 1000 and keeps fabric credentials here.
+- name: Create the Matter server data directory
+  ansible.builtin.file:
+    path: "{{ thread_matter_data_root }}/matter-server"
+    state: directory
+    owner: "{{ thread_matter_server_uid }}"
+    group: "{{ thread_matter_server_uid }}"
+    mode: '0700'
+
+- name: Create the OTBR data directory
+  ansible.builtin.file:
+    path: "{{ thread_matter_data_root }}/otbr"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+# OpenThread's own mDNS in the OTBR and the Matter server's mDNS answer for
+# this host; avahi publishes nothing anyone uses, and a third responder on
+# 5353 is a known source of lost answers.
+- name: Stop and mask avahi
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop:
+    - avahi-daemon.socket
+    - avahi-daemon.service
+
+# --- Bluetooth (BLE commissioning by the Matter server) ----------------------
+- name: Check for the onboard Bluetooth adapter
+  ansible.builtin.stat:
+    path: "/sys/class/bluetooth/hci{{ thread_matter_bluetooth_adapter }}"
+  register: thread_matter_hci
+
+- name: Record whether BLE commissioning is available
+  ansible.builtin.set_fact:
+    thread_matter_bluetooth_enabled: "{{ thread_matter_hci.stat.exists }}"
+
+- name: Run BlueZ
+  ansible.builtin.systemd:
+    name: bluetooth.service
+    state: started
+    enabled: true
+  when: thread_matter_bluetooth_enabled
+
+# --- Matter server ------------------------------------------------------------
+- name: Deploy the websocket tools
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ thread_matter_root }}/tools/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - set-thread-dataset.mjs
+    - matter-command.mjs
+
+- name: Deploy the Matter server compose file
+  ansible.builtin.template:
+    src: matter-server-compose.yml.j2
+    dest: "{{ thread_matter_root }}/matter-server/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Start the Matter server
+  community.docker.docker_compose_v2:
+    project_src: "{{ thread_matter_root }}/matter-server"
+    state: present
+    wait: true
+    wait_timeout: 120
+
+# --- OpenThread Border Router -------------------------------------------------
+- name: Pull the OTBR image ahead of the radio
+  ansible.builtin.command:
+    argv: [docker, pull, --quiet, "{{ thread_matter_otbr_image }}"]
+  register: thread_matter_otbr_pull
+  changed_when: false
+
+- name: Deploy the OTBR compose file
+  ansible.builtin.template:
+    src: otbr-compose.yml.j2
+    dest: "{{ thread_matter_root }}/otbr/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart otbr
+
+- name: Deploy otbr.service
+  ansible.builtin.template:
+    src: otbr.service.j2
+    dest: /etc/systemd/system/otbr.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload systemd
+    - Restart otbr
+
+- name: Deploy the radio's udev rule
+  ansible.builtin.template:
+    src: 99-thread-rcp.rules.j2
+    dest: /etc/udev/rules.d/99-thread-rcp.rules
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload udev
+
+- name: Deploy the network formation and commissioning scripts
+  ansible.builtin.template:
+    src: "{{ item }}.sh.j2"
+    dest: "/usr/local/sbin/{{ item }}"
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - thread-network-form
+    - matter-commission
+
+# --- RCP firmware and flasher ---------------------------------------------------
+- name: Stage the OpenThread RCP firmware
+  ansible.builtin.get_url:
+    url: "{{ thread_matter_rcp_firmware_url }}"
+    dest: "{{ thread_matter_firmware_dir }}/{{ thread_matter_rcp_firmware_file }}"
+    checksum: "sha256:{{ thread_matter_rcp_firmware_sha256 }}"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Deploy the flasher Dockerfile
+  ansible.builtin.template:
+    src: flasher.Dockerfile.j2
+    dest: "{{ thread_matter_root }}/flasher/Dockerfile"
+    owner: root
+    group: root
+    mode: '0644'
+  register: thread_matter_flasher_dockerfile
+
+- name: Build the flasher image
+  community.docker.docker_image_build:
+    name: "{{ thread_matter_flasher_image | split(':') | first }}"
+    tag: "{{ thread_matter_flasher_image | split(':') | last }}"
+    path: "{{ thread_matter_root }}/flasher"
+    rebuild: "{{ 'always' if thread_matter_flasher_dockerfile.changed else 'never' }}"
+
+- name: Deploy the flash script
+  ansible.builtin.template:
+    src: thread-rcp-flash.sh.j2
+    dest: /usr/local/sbin/thread-rcp-flash
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy the on-host README
+  ansible.builtin.template:
+    src: README.md.j2
+    dest: "{{ thread_matter_root }}/README.md"
+    owner: root
+    group: root
+    mode: '0644'

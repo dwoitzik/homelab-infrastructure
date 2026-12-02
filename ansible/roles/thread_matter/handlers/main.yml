@@ -1,0 +1,15 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Reload udev
+  ansible.builtin.command:
+    argv: [udevadm, control, --reload-rules]
+  changed_when: true
+
+# Only restarts a running OTBR; before the radio exists there is nothing to do.
+- name: Restart otbr
+  ansible.builtin.command:
+    argv: [systemctl, try-restart, otbr.service]
+  changed_when: true

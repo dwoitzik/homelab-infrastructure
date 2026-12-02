@@ -72,10 +72,42 @@
         "_image:\\s*\"(?<depName>[^:\"\\s]+):(?<currentValue>[^@\"\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Image pins of the Thread border router, Matter server and flasher base on rpi-srv-02 (ansible/roles/thread_matter, ADR-090). Applied only by a role run; see the packageRules entry for the review steps.",
+      "managerFilePatterns": [
+        "/^ansible/roles/thread_matter/defaults/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "_image:\\s*\"(?<depName>[^:\"\\s]+):(?<currentValue>[^@\"\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "universal-silabs-flasher release baked into the local flasher image (ansible/roles/thread_matter).",
+      "managerFilePatterns": [
+        "/^ansible/roles/thread_matter/defaults/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[a-z_]+:\\s*\"(?<currentValue>[^\"]+)\""
+      ]
     }
   ],
   "minimumReleaseAge": "3 days",
   "packageRules": [
+    {
+      "description": "Thread/Matter stack on rpi-srv-02 (ADR-090): one PR, never auto-merged, applied by running the thread_matter role. Before merging an OTBR bump, check that the staged RCP firmware's Spinel API is still accepted; before merging a Matter server bump, check that its min_supported_schema_version does not exceed the schema of Home Assistant's matter-python-client (docs/runbooks/thread-matter-setup.md).",
+      "matchFileNames": [
+        "ansible/roles/thread_matter/defaults/main.yml"
+      ],
+      "groupName": "thread-matter stack",
+      "automerge": false,
+      "labels": [
+        "thread-matter"
+      ]
+    },
     {
       "description": "GitHub Actions pins get their own branch. Renovate's token cannot push to .github/workflows, and while Actions pins sat in the shared pin-dependencies branch every run aborted it ('Workflows update rejection'), which froze every unpinned container image as well: Renovate only proposes version updates once a dependency is pinned.",
       "matchManagers": [

@@ -1,0 +1,27 @@
+# OpenThread Border Router (ADR-090), owned by otbr.service rather than Docker's
+# restart policy: it may only run once the radio is plugged in and flashed.
+# Host network for wpan0, router advertisements on eth0 and its own mDNS.
+services:
+  otbr:
+    image: {{ thread_matter_otbr_image }}
+    container_name: otbr
+    restart: "no"
+    network_mode: host
+    # Upstream's documented flags: s6-overlay runs as root, and the startup
+    # script writes ip6tables/ipset rules into the host namespace.
+    cap_add: [NET_ADMIN, NET_RAW]
+    mem_limit: {{ thread_matter_otbr_memory }}
+    devices:
+      - /dev/net/tun:/dev/net/tun
+      - {{ thread_matter_rcp_device }}:{{ thread_matter_rcp_device }}
+    environment:
+      OT_RCP_DEVICE: "{{ thread_matter_rcp_radio_url }}"
+      OT_INFRA_IF: {{ thread_matter_backbone_interface }}
+      OT_THREAD_IF: wpan0
+      OT_LOG_LEVEL: "{{ thread_matter_otbr_log_level }}"
+      OT_REST_LISTEN_ADDR: {{ thread_matter_bind_address }}
+      OT_REST_LISTEN_PORT: "{{ thread_matter_otbr_rest_port }}"
+      OT_WEB_LISTEN_ADDR: 127.0.0.1
+      OT_WEB_LISTEN_PORT: "{{ thread_matter_otbr_web_port }}"
+    volumes:
+      - {{ thread_matter_data_root }}/otbr:/data

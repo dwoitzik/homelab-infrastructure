@@ -145,12 +145,14 @@
     state: present
   notify: Reboot RPi (config.txt changed)
 
-- name: Disable Bluetooth (not used — reduces idle power and CPU overhead)
+# Off unless a host needs it (rpi-srv-02: BLE commissioning for Matter, ADR-090).
+- name: Disable Bluetooth (reduces idle power and CPU overhead)
+  tags: [rpi_bluetooth]
   ansible.builtin.lineinfile:
     path: "{{ rpi_optimize_config_txt }}"
     line: "dtoverlay=disable-bt"
     regexp: "^#?dtoverlay=disable-bt"
-    state: present
+    state: "{{ 'present' if rpi_optimize_disable_bluetooth else 'absent' }}"
   notify: Reboot RPi (config.txt changed)
 
 - name: Set GPU memory to minimum (16 MB — headless, no display needed)
@@ -361,11 +363,13 @@
 # down DNS for the house.
 
 - name: Install nftables
+  tags: [hostfw]
   ansible.builtin.apt:
     name: nftables
     state: present
 
 - name: Deploy host firewall ruleset (native services only)
+  tags: [hostfw]
   ansible.builtin.copy:
     dest: /etc/nftables-hostfw.conf
     content: |
@@ -390,6 +394,7 @@
   notify: Apply host firewall ruleset
 
 - name: Deploy host firewall systemd service
+  tags: [hostfw]
   ansible.builtin.copy:
     dest: /etc/systemd/system/hostfw.service
     content: |
@@ -410,6 +415,7 @@
   notify: Reload systemd daemon
 
 - name: Enable and start the host firewall service
+  tags: [hostfw]
   ansible.builtin.systemd:
     name: hostfw.service
     state: started

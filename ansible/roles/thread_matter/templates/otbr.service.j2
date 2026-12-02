@@ -1,0 +1,22 @@
+# OpenThread Border Router (ADR-090). Started by the radio's udev rule, and
+# only once the stick carries the OpenThread RCP firmware: before the flash it
+# speaks Zigbee (EZSP) and otbr-agent would fail in a loop.
+[Unit]
+Description=OpenThread Border Router (docker compose, {{ thread_matter_otbr_root }})
+Documentation=file://{{ thread_matter_root }}/README.md
+BindsTo={{ thread_matter_rcp_device_unit }}
+After={{ thread_matter_rcp_device_unit }} docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+ConditionPathExists={{ thread_matter_rcp_flashed_marker }}
+StartLimitIntervalSec=30min
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/docker compose --project-directory {{ thread_matter_otbr_root }} down
+ExecStart=/usr/bin/docker compose --project-directory {{ thread_matter_otbr_root }} up --no-log-prefix --abort-on-container-exit --exit-code-from otbr
+ExecStop=/usr/bin/docker compose --project-directory {{ thread_matter_otbr_root }} down
+Restart=on-failure
+RestartSec=30s
+TimeoutStopSec=60s
