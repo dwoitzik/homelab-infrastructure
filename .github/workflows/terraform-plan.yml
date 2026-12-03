@@ -7,7 +7,7 @@ name: Terraform Plan (ADR-021)
 # that polls GitHub outbound, so no inbound path is needed at all.
 #
 # Comment syntax matches Atlantis's own: `atlantis plan -d <stack>`, where
-# <stack> is one of network/proxmox/cloudflare/garage/oracle (terraform/stacks/*).
+# <stack> is one of network/proxmox/cloudflare/garage (terraform/stacks/*).
 
 on:
   issue_comment:
@@ -66,12 +66,7 @@ jobs:
         run: |
           STACK=$(echo "$COMMENT_BODY" | grep -oE -- '-d[[:space:]]+[a-zA-Z0-9_/-]+' | head -1 | awk '{print $2}')
           if [ -z "$STACK" ]; then
-            echo "No -d <stack> found in comment (expected: atlantis plan -d <network|proxmox|cloudflare|garage|oracle>)" >&2
-            exit 1
-          fi
-          # Needs a tenancy-admin key the runner deliberately does not hold.
-          if [ "$STACK" = "oracle-bootstrap" ]; then
-            echo "oracle-bootstrap is applied by hand with an admin key, see its README.md" >&2
+            echo "No -d <stack> found in comment (expected: atlantis plan -d <network|proxmox|cloudflare|garage>)" >&2
             exit 1
           fi
           if [ ! -d "terraform/stacks/$STACK" ]; then
