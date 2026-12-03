@@ -61,8 +61,10 @@ resource "oci_limits_quota" "always_free" {
   statements = [
     "zero compute-core quotas in compartment ${oci_identity_compartment.homelab.name}",
     "set compute-core quota standard-a1-core-count to 2 in compartment ${oci_identity_compartment.homelab.name}",
+    "set compute-core quota standard-a1-core-regional-count to 2 in compartment ${oci_identity_compartment.homelab.name}",
     "zero compute-memory quotas in compartment ${oci_identity_compartment.homelab.name}",
     "set compute-memory quota standard-a1-memory-count to 12 in compartment ${oci_identity_compartment.homelab.name}",
+    "set compute-memory quota standard-a1-memory-regional-count to 12 in compartment ${oci_identity_compartment.homelab.name}",
     "zero block-storage quotas in compartment ${oci_identity_compartment.homelab.name}",
     "set block-storage quota total-storage-gb to 200 in compartment ${oci_identity_compartment.homelab.name}",
     "set block-storage quota volume-count to 2 in compartment ${oci_identity_compartment.homelab.name}",
