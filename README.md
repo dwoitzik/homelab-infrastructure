@@ -1,5 +1,7 @@
 [![CI](https://github.com/dwoitzik/homelab-infrastructure/actions/workflows/ci.yml/badge.svg)](https://github.com/dwoitzik/homelab-infrastructure/actions/workflows/ci.yml)
 ![License](https://img.shields.io/github/license/dwoitzik/homelab-infrastructure)
+![Last commit](https://img.shields.io/github/last-commit/dwoitzik/homelab-infrastructure)
+[![ADRs](https://img.shields.io/badge/ADRs-90%2B-blue)](docs/decisions/)
 
 # Homelab Infrastructure as Code
 
@@ -13,7 +15,30 @@ It is in daily use (photos, media, documents, passwords, home automation), so it
 real failure modes: a full rebuild from bare metal, datastore corruption under I/O
 pressure, a backup job that filled its own disk, alerts that went silent. The interesting
 part of this repo is how those were found, fixed and then guarded against so they stay
-fixed. That reasoning is recorded in [70+ Architecture Decision Records](docs/decisions/).
+fixed. That reasoning is recorded in [90+ Architecture Decision Records](docs/decisions/).
+
+## Highlights
+
+- **Every decision written down.** [90+ ADRs](docs/decisions/) cover the why, including the
+  ones that turned out wrong and were reversed.
+- **Terraform by pull request.** Plans and applies run from PR comments on a self-hosted
+  runner with no inbound path, behind a GitHub Environment approval
+  ([ADR-021](docs/decisions/ADR-021-atlantis-off-public-internet.md)).
+- **Recovery is tested, not assumed.** A [disaster recovery runbook](DISASTER-RECOVERY.md)
+  plus a monthly automated restore test of backups and databases
+  ([restore-test.yml](kubernetes/system/velero/restore-test.yml)).
+- **Failover for the parts that lock you out.** DNS on a keepalived VIP across two Pis,
+  and standby copies of Headscale and Vaultwarden that take over when the host is down
+  ([ADR-088](docs/decisions/ADR-088-ha-standby-tls-frontend.md)).
+- **Guard rails as code.** Pre-commit hooks block secrets
+  ([ADR-028](docs/decisions/ADR-028-mechanical-secret-exposure-prevention.md)) and new
+  infrastructure identifiers in this public repo
+  ([ADR-048](docs/decisions/ADR-048-public-repo-disclosure-policy.md)); a weekly
+  Ansible check-mode run reports drift
+  ([ADR-084](docs/decisions/ADR-084-scheduled-ansible-drift-check.md)).
+- **Small exposure.** Only an explicit allowlist is reachable from the internet
+  ([ADR-033](docs/decisions/ADR-033-public-exposure-allowlist.md)); everything else is
+  LAN or tailnet only.
 
 ## Architecture
 
