@@ -93,7 +93,11 @@ data:
       "tagOwners": {
         // Only group:admin (dw) can tag a node as the subnet router -- prevents any
         // future/rogue node from self-tagging to get route-auto-approval.
-        "tag:subnet-router": ["group:admin"]
+        "tag:subnet-router": ["group:admin"],
+        // Oracle Cloud VM (terraform/stacks/oracle). No acl entry names it as a
+        // source, so it can answer admin devices but never open a connection
+        // into the homelab.
+        "tag:cloud": ["group:admin"]
       },
       "acls": [
         {
