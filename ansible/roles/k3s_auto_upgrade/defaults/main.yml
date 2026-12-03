@@ -11,4 +11,4 @@ k3s_auto_upgrade_pin_url: https://raw.githubusercontent.com/dwoitzik/homelab-inf
 # Runs after the PBS backup (odd days 03:00) and Velero's 05:00 backup.
 k3s_auto_upgrade_on_calendar: "*-*-* 07:00:00"
 k3s_auto_upgrade_ingress_lb: 10.0.20.200
-k3s_auto_upgrade_ntfy_topic: "{{ pve_power_watchdog_ntfy_topic | default('dw-homelab-a12a7b540943') }}"
+k3s_auto_upgrade_ntfy_topic: "{{ vault_ntfy_topic }}"

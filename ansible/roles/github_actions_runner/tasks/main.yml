@@ -134,7 +134,7 @@
 # kubeconfig above instead.
 - name: Deploy the drift-check ntfy.sh topic name
   ansible.builtin.copy:
-    content: "{{ vault_drift_check_ntfy_topic }}"
+    content: "{{ vault_ntfy_topic }}"
     dest: "{{ github_actions_runner_dir }}/drift-check-ntfy-topic.txt"
     owner: "{{ github_actions_runner_user }}"
     group: "{{ github_actions_runner_user }}"

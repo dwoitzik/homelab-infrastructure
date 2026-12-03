@@ -2,7 +2,7 @@
 # describes a monthly/quarterly operational rhythm, but a rhythm written down
 # in a doc is only as real as someone remembering to run it. This rule closes
 # the other half of that: not "did the job fail" (each job already alerts on
-# its own failure -- monthly-restore-test via ntfy, weekly-report would show
+# its own failure -- monthly-restore-test via KubeCronJobLastRunFailed, weekly-report would show
 # up as a failed Job in `kubectl get jobs`) but "did the job even run at
 # all" -- the class of gap that let this cluster's own dead man's switch sit
 # unapplied for days, undetected, earlier this mission (see ADR-027).
