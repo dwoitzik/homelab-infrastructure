@@ -473,7 +473,7 @@ resource "proxmox_virtual_environment_container" "ct_srv_atlantis_01" {
   }
 
   disk {
-    datastore_id = "media"
+    datastore_id = local.storage
     size         = 25
   }
 
