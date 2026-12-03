@@ -13,7 +13,7 @@
   loop:
     - "{{ thread_matter_root }}"
     - "{{ thread_matter_root }}/matter-server"
-    - "{{ thread_matter_root }}/otbr"
+    - "{{ thread_matter_otbr_root }}"
     - "{{ thread_matter_root }}/tools"
     - "{{ thread_matter_root }}/flasher"
     - "{{ thread_matter_firmware_dir }}"
@@ -111,7 +111,7 @@
 - name: Deploy the OTBR compose file
   ansible.builtin.template:
     src: otbr-compose.yml.j2
-    dest: "{{ thread_matter_root }}/otbr/docker-compose.yml"
+    dest: "{{ thread_matter_otbr_root }}/docker-compose.yml"
     owner: root
     group: root
     mode: '0644'
