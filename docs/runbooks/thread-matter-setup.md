@@ -17,8 +17,10 @@ Commands marked **Pi** run on `rpi-srv-02` (`ssh dw@10.0.20.3`, then `sudo -i`).
   FritzBox LAN for Tapo (80, 4433, UDP 20002) and Cast (8008, 8009, 8443). The router
   already forwards VLAN 20 to `192.168.178.0/24` (rule `10: SRV - Internet access`, source
   NAT to `192.168.178.10`).
-- Bluetooth: the Pi's onboard adapter is switched on (`rpi_optimize_disable_bluetooth:
-  false`), so the Matter server commissions devices itself over BLE.
+- Bluetooth: `dtoverlay=disable-bt` is removed from `config.txt`
+  (`rpi_optimize_disable_bluetooth: false`). The adapter appears only after the next
+  reboot of `rpi-srv-02`; until then the Matter server runs without BLE and
+  `matter-commission` refuses to start. Step 0 below does the reboot.
 
 ## Why commissioning goes through the Pi's Bluetooth, not the phone
 
@@ -29,6 +31,23 @@ border router is on VLAN 20, so that path fails. In addition `ha.woitzik.dev` si
 Authelia two-factor, which the app's API calls cannot pass. The Matter server on the Pi
 does the BLE step itself instead (`matter-commission`), which needs nothing from the
 phone but the pairing code.
+
+## 0. Reboot rpi-srv-02 for Bluetooth (planned, before step 6)
+
+A planned reboot of the DNS secondary: the VIP stays on `rpi-srv-01`, the tailnet route
+is served by the in-cluster router, the standbys reconnect by themselves.
+
+```bash
+dig +short @10.0.20.5 example.com          # VIP answers from rpi-srv-01 first
+ssh dw@10.0.20.3 sudo systemctl reboot
+# after it is back (about 90 s):
+ls /sys/class/bluetooth/                     # hci0
+cd ansible && ansible-playbook site.yml --limit rpi-srv-02 --tags thread_matter --check --diff
+ansible-playbook site.yml --limit rpi-srv-02 --tags thread_matter   # adds BLE to the Matter server
+docker exec -i matter-server node /tools/matter-command.mjs </dev/null | grep bluetooth_enabled   # true
+```
+
+Then the checks at the end of this runbook (DNS, keepalived, tailscaled, standbys).
 
 ## 1. Plug in the stick (owner)
 
