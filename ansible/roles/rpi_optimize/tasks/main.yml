@@ -56,10 +56,12 @@
   ansible.builtin.stat:
     path: /boot/firmware/config.txt
   register: rpi_optimize_firmware_config
+  tags: [always]
 
 - name: Set config.txt path fact
   ansible.builtin.set_fact:
     rpi_optimize_config_txt: "{{ '/boot/firmware/config.txt' if rpi_optimize_firmware_config.stat.exists else '/boot/config.txt' }}"
+  tags: [always]
 
 # Some USB-SATA/NVMe bridges drop off the bus under UAS on the Pi 4; the
 # quirk makes the kernel use plain usb-storage for them. Takes effect at boot.
