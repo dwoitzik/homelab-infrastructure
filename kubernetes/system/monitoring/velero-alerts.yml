@@ -74,3 +74,14 @@ spec:
           annotations:
             summary: "Velero backup metrics are gone"
             description: "velero_backup_last_successful_timestamp is absent for the daily-backup schedule, so backup age cannot be assessed at all. The Velero controller pod is likely down or the ServiceMonitor stopped scraping it. Check the velero namespace and the ServiceMonitor in kubernetes/system/monitoring/velero-alerts.yml."
+        # The offsite copy has its own schedule and its own way of going stale:
+        # r2-usage-guard pauses it near the R2 free-tier cap and never resumes it.
+        - alert: VeleroOffsiteBackupStale
+          expr: |
+            time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="daily-offsite"}) > 50 * 3600
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Offsite (R2) Velero backup is stale"
+            description: "daily-offsite has not completed successfully in over 50h, so the only copy that survives losing the host is no longer refreshing. Check `kubectl get schedule.velero.io daily-offsite -n velero -o jsonpath='{.spec.paused}'`: if true, r2-usage-guard paused it near the 9 GiB R2 cap (see its job logs); free up space, then `kubectl patch schedule.velero.io daily-offsite -n velero --type merge -p '{\"spec\":{\"paused\":false}}'`. Otherwise check `velero backup get` for failed daily-offsite runs."

@@ -30,7 +30,7 @@
 
 - name: Deploy the ntfy topic
   ansible.builtin.copy:
-    content: "{{ vault_drift_check_ntfy_topic }}"
+    content: "{{ vault_ntfy_topic }}"
     dest: "{{ ansible_drift_check_config_dir }}/ntfy-topic"
     mode: '0600'
   no_log: true
