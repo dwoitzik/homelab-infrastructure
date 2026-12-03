@@ -45,6 +45,7 @@ resource "oci_core_instance" "oci_fra_01" {
   }
 
   launch_options {
+    network_type                        = "PARAVIRTUALIZED"
     is_pv_encryption_in_transit_enabled = true
   }
 
