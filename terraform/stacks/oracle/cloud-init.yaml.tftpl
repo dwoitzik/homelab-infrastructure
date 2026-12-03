@@ -1,0 +1,24 @@
+#cloud-config
+package_update: true
+package_upgrade: true
+packages:
+  - unattended-upgrades
+ssh_pwauth: false
+disable_root: true
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-homelab.conf
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+
+runcmd:
+  # Oracle's Ubuntu image ships an iptables policy that rejects everything
+  # except SSH; let WireGuard in and trust the tailnet interface.
+  - iptables -I INPUT 1 -p udp --dport 41641 -j ACCEPT
+  - iptables -I INPUT 1 -i tailscale0 -j ACCEPT
+  - netfilter-persistent save
+  - systemctl reload ssh
+  - curl -fsSL https://tailscale.com/install.sh | sh
+  - tailscale up --login-server=https://headscale.woitzik.dev --authkey=${tailscale_authkey} --hostname=oci-fra-01

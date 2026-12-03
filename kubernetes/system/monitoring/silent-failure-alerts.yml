@@ -287,6 +287,20 @@ spec:
               The photo library lives on a single USB stick; immich-library-backup.timer on
               the Proxmox host snapshots it to rpi-srv-02's SSD and is its only copy. Check:
               systemctl status immich-library-backup.service; journalctl -u immich-library-backup.service
+        - alert: ImmichOffsiteBackupStale
+          expr: |
+            (time() - immich_offsite_backup_last_success_timestamp_seconds > 50 * 3600)
+            or absent(immich_offsite_backup_last_success_timestamp_seconds)
+          for: 2h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Immich library has not reached the offsite copy on Oracle Cloud for 50h+"
+            description: >
+              immich-offsite-backup.timer on rpi-srv-02 pushes the newest complete snapshot
+              to the restic repository on oci-fra-01 (ADR-091). Oracle stops idle Always
+              Free VMs, so check first that oci-fra-01 is running and online in Headscale.
+              Then: systemctl status immich-offsite-backup.service on rpi-srv-02.
         - alert: ImmichMirrorSSDFull
           expr: |
             1 - node_filesystem_avail_bytes{instance="10.0.20.3:9100", mountpoint="/mnt/ssd"}

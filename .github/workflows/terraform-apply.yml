@@ -69,7 +69,12 @@ jobs:
         run: |
           STACK=$(echo "$COMMENT_BODY" | grep -oE -- '-d[[:space:]]+[a-zA-Z0-9_/-]+' | head -1 | awk '{print $2}')
           if [ -z "$STACK" ]; then
-            echo "No -d <stack> found in comment (expected: atlantis apply -d <network|proxmox|cloudflare|garage>)" >&2
+            echo "No -d <stack> found in comment (expected: atlantis apply -d <network|proxmox|cloudflare|garage|oracle>)" >&2
+            exit 1
+          fi
+          # Needs a tenancy-admin key the runner deliberately does not hold.
+          if [ "$STACK" = "oracle-bootstrap" ]; then
+            echo "oracle-bootstrap is applied by hand with an admin key, see its README.md" >&2
             exit 1
           fi
           if [ ! -d "terraform/stacks/$STACK" ]; then

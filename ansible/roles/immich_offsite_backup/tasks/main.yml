@@ -1,0 +1,89 @@
+---
+- name: Ensure restic and jq are installed
+  ansible.builtin.apt:
+    name: [restic, jq]
+    state: present
+
+- name: Ensure the config directory exists
+  ansible.builtin.file:
+    path: "{{ immich_offsite_backup_config_dir }}"
+    state: directory
+    mode: '0700'
+
+- name: Deploy the restic repository password
+  ansible.builtin.copy:
+    dest: "{{ immich_offsite_backup_config_dir }}/password"
+    content: "{{ vault_immich_offsite_restic_password }}"
+    mode: '0600'
+  no_log: true
+
+- name: Ensure the dedicated SSH key exists
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C "immich-offsite@{{ inventory_hostname }}" -f {{ immich_offsite_backup_key }}
+    creates: "{{ immich_offsite_backup_key }}"
+
+- name: Read the key's public half
+  ansible.builtin.slurp:
+    src: "{{ immich_offsite_backup_key }}.pub"
+  register: immich_offsite_backup_pubkey
+
+# sshd on the target forces internal-sftp for this user (oci_restic_target).
+- name: Authorize the key on the target
+  ansible.posix.authorized_key:
+    user: "{{ immich_offsite_backup_target_user }}"
+    key: "{{ immich_offsite_backup_pubkey.content | b64decode | trim }}"
+    key_options: restrict
+    exclusive: true
+  delegate_to: "{{ immich_offsite_backup_target_inventory_host }}"
+  become: true
+
+# Scanned from this host, over the same tailnet path the backup uses.
+- name: Read the target's SSH host key
+  ansible.builtin.command:
+    cmd: ssh-keyscan -t ed25519 {{ immich_offsite_backup_target_address }}
+  register: immich_offsite_backup_hostkey
+  changed_when: false
+
+- name: Pin the target's SSH host key
+  ansible.builtin.known_hosts:
+    name: "{{ immich_offsite_backup_target_address }}"
+    key: "{{ immich_offsite_backup_hostkey.stdout_lines | reject('match', '^#') | first }}"
+    path: /root/.ssh/known_hosts
+
+- name: Deploy the restic environment
+  ansible.builtin.template:
+    src: env.j2
+    dest: "{{ immich_offsite_backup_config_dir }}/env"
+    mode: '0600'
+
+- name: Initialise the repository if it does not exist
+  ansible.builtin.shell:
+    cmd: |
+      set -a; . {{ immich_offsite_backup_config_dir }}/env; set +a
+      restic -o sftp.command="$RESTIC_SFTP_COMMAND" cat config >/dev/null 2>&1 && exit 0
+      restic -o sftp.command="$RESTIC_SFTP_COMMAND" init && echo initialised
+    executable: /bin/bash
+  register: immich_offsite_backup_init
+  changed_when: "'initialised' in immich_offsite_backup_init.stdout"
+
+- name: Deploy the backup script
+  ansible.builtin.template:
+    src: immich-offsite-backup.sh.j2
+    dest: /usr/local/sbin/immich-offsite-backup.sh
+    mode: '0750'
+
+- name: Deploy the service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    mode: '0644'
+  loop:
+    - immich-offsite-backup.service
+    - immich-offsite-backup.timer
+
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: immich-offsite-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -75,6 +75,7 @@ skipped by accident.
 | [088](ADR-088-ha-standby-tls-frontend.md) | TLS front end on rpi-srv-02 for the headscale/vaultwarden standby: cluster-issued cert pushed over the Litestream SFTP account, AdGuard switch by playbook, router netwatch for the public path | Accepted, applied |
 | [089](ADR-089-monitoring-state-on-archive-hdd.md) | Prometheus, Loki and Uptime Kuma state on the archive HDD (NFS export, static PVs; Kuma on a zvol) to cut boot-NVMe wear | Accepted, applied |
 | [090](ADR-090-thread-border-router-on-rpi-srv-02.md) | Thread border router and Matter server on rpi-srv-02, commissioning over the Pi's Bluetooth, OTBR gated on a flashed radio | Accepted, partly applied |
+| [091](ADR-091-oracle-cloud-always-free-offsite.md) | Oracle Cloud Always Free as offsite: admin-only bootstrap stack, compartment quota at the free allowance, tailnet-only VM, restic-encrypted photo copy | Accepted, applied |
 
 ## In review, not yet in this table
 
