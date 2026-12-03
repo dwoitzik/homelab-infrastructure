@@ -143,6 +143,13 @@ rate it reaches 90 % around the end of December.
       on drift (ADR-084). Applying stays manual.
 - [x] cloudflared: two replicas, metrics and an alert on tunnel connections
 - [x] MetalLB pool and DHCP ranges separated from static addresses
+- [ ] Drill the external-secrets alerts: `ExternalSecretNotSyncing` and its `absent()` partner
+      `ExternalSecretsMetricsMissing` (`silent-failure-alerts.yml`) have never been seen to
+      fire. Break the `vault` ClusterSecretStore auth on purpose (for example point it at a
+      non-existent Kubernetes auth role), confirm the critical alert reaches ntfy after its
+      30 minutes, restore, confirm it resolves. Then scale the controller to zero for the
+      `absent()` alert. Record the result in the LEDGER. Raised by a reader of the Vault
+      goroutine-leak post (2026-12-03).
 
 ### Raspberry Pi SSD
 
