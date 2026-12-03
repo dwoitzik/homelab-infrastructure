@@ -1,8 +1,9 @@
 # ADR-090: Thread border router and Matter server on rpi-srv-02
 
 **Date:** 2026-12-02
-**Status:** Accepted. Matter server and Bluetooth applied 2026-12-02; the border router
-is deployed but gated off until the radio is plugged in and flashed.
+**Status:** Accepted. Matter server applied 2026-12-03; Bluetooth enabled in `config.txt`,
+active after the next reboot; the border router is deployed but gated off until the
+radio is plugged in and flashed.
 **Relates to:** ADR-029 and ADR-088 (rpi-srv-02 as standby host), ADR-030 (Authelia
 Postgres standby), ADR-033 (public exposure allowlist)
 
