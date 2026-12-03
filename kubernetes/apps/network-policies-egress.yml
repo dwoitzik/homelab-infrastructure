@@ -434,3 +434,58 @@ spec:
       ports:
         - protocol: TCP
           port: 8080
+---
+# Matter server websocket (5580) and OTBR REST API (8091) on rpi-srv-02, where
+# the Thread radio is plugged in (ADR-090).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-home-assistant-thread-matter
+  namespace: apps
+spec:
+  podSelector:
+    matchLabels:
+      app: home-assistant
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.0.20.3/32
+      ports:
+        - protocol: TCP
+          port: 5580
+        - protocol: TCP
+          port: 8091
+---
+# FritzBox LAN devices (allow-egress-web already covers TCP 80/443): Tapo TLS
+# transport 4433 and discovery UDP 20002/9999, Google Cast 8008/8009/8443.
+# Narrow to the DHCP reservations once set (docs/runbooks/thread-matter-setup.md).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-home-assistant-fritzbox-lan
+  namespace: apps
+spec:
+  podSelector:
+    matchLabels:
+      app: home-assistant
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.178.0/24
+      ports:
+        - protocol: TCP
+          port: 4433
+        - protocol: TCP
+          port: 8008
+        - protocol: TCP
+          port: 8009
+        - protocol: TCP
+          port: 8443
+        - protocol: UDP
+          port: 20002
+        - protocol: UDP
+          port: 9999
