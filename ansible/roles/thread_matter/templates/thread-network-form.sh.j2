@@ -3,7 +3,13 @@
 # dataset to the Matter server (ADR-090). Never prints the network key.
 set -euo pipefail
 
-ot() { docker exec otbr ot-ctl "$@"; }
+# ot-ctl exits 0 even on "Error 23: NotFound", so fail on the text instead.
+ot() {
+  local out
+  out=$(docker exec otbr ot-ctl "$@")
+  printf '%s\n' "$out"
+  case "$out" in *"Error "*) return 1 ;; esac
+}
 
 if ! systemctl is-active --quiet otbr.service; then
   echo "otbr.service is not running; flash the stick first: thread-rcp-flash" >&2
@@ -27,13 +33,13 @@ ot ifconfig up >/dev/null
 ot thread start >/dev/null
 
 for _ in $(seq 1 30); do
-  state=$(ot state | head -1 | tr -d '\r')
+  state=$(ot state | sed -n 1p | tr -d '\r')
   [ "$state" = "leader" ] || [ "$state" = "router" ] && break
   sleep 2
 done
 
-channel=$(ot channel | head -1 | tr -d '\r')
-echo "Thread state: $state, channel: $channel, network: $(ot networkname | head -1 | tr -d '\r'), ext PAN ID: $(ot extpanid | head -1 | tr -d '\r')"
+channel=$(ot channel | sed -n 1p | tr -d '\r')
+echo "Thread state: $state, channel: $channel, network: $(ot networkname | sed -n 1p | tr -d '\r'), ext PAN ID: $(ot extpanid | sed -n 1p | tr -d '\r')"
 if [ "$channel" != "{{ thread_matter_thread_channel }}" ]; then
   echo "WARNING: the existing network uses channel $channel, not {{ thread_matter_thread_channel }}. See the runbook before changing it." >&2
 fi

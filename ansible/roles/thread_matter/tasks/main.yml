@@ -67,6 +67,21 @@
   ansible.builtin.set_fact:
     thread_matter_bluetooth_enabled: "{{ thread_matter_hci.stat.exists }}"
 
+# Raspberry Pi OS soft-blocks the radio by default; hci0 then stays DOWN and
+# the Matter server finds no device to commission.
+- name: Lift the rfkill soft block on Bluetooth
+  ansible.builtin.shell: |
+    set -o pipefail
+    if rfkill list bluetooth | grep "Soft blocked: yes" >/dev/null; then
+      rfkill unblock bluetooth
+      echo unblocked
+    fi
+  args:
+    executable: /bin/bash
+  register: thread_matter_rfkill
+  changed_when: "'unblocked' in thread_matter_rfkill.stdout"
+  when: thread_matter_bluetooth_enabled
+
 - name: Run BlueZ
   ansible.builtin.systemd:
     name: bluetooth.service
