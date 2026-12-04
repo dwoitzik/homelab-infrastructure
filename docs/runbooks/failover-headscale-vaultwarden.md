@@ -116,11 +116,11 @@ about ten seconds. That also happens in a rehearsal: starting the standby is the
 
 ## 5. Flip traffic to rpi-srv-02
 
-| Clients | Normal path | During failover | How it switches |
-|---|---|---|---|
-| Internet (`headscale.woitzik.dev` only) | WAN 443 -> router dst-nat -> DMZ proxy `10.0.30.2` -> headscale LB | WAN 443 -> router dst-nat -> `10.0.20.3:8443` (Caddy, headscale only) | Automatic: netwatch on `10.0.20.3:8081` sees the standby answer and fills address list `ha_headscale_standby` |
-| LAN and tailnet (both names) | AdGuard rewrite -> Traefik `10.0.20.200` | AdGuard rewrite -> `10.0.20.3:443` (Caddy) | `ansible/ha-standby-dns.yml`, below |
-| Tailnet control URL | MagicDNS extra record -> public IP | same record (written by the standby's `headscale-public-ip-record`) -> router -> Pi | follows the internet row |
+| Clients                                 | Normal path                                                        | During failover                                                                     | How it switches                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Internet (`headscale.woitzik.dev` only) | WAN 443 -> router dst-nat -> DMZ proxy `10.0.30.2` -> headscale LB | WAN 443 -> router dst-nat -> `10.0.20.3:8443` (Caddy, headscale only)               | Automatic: netwatch on `10.0.20.3:8081` sees the standby answer and fills address list `ha_headscale_standby` |
+| LAN and tailnet (both names)            | AdGuard rewrite -> Traefik `10.0.20.200`                           | AdGuard rewrite -> `10.0.20.3:443` (Caddy)                                          | `ansible/ha-standby-dns.yml`, below                                                                           |
+| Tailnet control URL                     | MagicDNS extra record -> public IP                                 | same record (written by the standby's `headscale-public-ip-record`) -> router -> Pi | follows the internet row                                                                                      |
 
 From a workstation with the repo and the Ansible Vault password (nothing on
 `pve-mgmt-01` is involved):
@@ -234,12 +234,12 @@ the ArgoCD ApplicationSet, and the standby had to be proven before a real cutove
 
 Vaultwarden, read-only (no client switched):
 
-| Step | Time | Result |
-|---|---|---|
-| `litestream restore` from the replica files | 0.30 s | `integrity_check` ok |
-| Compare with the primary (`sqlite3 -readonly` in the litestream sidecar) | | users 1, ciphers 286, folders 2, devices 5, newest cipher `2026-11-27 11:43:52 UTC`: identical |
-| `docker compose up -d vaultwarden-standby` | 3.3 s to `/alive` | login page 200, `/api/config` 200, no key generated, `rsa_key.pem` hash unchanged |
-| Stop, remove container and restored DB | | |
+| Step                                                                     | Time              | Result                                                                                         |
+| ------------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------- |
+| `litestream restore` from the replica files                              | 0.30 s            | `integrity_check` ok                                                                           |
+| Compare with the primary (`sqlite3 -readonly` in the litestream sidecar) |                   | users 1, ciphers 286, folders 2, devices 5, newest cipher `2026-11-27 11:43:52 UTC`: identical |
+| `docker compose up -d vaultwarden-standby`                               | 3.3 s to `/alive` | login page 200, `/api/config` 200, no key generated, `rsa_key.pem` hash unchanged              |
+| Stop, remove container and restored DB                                   |                   |                                                                                                |
 
 A stale `db.sqlite3` from 2026-08-27 sat in the vaultwarden data directory and would have
 made `litestream restore` fail during a real failover; it is now in
@@ -247,17 +247,17 @@ made `litestream restore` fail during a real failover; it is now in
 
 Headscale, real clients:
 
-| Step | Time (CET) | Result |
-|---|---|---|
-| Restore replica | 13:05:29.6 | integrity ok; 5 nodes, same names as the primary |
-| Standby up | 13:05:29.8 to 13:05:31.9 | `/health` pass, Noise key not regenerated (hash `8c6dc16d...` as primary) |
-| IngressRoute to standby (retired pattern) | 13:05:38.1 to 13:05:41.7 | Traefik serves the standby |
-| Restart tailscaled on rpi-srv-02 | 13:05:48.8 to 13:05:51.5 | `Running`, online, no re-login |
-| Restart tailscaled on rpi-srv-01 | 13:05:52.3 to 13:06:17.0 | `Running`, online, no re-login |
-| `tailscale ping rpi-srv-01` from rpi-srv-02 | | pong, direct, 3 ms |
-| Failback: stop standby, delete the three objects | 13:06:39.6 to 13:06:53.0 | Traefik back on the primary |
-| Restart tailscaled on both Pis | to 13:07:00.0 | both online on the primary; pings to rpi-srv-01 and homelab-router-1 work |
-| Litestream | 13:07:13 | newest headscale LTX file on the Pi written after failback |
+| Step                                             | Time (CET)               | Result                                                                    |
+| ------------------------------------------------ | ------------------------ | ------------------------------------------------------------------------- |
+| Restore replica                                  | 13:05:29.6               | integrity ok; 5 nodes, same names as the primary                          |
+| Standby up                                       | 13:05:29.8 to 13:05:31.9 | `/health` pass, Noise key not regenerated (hash `8c6dc16d...` as primary) |
+| IngressRoute to standby (retired pattern)        | 13:05:38.1 to 13:05:41.7 | Traefik serves the standby                                                |
+| Restart tailscaled on rpi-srv-02                 | 13:05:48.8 to 13:05:51.5 | `Running`, online, no re-login                                            |
+| Restart tailscaled on rpi-srv-01                 | 13:05:52.3 to 13:06:17.0 | `Running`, online, no re-login                                            |
+| `tailscale ping rpi-srv-01` from rpi-srv-02      |                          | pong, direct, 3 ms                                                        |
+| Failback: stop standby, delete the three objects | 13:06:39.6 to 13:06:53.0 | Traefik back on the primary                                               |
+| Restart tailscaled on both Pis                   | to 13:07:00.0            | both online on the primary; pings to rpi-srv-01 and homelab-router-1 work |
+| Litestream                                       | 13:07:13                 | newest headscale LTX file on the Pi written after failback                |
 
 Clients were on the standby for about a minute. During the window, peers still on the
 primary (homelab-router-1, the phone) and peers on the standby could not reach each
@@ -272,20 +272,20 @@ Scope: the whole path the outage uses, Caddy on the Pi and the router netwatch i
 with the primary left running. Clients moved: the tailscaled on both Pis; public
 connections opened during the window went to the standby as well.
 
-| Step | Time (CET) | Result |
-|---|---|---|
-| `litestream restore` of both databases | 14:01:26.4 to 14:01:26.7 | integrity ok, 5 nodes |
-| `docker compose up -d` | 14:01:28.8 | `10.0.20.3:8081` answers 200 at 14:01:29.4; Noise key hash unchanged (`8c6dc16d`) |
-| Router netwatch | 14:01:30 | address list `ha_headscale_standby` holds the WAN address |
-| TLS through Caddy | | `headscale.woitzik.dev` on 443 and 8443, `vault.woitzik.dev` on 443: 200, certificate verifies; `vault.woitzik.dev` on 8443 aborted |
-| TS2021 | | `Upgrade: tailscale-control-protocol` returns `101 Switching Protocols` on 443 and 8443; `tailscale debug ts2021` completes the Noise handshake through Caddy |
-| Hairpin to the WAN address | | lands on the standby (router dst-nat to `10.0.20.3:8443`) |
-| `ha-standby-dns.yml -e adguard_ha_standby_failover=true` | 14:02:03 to 14:03:12 | both Pis and the VIP answer `10.0.20.3` for both names |
-| Restart tailscaled, rpi-srv-02 then rpi-srv-01 | 14:03:19.4 to 14:03:26.5 | both `Running`, online on the standby, control connections on `10.0.20.3:443`; `tailscale ping rpi-srv-01` direct, 2 ms |
-| Failback: `docker compose stop` | 14:03:35 | netwatch down at 14:03:41, address list empty; hairpin answered by the primary again |
-| `ha-standby-dns.yml` (no flag) | to 14:05:04 | both Pis answer `10.0.20.200` |
-| Restart tailscaled on both Pis | to 14:05:11 | primary lists all four active nodes online; ping to rpi-srv-01 and homelab-router-1 work |
-| Litestream | 14:05 | new LTX files on the Pi after failback |
+| Step                                                     | Time (CET)               | Result                                                                                                                                                        |
+| -------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `litestream restore` of both databases                   | 14:01:26.4 to 14:01:26.7 | integrity ok, 5 nodes                                                                                                                                         |
+| `docker compose up -d`                                   | 14:01:28.8               | `10.0.20.3:8081` answers 200 at 14:01:29.4; Noise key hash unchanged (`8c6dc16d`)                                                                             |
+| Router netwatch                                          | 14:01:30                 | address list `ha_headscale_standby` holds the WAN address                                                                                                     |
+| TLS through Caddy                                        |                          | `headscale.woitzik.dev` on 443 and 8443, `vault.woitzik.dev` on 443: 200, certificate verifies; `vault.woitzik.dev` on 8443 aborted                           |
+| TS2021                                                   |                          | `Upgrade: tailscale-control-protocol` returns `101 Switching Protocols` on 443 and 8443; `tailscale debug ts2021` completes the Noise handshake through Caddy |
+| Hairpin to the WAN address                               |                          | lands on the standby (router dst-nat to `10.0.20.3:8443`)                                                                                                     |
+| `ha-standby-dns.yml -e adguard_ha_standby_failover=true` | 14:02:03 to 14:03:12     | both Pis and the VIP answer `10.0.20.3` for both names                                                                                                        |
+| Restart tailscaled, rpi-srv-02 then rpi-srv-01           | 14:03:19.4 to 14:03:26.5 | both `Running`, online on the standby, control connections on `10.0.20.3:443`; `tailscale ping rpi-srv-01` direct, 2 ms                                       |
+| Failback: `docker compose stop`                          | 14:03:35                 | netwatch down at 14:03:41, address list empty; hairpin answered by the primary again                                                                          |
+| `ha-standby-dns.yml` (no flag)                           | to 14:05:04              | both Pis answer `10.0.20.200`                                                                                                                                 |
+| Restart tailscaled on both Pis                           | to 14:05:11              | primary lists all four active nodes online; ping to rpi-srv-01 and homelab-router-1 work                                                                      |
+| Litestream                                               | 14:05                    | new LTX files on the Pi after failback                                                                                                                        |
 
 The public path pointed at the standby for 2 min 11 s. Found and fixed during the
 rehearsal: the playbook's wait for AdGuard stopped at the first `connection refused`

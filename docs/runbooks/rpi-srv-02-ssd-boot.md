@@ -6,12 +6,12 @@ fallback in the bootloader's boot order.
 
 ## Layout
 
-| Partition | Size | Filesystem | Mounted at | Purpose |
-|---|---|---|---|---|
-| `sda1` | 95.3 GiB | ext4, UUID `82267fae-...` | `/mnt/ssd` | Data: Litestream replicas, standby data, Authelia Postgres standby, Immich mirror, kine copies |
-| `sda2` | 512 MiB | vfat | `/boot/firmware` | Firmware, kernel, initramfs, `config.txt`, `cmdline.txt` |
-| `sda3` | 16 GiB | ext4 | `/` | Root filesystem |
-| `mmcblk0p1`, `mmcblk0p2` | SD card | vfat, ext4 | not mounted | Fallback boot and root, a snapshot of the root at cutover |
+| Partition                | Size     | Filesystem                | Mounted at       | Purpose                                                                                        |
+| ------------------------ | -------- | ------------------------- | ---------------- | ---------------------------------------------------------------------------------------------- |
+| `sda1`                   | 95.3 GiB | ext4, UUID `82267fae-...` | `/mnt/ssd`       | Data: Litestream replicas, standby data, Authelia Postgres standby, Immich mirror, kine copies |
+| `sda2`                   | 512 MiB  | vfat                      | `/boot/firmware` | Firmware, kernel, initramfs, `config.txt`, `cmdline.txt`                                       |
+| `sda3`                   | 16 GiB   | ext4                      | `/`              | Root filesystem                                                                                |
+| `mmcblk0p1`, `mmcblk0p2` | SD card  | vfat, ext4                | not mounted      | Fallback boot and root, a snapshot of the root at cutover                                      |
 
 `sda1` keeps its PARTUUID and filesystem UUID, so the existing `/mnt/ssd` fstab line
 works from either root.
@@ -98,12 +98,12 @@ Preconditions: VIP on `rpi-srv-01`, `dig @10.0.20.2` answers, Alertmanager silen
 
 ## Cutover record (2026-11-27)
 
-| Step | Time | Result |
-|---|---|---|
+| Step                                                                  | Time                 | Result                                                                       |
+| --------------------------------------------------------------------- | -------------------- | ---------------------------------------------------------------------------- |
 | `e2fsck -f` + `resize2fs` 111.8 GiB to 94 GiB, data partition offline | 12:23:12 to 12:27:04 | 75 GiB used, no errors; `/mnt/ssd` and the Postgres standby back at 12:27:10 |
-| Warm copy of the SD root (7.2 GB) | 12:31:46 to 12:36:19 | |
-| Quiesce, final sync, `reboot '0 tryboot'` | 12:36:34 to 12:37:10 | SD kernel, root on `sda3`, all services up |
-| EEPROM 2025-05-08 to 2026-10-30 with `BOOT_ORDER=0xf14`, reboot | 12:39:08 to 12:39:33 | booted from `sda2`/`sda3` |
+| Warm copy of the SD root (7.2 GB)                                     | 12:31:46 to 12:36:19 |                                                                              |
+| Quiesce, final sync, `reboot '0 tryboot'`                             | 12:36:34 to 12:37:10 | SD kernel, root on `sda3`, all services up                                   |
+| EEPROM 2025-05-08 to 2026-10-30 with `BOOT_ORDER=0xf14`, reboot       | 12:39:08 to 12:39:33 | booted from `sda2`/`sda3`                                                    |
 
 `rpi-srv-02` was down twice for about 40 seconds; `rpi-srv-01` held the VIP throughout.
 After the first reboot the 10.0.20.0/24 route's primary moved to `homelab-router-1` (the

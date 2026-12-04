@@ -281,13 +281,13 @@ until a role references them. Importing existing policies is safe.
 
 ## What Stays Manual Longest
 
-| Item | Why | When to revisit |
-|---|---|---|
-| **Secret values** (`secret/<app>/*`) | Never in Terraform — Ansible Vault is the durable source. ESO syncs from Vault to k8s Secrets. | Never — this is the correct pattern |
-| **Vault server config** (Helm values, Raft) | Managed by ArgoCD + Helm, not Terraform. Changing this via TF would fight ArgoCD. | When/if Vault moves to a non-ArgoCD-managed install |
-| **Unseal keys / root tokens** | Security-sensitive, manual by design. The vault-unseal Deployment handles unsealing automatically. | Never |
-| **TLS config** | Currently disabled. When enabled, cert management is a separate concern (cert-manager, not Vault TF). | When TLS is enabled |
-| **Vault upgrades** (Helm chart version) | Renovate handles this via PR, not Terraform. Renovate's `stateful/critical` rule gates these to manual merge. | Ongoing via Renovate |
+| Item                                        | Why                                                                                                           | When to revisit                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| **Secret values** (`secret/<app>/*`)        | Never in Terraform — Ansible Vault is the durable source. ESO syncs from Vault to k8s Secrets.                | Never — this is the correct pattern                 |
+| **Vault server config** (Helm values, Raft) | Managed by ArgoCD + Helm, not Terraform. Changing this via TF would fight ArgoCD.                             | When/if Vault moves to a non-ArgoCD-managed install |
+| **Unseal keys / root tokens**               | Security-sensitive, manual by design. The vault-unseal Deployment handles unsealing automatically.            | Never                                               |
+| **TLS config**                              | Currently disabled. When enabled, cert management is a separate concern (cert-manager, not Vault TF).         | When TLS is enabled                                 |
+| **Vault upgrades** (Helm chart version)     | Renovate handles this via PR, not Terraform. Renovate's `stateful/critical` rule gates these to manual merge. | Ongoing via Renovate                                |
 
 ---
 

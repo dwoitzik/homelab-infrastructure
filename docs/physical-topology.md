@@ -4,13 +4,13 @@ This document describes the hardware interconnects and physical layer configurat
 
 ## 1. Connectivity Map
 
-| Source Device | Source Port | Target Device | Target Port | Cable Type | Speed |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Fritzbox 6591 | LAN 1 | MikroTik RB5009 | ether1 | Cat.6a | 1 Gbps |
-| MikroTik RB5009 | ether2 | Admin Workstation | RJ45 | Cat.6a | 1 Gbps |
-| MikroTik RB5009 | ether5 | Ryzen 7 (Proxmox) | RJ45 | Cat.7 | 1 Gbps (Trunk) |
-| MikroTik RB5009 | ether6 | Raspberry Pi A | eth0 | Cat.7 | 1 Gbps |
-| MikroTik RB5009 | ether7 | Raspberry Pi B | eth0 | Cat.7 | 1 Gbps |
+| Source Device   | Source Port | Target Device     | Target Port | Cable Type | Speed          |
+| :-------------- | :---------- | :---------------- | :---------- | :--------- | :------------- |
+| Fritzbox 6591   | LAN 1       | MikroTik RB5009   | ether1      | Cat.6a     | 1 Gbps         |
+| MikroTik RB5009 | ether2      | Admin Workstation | RJ45        | Cat.6a     | 1 Gbps         |
+| MikroTik RB5009 | ether5      | Ryzen 7 (Proxmox) | RJ45        | Cat.7      | 1 Gbps (Trunk) |
+| MikroTik RB5009 | ether6      | Raspberry Pi A    | eth0        | Cat.7      | 1 Gbps         |
+| MikroTik RB5009 | ether7      | Raspberry Pi B    | eth0        | Cat.7      | 1 Gbps         |
 
 ## 2. Visual Representation
 

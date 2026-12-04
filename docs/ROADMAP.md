@@ -25,14 +25,14 @@ Every item below is done so it stays done without someone remembering it:
 
 ## Done in this review
 
-| Area | Change |
-|---|---|
-| TLS | Wildcard renewal unblocked (cert-manager v1.14 → v1.19.6, DNS-01 egress); renewal-overdue alert; weekly report reads origin certificate expiry |
-| Secrets | External Secrets Operator reconnected to Vault after a hand-applied NetworkPolicy cut it off; sync-failure alert; ESO metrics scraped for the first time |
-| Policy | Kyverno policies moved under GitOps, extended to init containers and the `security` namespace; drift CronJob for running pods |
-| CI | Terraform plan/apply workflows restricted to the repository owner and to same-repo branches |
-| Backups | Immich photo library mirrored nightly to the archive pool with 30 days of ZFS snapshots and a staleness alert |
-| Services | OnlyOffice removed (unused); Enshrouded server checks Steam for new builds every 15 minutes |
+| Area     | Change                                                                                                                                                                            |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TLS      | Wildcard renewal unblocked (cert-manager v1.14 → v1.19.6, DNS-01 egress); renewal-overdue alert; weekly report reads origin certificate expiry                                    |
+| Secrets  | External Secrets Operator reconnected to Vault after a hand-applied NetworkPolicy cut it off; sync-failure alert; ESO metrics scraped for the first time                          |
+| Policy   | Kyverno policies moved under GitOps, extended to init containers and the `security` namespace; drift CronJob for running pods                                                     |
+| CI       | Terraform plan/apply workflows restricted to the repository owner and to same-repo branches                                                                                       |
+| Backups  | Immich photo library mirrored nightly to the archive pool with 30 days of ZFS snapshots and a staleness alert                                                                     |
+| Services | OnlyOffice removed (unused); Enshrouded server checks Steam for new builds every 15 minutes                                                                                       |
 | Alerting | Drive-wear warnings reach Discord; RESOLVED notifications delivered (group interval no longer outlives Alertmanager's resolved-alert GC); failed and missing PBS backup runs page |
 
 ## Now (November 2026)

@@ -23,14 +23,14 @@ The tracker served to woitzik.dev visitors needs far less than `/api/*`. The
 script (`/api/script.js`) and the backend routes marked public in
 `server/src/index.ts` come down to:
 
-| Path | Used by |
-|---|---|
-| `GET /api/script.js`, `/api/replay.js`, `/api/metrics.js` | script loads |
-| `POST /api/track`, `/api/identify` | page views, events, identify |
-| `GET /api/site/tracking-config/<site>` | script config fetch |
-| `POST /api/site/<site>/feature-flags/evaluate` | feature flags |
-| `POST /api/session-replay/record/<site>` | session replay |
-| `GET /api/health` | external probe |
+| Path                                                      | Used by                      |
+| --------------------------------------------------------- | ---------------------------- |
+| `GET /api/script.js`, `/api/replay.js`, `/api/metrics.js` | script loads                 |
+| `POST /api/track`, `/api/identify`                        | page views, events, identify |
+| `GET /api/site/tracking-config/<site>`                    | script config fetch          |
+| `POST /api/site/<site>/feature-flags/evaluate`            | feature flags                |
+| `POST /api/session-replay/record/<site>`                  | session replay               |
+| `GET /api/health`                                         | external probe               |
 
 ## Decision
 

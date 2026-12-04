@@ -17,17 +17,17 @@ hostnames, cross-referencing Traefik middleware) found the concern was justified
 several hostnames had no Authelia gate and only their own app-level auth, and at least
 one (`requests.woitzik.dev`, Jellyseerr) had no protection at all, not even CrowdSec:
 
-| Hostname | Own auth | Gap class |
-|---|---|---|
-| `vault.woitzik.dev` (Vaultwarden) | own 2FA | plausible remote-access need |
-| `headscale.woitzik.dev` | own device auth flow | **needs** to be public (see below) |
-| `s3.woitzik.dev` (Garage) | S3 signed-request keys | protocol requires direct API access |
-| `photos.woitzik.dev` (Immich) | mobile app token | documented, deliberate (family access) |
-| `media.woitzik.dev` (Jellyfin) | own login | documented, deliberate (native app clients) |
-| `matrix.woitzik.dev` (Synapse) | federation protocol | protocol requires unauthenticated inbound |
-| `wazuh.woitzik.dev` (SIEM) | own login only | **no plausible reason to be public at all** |
-| `nextcloud.woitzik.dev` | own login only | **no plausible reason to be public at all** |
-| `requests.woitzik.dev` (Jellyseerr) | none | **no protection of any kind** |
+| Hostname                            | Own auth               | Gap class                                   |
+| ----------------------------------- | ---------------------- | ------------------------------------------- |
+| `vault.woitzik.dev` (Vaultwarden)   | own 2FA                | plausible remote-access need                |
+| `headscale.woitzik.dev`             | own device auth flow   | **needs** to be public (see below)          |
+| `s3.woitzik.dev` (Garage)           | S3 signed-request keys | protocol requires direct API access         |
+| `photos.woitzik.dev` (Immich)       | mobile app token       | documented, deliberate (family access)      |
+| `media.woitzik.dev` (Jellyfin)      | own login              | documented, deliberate (native app clients) |
+| `matrix.woitzik.dev` (Synapse)      | federation protocol    | protocol requires unauthenticated inbound   |
+| `wazuh.woitzik.dev` (SIEM)          | own login only         | **no plausible reason to be public at all** |
+| `nextcloud.woitzik.dev`             | own login only         | **no plausible reason to be public at all** |
+| `requests.woitzik.dev` (Jellyseerr) | none                   | **no protection of any kind**               |
 
 This table is itself the argument for the decision below: an opt-out model means every
 new app, every IngressRoute added without thinking hard about exposure, is public
@@ -78,14 +78,14 @@ the browser to `auth.woitzik.dev`: Headscale's device login and the Jellyfin SSO
 The list has grown since this ADR by deliberate, individually recorded decisions. The
 source of truth is `terraform/stacks/cloudflare/main.tf`; this table mirrors it.
 
-| Hostname | Path | Auth | Decision |
-|---|---|---|---|
-| `photos.woitzik.dev` (Immich) | Cloudflare Tunnel to Traefik (CrowdSec bouncer, rate limit) | Immich login | this ADR |
-| `media.woitzik.dev` (Jellyfin) | Cloudflare Tunnel to Traefik (CrowdSec bouncer, rate limit) | Jellyfin login | ADR-064 |
-| `analytics.woitzik.dev` (Rybbit) | Cloudflare Tunnel | public tracker endpoint by design | ADR-039 |
-| `headscale.woitzik.dev` | DNS-only record, DMZ reverse proxy (TS2021 cannot traverse the tunnel) | device registration | this ADR, ADR-059 |
-| Game servers (Minecraft, Enshrouded) | playit.gg relay to the DMZ VLAN, no WAN port-forward | server-side | ADR-055, ADR-065 |
-| Tailscale WireGuard, UDP 41641 (no hostname) | FritzBox and MikroTik port forward to the subnet router on `vm-srv-k3s-11` | WireGuard peer keys; silent to anything else | ADR-076 |
+| Hostname                                     | Path                                                                       | Auth                                         | Decision          |
+| -------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------- | ----------------- |
+| `photos.woitzik.dev` (Immich)                | Cloudflare Tunnel to Traefik (CrowdSec bouncer, rate limit)                | Immich login                                 | this ADR          |
+| `media.woitzik.dev` (Jellyfin)               | Cloudflare Tunnel to Traefik (CrowdSec bouncer, rate limit)                | Jellyfin login                               | ADR-064           |
+| `analytics.woitzik.dev` (Rybbit)             | Cloudflare Tunnel                                                          | public tracker endpoint by design            | ADR-039           |
+| `headscale.woitzik.dev`                      | DNS-only record, DMZ reverse proxy (TS2021 cannot traverse the tunnel)     | device registration                          | this ADR, ADR-059 |
+| Game servers (Minecraft, Enshrouded)         | playit.gg relay to the DMZ VLAN, no WAN port-forward                       | server-side                                  | ADR-055, ADR-065  |
+| Tailscale WireGuard, UDP 41641 (no hostname) | FritzBox and MikroTik port forward to the subnet router on `vm-srv-k3s-11` | WireGuard peer keys; silent to anything else | ADR-076           |
 
 Everything else is LAN/VPN only.
 

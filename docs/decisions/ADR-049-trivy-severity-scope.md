@@ -13,11 +13,11 @@ The SARIF step set no severity filter, so it uploaded every severity Trivy
 produces. Measured against `kubernetes/` with trivy 0.75.0 and the repo's own
 `.trivyignore`, that produced **478 findings**:
 
-| Level | Count | Meaning |
-|---|---|---|
-| error | 19 | HIGH/CRITICAL |
-| warning | 167 | MEDIUM |
-| note | 292 | LOW/UNKNOWN |
+| Level   | Count | Meaning       |
+| ------- | ----- | ------------- |
+| error   | 19    | HIGH/CRITICAL |
+| warning | 167   | MEDIUM        |
+| note    | 292   | LOW/UNKNOWN   |
 
 So the Security tab showed 478 alerts while the part CI actually enforces was
 19. Two problems, one visible and one not.
@@ -152,16 +152,16 @@ of 478 SARIF rows are not worth spending core-auth availability on to clear.
 - **459 findings are still present**, at MEDIUM and LOW. They are recorded below
   by rule so the backlog is countable, not a feeling. None of them gate a merge.
 
-| Rule | Count | Note |
-|---|---|---|
-| KSV-0021 / KSV-0020 | 149 | Requires UID/GID > 10000; would break images that expect a specific UID. Not actionable as a blanket check. |
-| KSV-0125 | 61 | "Trusted registry" — every image ref would need an explicit registry prefix. |
-| KSV-0012 | 64 | Runs as root; needs per-image testing, same hazard as `KSV-0014`. |
-| KSV-0106 / KSV-0003 / KSV-0004 | 99 | Drop `ALL` capabilities. Genuinely valuable, mechanical, and the best next candidate. |
-| KSV-0030 / KSV-0104 | 24 | Seccomp profile unset. Cheap and safe; best next candidate. |
-| KSV-0011/0015/0016/0018 | 32 | No CPU/memory requests or limits. Changes scheduling, so needs a capacity check first. |
-| KSV-0048 / KSV-0117 / KSV-0023 / KSV-0037 | 24 | RBAC breadth, privileged ports, hostPath, kube-system resources. Structural. |
-| KSV-0013 / KSV-0049 / KSV-0113 | 6 | `:latest` tags, configmap/secret management breadth. |
+| Rule                                      | Count | Note                                                                                                        |
+| ----------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| KSV-0021 / KSV-0020                       | 149   | Requires UID/GID > 10000; would break images that expect a specific UID. Not actionable as a blanket check. |
+| KSV-0125                                  | 61    | "Trusted registry" — every image ref would need an explicit registry prefix.                                |
+| KSV-0012                                  | 64    | Runs as root; needs per-image testing, same hazard as `KSV-0014`.                                           |
+| KSV-0106 / KSV-0003 / KSV-0004            | 99    | Drop `ALL` capabilities. Genuinely valuable, mechanical, and the best next candidate.                       |
+| KSV-0030 / KSV-0104                       | 24    | Seccomp profile unset. Cheap and safe; best next candidate.                                                 |
+| KSV-0011/0015/0016/0018                   | 32    | No CPU/memory requests or limits. Changes scheduling, so needs a capacity check first.                      |
+| KSV-0048 / KSV-0117 / KSV-0023 / KSV-0037 | 24    | RBAC breadth, privileged ports, hostPath, kube-system resources. Structural.                                |
+| KSV-0013 / KSV-0049 / KSV-0113            | 6     | `:latest` tags, configmap/secret management breadth.                                                        |
 
 - `docs/AUDIT.md` was deleted in PR #355 as an internal operational tracker,
   but 13 references to it survive across manifests, docs and Ansible — including

@@ -9,14 +9,14 @@ handle matches the managed domain, so anything committed here is permanently
 readable and trivially harvested by automated scrapers. A disclosure review on
 2026-10-02 found the repository had accumulated a complete internal map:
 
-| Category | Count | Files |
-|---|---|---|
-| `*.woitzik.dev` hostnames | 673 | 342 |
-| RFC1918 private IPv4 addresses | 474 | — |
-| Internal hostnames (`<vm>`, `<rpi>`, `<hypervisor>` patterns) | 397 | — |
-| Cloudflare account/zone IDs | 12 | 12 |
-| Personal email addresses | 11 | 9 |
-| Compiled third-party binaries | 1 (57 MB) | 1 |
+| Category                                                      | Count     | Files |
+| ------------------------------------------------------------- | --------- | ----- |
+| `*.woitzik.dev` hostnames                                     | 673       | 342   |
+| RFC1918 private IPv4 addresses                                | 474       | —     |
+| Internal hostnames (`<vm>`, `<rpi>`, `<hypervisor>` patterns) | 397       | —     |
+| Cloudflare account/zone IDs                                   | 12        | 12    |
+| Personal email addresses                                      | 11        | 9     |
+| Compiled third-party binaries                                 | 1 (57 MB) | 1     |
 
 Two specific problems prompted the change. First, `CLAUDE.local.md` — a file
 whose entire purpose was to hold local-only hardware and topology context — was
