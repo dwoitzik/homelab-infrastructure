@@ -448,6 +448,27 @@ spec:
                 relabel_configs:
                   - source_labels: [__address__]
                     target_label: instance
+              - job_name: 'node-exporter-lxc'
+                static_configs:
+                  - targets:
+                      - '10.0.20.100:9100'
+                    labels:
+                      group: 'nfs_nodes'
+                  - targets:
+                      - '10.0.20.250:9100'
+                    labels:
+                      group: 'atlantis_nodes'
+                  - targets:
+                      - '10.0.20.253:9100'
+                    labels:
+                      group: 'media_acq_nodes'
+                  - targets:
+                      - '10.0.20.254:9100'
+                    labels:
+                      group: 'jellyfin_nodes'
+                relabel_configs:
+                  - source_labels: [__address__]
+                    target_label: instance
               - job_name: 'node-exporter-rybbit'
                 static_configs:
                   - targets:
