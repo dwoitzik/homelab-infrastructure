@@ -2,7 +2,7 @@
 
 Tenancy-level guard rails for Oracle Cloud (ADR-091): the `homelab` compartment, the
 API-only `homelab-terraform` user and group, the policy that limits that group to the
-compartment, the Always Free quota and the tenancy budget.
+compartment, the Always Free quotas (compartment and tenancy-wide) and the tenancy budget.
 
 It needs a tenancy administrator's API key, which the self-hosted runner deliberately does
 not hold, so it is not run by `terraform-apply.yml` (the workflows refuse it).

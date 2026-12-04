@@ -38,10 +38,21 @@ console; re-running the bootstrap means adding a fresh admin key for the session
 
 ### 2. Cost guard rails enforced by OCI, not by review
 
-The quota zeroes every compute and block-storage quota in the compartment and then allows
-exactly the free allowance: 2 A1 OCPUs, 12 GB A1 memory, 200 GB of block storage, two
-volumes. A plan that asks for more fails at apply. The budget (1 EUR, tenancy-wide) mails
-on any actual spend and on a forecast overrun. The account stays on the free tier.
+OCI has no hard spending cap; budgets only alert. Quotas are the hard stop, at two levels:
+
+- The compartment quota zeroes every compute and block-storage quota in `homelab` and then
+  allows exactly the free allowance: 2 A1 OCPUs, 12 GB A1 memory, 200 GB of block storage,
+  two volumes. A plan that asks for more fails at apply.
+- A tenancy quota (`tenancy-always-free-only`) zeroes every quota family OCI offers (the
+  list is read from the Limits API on each plan, so new services show up as a diff),
+  except identity, compartments, networking and notifications, and sets the same A1 and
+  block-storage allowance tenancy-wide. Console clicks in any compartment hit it too.
+  Verified by uploading one byte to Object Storage, whose service limit is unlimited:
+  rejected with `StorageQuotaExceeded` by this policy.
+
+What quotas cannot cap is outbound traffic, free up to 10 TB a month; this setup only sends
+data out on a restore. The budget (1 EUR, tenancy-wide) mails on any actual spend and on a
+forecast overrun.
 
 ### 3. Tailnet-only access
 

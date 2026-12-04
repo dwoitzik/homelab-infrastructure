@@ -71,6 +71,49 @@ resource "oci_limits_quota" "always_free" {
   ]
 }
 
+# OCI has no hard spending cap, so every quota family is zeroed tenancy-wide
+# except free identity/networking and the VM's A1 + block storage allowance.
+# The family list comes from the Limits API, so new services show up in plan.
+data "oci_limits_services" "all" {
+  compartment_id = var.tenancy_ocid
+}
+
+data "oci_limits_limit_definitions" "service" {
+  for_each       = toset([for s in data.oci_limits_services.all.services : s.name])
+  compartment_id = var.tenancy_ocid
+  service_name   = each.key
+}
+
+locals {
+  free_quota_families = [
+    "cloud-shell", "compartments", "identity", "limits", "notifications",
+    "organizations", "regions", "subscription-pricing", "vcn", "vcnip",
+  ]
+  zeroed_quota_families = sort([
+    for name, d in data.oci_limits_limit_definitions.service : name
+    if anytrue([for l in d.limit_definitions : l.are_quotas_supported]) && !contains(local.free_quota_families, name)
+  ])
+}
+
+resource "oci_limits_quota" "tenancy_free_only" {
+  compartment_id = var.tenancy_ocid
+  name           = "tenancy-always-free-only"
+  description    = "Refuse anything outside the Always Free allowance anywhere in the tenancy"
+  statements = concat(
+    [for f in local.zeroed_quota_families : "zero ${f} quotas in tenancy"],
+    [
+      "zero compute-core quotas in tenancy",
+      "set compute-core quota standard-a1-core-count to 2 in tenancy",
+      "set compute-core quota standard-a1-core-regional-count to 2 in tenancy",
+      "zero compute-memory quotas in tenancy",
+      "set compute-memory quota standard-a1-memory-count to 12 in tenancy",
+      "set compute-memory quota standard-a1-memory-regional-count to 12 in tenancy",
+      "set block-storage quota total-storage-gb to 200 in tenancy",
+      "set block-storage quota volume-count to 2 in tenancy",
+    ],
+  )
+}
+
 resource "oci_budget_budget" "tenancy" {
   compartment_id = var.tenancy_ocid
   target_type    = "COMPARTMENT"
