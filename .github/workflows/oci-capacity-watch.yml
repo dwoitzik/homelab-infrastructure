@@ -1,0 +1,80 @@
+name: OCI A1 capacity watch (ADR-091)
+
+# Free-tier A1 in eu-frankfurt-1 is often exhausted. Ping ntfy once capacity
+# shows up, then disable this workflow so the ping is not repeated.
+# Re-enable with: gh workflow enable oci-capacity-watch.yml
+
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: oci-capacity-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OCI_TENANCY: ocid1.tenancy.oc1..aaaaaaaazxioyfygngyrflxlswucl5zf37q75hat2c6qfjxv3cjnktnklyjq
+      OCI_COMPARTMENT: ocid1.compartment.oc1..aaaaaaaadxbbeduojbnpr6jba7pzsb2jnax6hcbmb4uaffplpdhizudc7gmq
+      # Identity from terraform/stacks/oracle-bootstrap/capacity_watch.tf: may
+      # only create capacity reports in the homelab compartment.
+      OCI_USER: ocid1.user.oc1..aaaaaaaa3yxngrdjsmlk7dzdiqfmeigabwrcvb4rdxaldqefh2z2kitmx3na
+      OCI_FINGERPRINT: "6e:41:86:d2:01:f5:c6:8b:31:40:b3:3e:ef:a4:b8:c1"
+      OCI_REGION: eu-frankfurt-1
+    steps:
+      - name: Install the OCI SDK
+        run: |
+          python3 -m venv /tmp/oci
+          /tmp/oci/bin/pip install --quiet oci==2.193.0
+
+      - name: Ask for A1 capacity
+        id: check
+        env:
+          OCI_KEY: ${{ secrets.OCI_CAPACITY_WATCH_KEY }}
+        run: |
+          /tmp/oci/bin/python - <<'EOF'
+          import os, oci
+          cfg = {
+              "tenancy": os.environ["OCI_TENANCY"], "user": os.environ["OCI_USER"],
+              "fingerprint": os.environ["OCI_FINGERPRINT"], "region": os.environ["OCI_REGION"],
+              "key_content": os.environ["OCI_KEY"],
+          }
+          oci.config.validate_config(cfg)
+          ids = oci.identity.IdentityClient(cfg)
+          cc = oci.core.ComputeClient(cfg)
+          M = oci.core.models
+          found = []
+          for ad in ids.list_availability_domains(cfg["tenancy"]).data:
+              for ocpus, mem in [(2, 12), (1, 6)]:
+                  r = cc.create_compute_capacity_report(M.CreateComputeCapacityReportDetails(
+                      compartment_id=os.environ["OCI_COMPARTMENT"], availability_domain=ad.name,
+                      shape_availabilities=[M.CreateCapacityReportShapeAvailabilityDetails(
+                          instance_shape="VM.Standard.A1.Flex",
+                          instance_shape_config=M.CapacityReportInstanceShapeConfig(ocpus=ocpus, memory_in_gbs=mem))])).data
+                  status = r.shape_availabilities[0].availability_status
+                  print(f"{ad.name} {ocpus} OCPU/{mem} GB: {status}")
+                  if status == "AVAILABLE":
+                      found.append(f"{ad.name[-4:]} {ocpus}/{mem}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"available={', '.join(found)}\n")
+          EOF
+
+      - name: Notify once and stop watching
+        if: steps.check.outputs.available != ''
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          AVAILABLE: ${{ steps.check.outputs.available }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsS -m 15 -H "Title: Oracle A1 frei" -H "Tags: cloud" \
+            -d "Kapazitaet in ${AVAILABLE}. Session starten: Apply von PR #1402 (oci-fra-01)." \
+            "https://ntfy.sh/${NTFY_TOPIC}" > /dev/null
+          gh workflow disable oci-capacity-watch.yml --repo "${{ github.repository }}"
