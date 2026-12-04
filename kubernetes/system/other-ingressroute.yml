@@ -140,7 +140,7 @@ metadata:
   name: traefik-loki-dmz
   namespace: kube-system
   annotations:
-    metallb.universe.tf/loadBalancerIPs: 10.0.20.204
+    metallb.io/loadBalancerIPs: 10.0.20.204
 spec:
   type: LoadBalancer
   loadBalancerSourceRanges:

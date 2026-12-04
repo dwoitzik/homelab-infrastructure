@@ -1,6 +1,6 @@
-# kube-bench — CIS Kubernetes Benchmark CronJob.
-# Runs daily, checks control plane + node configuration, writes results to stdout.
-# Needs hostPID + privileged to read kubelet/containerd configs.
+# kube-bench, CIS k3s benchmark, JSON results on stdout (Loki). No master
+# target: k3s logs its apiserver flags only at start, so after journal
+# rotation every master check reports a false FAIL.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -9,7 +9,7 @@ metadata:
   labels:
     app.kubernetes.io/name: kube-bench
 spec:
-  schedule: "0 3 * * *"
+  schedule: "0 3 * * 0"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 3
   failedJobsHistoryLimit: 1
@@ -28,7 +28,7 @@ spec:
           containers:
             - name: kube-bench
               image: docker.io/aquasec/kube-bench:v0.16.0@sha256:75506f222d1eb6ce2a751a5533bdc0a3b54c898e2e49e7751d0ee22cfb862679
-              command: ["kube-bench", "--json"]
+              command: ["kube-bench", "run", "--benchmark", "k3s-cis-1.9", "--targets", "node,policies", "--json"]
               securityContext:
                 readOnlyRootFilesystem: true
               volumeMounts:
@@ -37,6 +37,12 @@ spec:
                   readOnly: true
                 - name: etc-kubernetes
                   mountPath: /etc/kubernetes
+                  readOnly: true
+                - name: var-lib-rancher
+                  mountPath: /var/lib/rancher
+                  readOnly: true
+                - name: etc-rancher
+                  mountPath: /etc/rancher
                   readOnly: true
                 - name: proc
                   mountPath: /host/proc
@@ -62,6 +68,14 @@ spec:
             - name: etc-kubernetes
               hostPath:
                 path: /etc/kubernetes
+                type: Directory
+            - name: var-lib-rancher
+              hostPath:
+                path: /var/lib/rancher
+                type: Directory
+            - name: etc-rancher
+              hostPath:
+                path: /etc/rancher
                 type: Directory
             - name: proc
               hostPath:
