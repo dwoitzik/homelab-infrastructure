@@ -42,14 +42,14 @@ pve_power_lvm_thin_autoextend_threshold: 92
 # VMID, not just vzdump's own exit status -- see ADR-034 for why that
 # distinction matters.
 pve_power_pbs_healthcheck_storeid: local-pbs
-pve_power_pbs_healthcheck_ntfy_topic: dw-homelab-a12a7b540943
+pve_power_pbs_healthcheck_ntfy_topic: "{{ vault_ntfy_topic }}"
 pve_power_pbs_healthcheck_min_size_mib: 100
 pve_power_pbs_healthcheck_max_age_hours: 26
 
 # Host watchdog with escalating backoff (see tasks/main.yml and ADR-034)
 # instead of a flat rate-limit, so an ongoing condition doesn't re-alert
 # every check cycle while a genuinely new one still alerts promptly.
-pve_power_watchdog_ntfy_topic: dw-homelab-a12a7b540943
+pve_power_watchdog_ntfy_topic: "{{ vault_ntfy_topic }}"
 
 # Watchdog extras (see ADR-058). A leftover LVM-thin snapshot is a silent COW
 # write amplifier -- every changed origin block gets copied -- and one taken

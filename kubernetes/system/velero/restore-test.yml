@@ -191,16 +191,13 @@ data:
 
     NS=velero-restore-test
     SRC_NS=vault
-    NTFY_URL="https://ntfy.sh/dw-homelab-a12a7b540943"
     VELERO_VERSION=v1.18.4
 
     log() { echo "[restore-test] $(date -u +%FT%TZ) $*"; }
 
+    # The non-zero exit is the alert: KubeCronJobLastRunFailed picks it up.
     fail() {
       log "FAIL: $*"
-      curl -fsS -H "Title: Monthly restore test FAILED" -H "Priority: high" \
-        -H "Tags: warning,floppy_disk" \
-        -d "Monthly restore-test failed: $*" "$NTFY_URL" || true
       exit 1
     }
 
