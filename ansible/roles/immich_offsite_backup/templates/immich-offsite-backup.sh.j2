@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# The snapshot is bind-mounted at a fixed path so restic finds its parent
+# snapshot and only reads files that changed.
+set -euo pipefail
+set -a; . {{ immich_offsite_backup_config_dir }}/env; set +a
+snapshots="{{ immich_offsite_backup_snapshots }}"
+src=/run/immich-offsite/src
+prom="{{ immich_offsite_backup_textfile_dir }}/immich_offsite_backup.prom"
+r() { restic -o sftp.command="$RESTIC_SFTP_COMMAND" "$@"; }
+
+write_metrics() {
+  local ok="$1" added="${2:-0}" total="${3:-0}"
+  local tmp="$prom.$$"
+  {
+    echo "# HELP immich_offsite_backup_success 1 if the last run stored a snapshot offsite."
+    echo "# TYPE immich_offsite_backup_success gauge"
+    echo "immich_offsite_backup_success $ok"
+    echo "# HELP immich_offsite_backup_last_run_timestamp_seconds When the offsite backup last ran."
+    echo "# TYPE immich_offsite_backup_last_run_timestamp_seconds gauge"
+    echo "immich_offsite_backup_last_run_timestamp_seconds $(date +%s)"
+    if [ "$ok" = 1 ]; then
+      echo "# HELP immich_offsite_backup_last_success_timestamp_seconds When the offsite backup last succeeded."
+      echo "# TYPE immich_offsite_backup_last_success_timestamp_seconds gauge"
+      echo "immich_offsite_backup_last_success_timestamp_seconds $(date +%s)"
+      echo "# HELP immich_offsite_backup_data_added_bytes New data uploaded by the last run."
+      echo "# TYPE immich_offsite_backup_data_added_bytes gauge"
+      echo "immich_offsite_backup_data_added_bytes $added"
+      echo "# HELP immich_offsite_backup_source_bytes Size of the snapshot backed up."
+      echo "# TYPE immich_offsite_backup_source_bytes gauge"
+      echo "immich_offsite_backup_source_bytes $total"
+    elif [ -f "$prom" ]; then
+      grep -E '^immich_offsite_backup_(last_success_timestamp_seconds|data_added_bytes|source_bytes) ' "$prom" || true
+    fi
+  } > "$tmp"
+  mv "$tmp" "$prom"
+}
+trap 'write_metrics 0' ERR
+
+# Only snapshots the Proxmox host finished writing carry the marker.
+snap=""
+for d in $(ls -1 "$snapshots" | sort -r); do
+  if [ -f "$snapshots/$d/.complete" ]; then snap="$d"; break; fi
+done
+if [ -z "$snap" ]; then
+  echo "no complete snapshot in $snapshots" >&2
+  write_metrics 0
+  exit 1
+fi
+
+mkdir -p "$src"
+mount --bind "$snapshots/$snap" "$src"
+mount -o remount,bind,ro "$src"
+trap 'umount "$src" || true' EXIT
+
+# Hard-linked snapshots change ctime on every new link; content is unchanged.
+summary=$(r backup --json --host {{ inventory_hostname }} --tag immich-library \
+  --tag "source-$snap" --ignore-ctime \
+  --limit-upload {{ immich_offsite_backup_limit_upload }} --exclude .complete "$src" \
+  | jq -c 'select(.message_type == "summary")')
+added=$(jq -r '.data_added // 0' <<<"$summary")
+total=$(jq -r '.total_bytes_processed // 0' <<<"$summary")
+
+# Sundays: prune, then download and verify a random 5% of the data.
+if [ "$(date +%u)" = 7 ]; then
+  r forget --host {{ inventory_hostname }} --tag immich-library \
+    --keep-daily {{ immich_offsite_backup_keep_daily }} \
+    --keep-weekly {{ immich_offsite_backup_keep_weekly }} \
+    --keep-monthly {{ immich_offsite_backup_keep_monthly }} --prune
+  r check --read-data-subset=5%
+fi
+
+write_metrics 1 "$added" "$total"
+echo "snapshot $snap stored offsite, $added bytes added"

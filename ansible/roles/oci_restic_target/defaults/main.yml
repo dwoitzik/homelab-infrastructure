@@ -1,0 +1,5 @@
+---
+# Data volume attached by terraform/stacks/oracle (consistent device path).
+oci_restic_target_device: /dev/oracleoci/oraclevdb
+oci_restic_target_mount: /srv/restic
+oci_restic_target_user: restic

@@ -1,0 +1,13 @@
+[Unit]
+Description=Push the newest Immich snapshot to the offsite restic repository
+Wants=network-online.target tailscaled.service
+After=network-online.target tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/immich-offsite-backup.sh
+# The bind mount of the source snapshot stays inside this unit.
+PrivateMounts=yes
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=12h

@@ -150,6 +150,70 @@ jobs:
       - name: TFLint
         run: tflint
 
+  terraform-oracle:
+    name: Terraform / oracle
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/stacks/oracle
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Terraform fmt
+        run: terraform fmt -check
+
+      - name: Terraform init
+        run: terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
+        with:
+          tflint_version: v0.63.1
+
+      - name: TFLint
+        run: tflint
+
+  terraform-oracle-bootstrap:
+    name: Terraform / oracle-bootstrap
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform/stacks/oracle-bootstrap
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: "1.10.5"
+
+      - name: Terraform fmt
+        run: terraform fmt -check
+
+      - name: Terraform init
+        run: terraform init -backend=false
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6 # v4
+        with:
+          tflint_version: v0.63.1
+
+      - name: TFLint
+        run: tflint
+
   ansible:
     name: Ansible
     runs-on: ubuntu-latest

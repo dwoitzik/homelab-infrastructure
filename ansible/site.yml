@@ -228,6 +228,19 @@
     # The only host with an SSH path into every VLAN (ADR-084).
     - ansible_drift_check
 
+# Oracle Cloud Always Free VM (ADR-091), reached over the tailnet via rpi-srv-02.
+- name: Configure the offsite restic target
+  hosts: cloud_nodes
+  become: true
+  roles:
+    - oci_restic_target
+
+- name: Push the Immich library offsite
+  hosts: rpi-srv-02
+  become: true
+  roles:
+    - immich_offsite_backup
+
 # k3s nodes are covered by the in-cluster node-exporter instead.
 - name: Failed systemd units as metrics (SystemdUnitFailed)
   hosts: all:!k3s_nodes

@@ -52,6 +52,11 @@ fi
 stats=$(rsync -rltH --delete --stats{% for e in immich_library_backup_excludes %} --exclude={{ e | quote }}{% endfor %} "${link_dest[@]}" -e "$ssh_cmd" "$src"/ "$remote:snapshots/$snap/")
 echo "$snap" > "$state"
 
+# Marks the snapshot as complete for immich-offsite-backup on the target.
+marker=$(mktemp)
+rsync -e "$ssh_cmd" "$marker" "$remote:snapshots/$snap/.complete"
+rm -f "$marker"
+
 bytes=$(printf '%s\n' "$stats" | awk -F': ' '/^Total file size/ {gsub(/[^0-9]/, "", $2); print $2}')
 write_metrics 1 "${bytes:-0}"
 echo "snapshot $snap written to $remote"
