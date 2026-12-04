@@ -78,3 +78,9 @@ useless after the disaster it exists for.
 - Oracle can change the free tier or close the account. The home copies are unaffected;
   the offsite copy would be rebuilt elsewhere.
 - Arm only: x86-only game servers (Enshrouded) cannot move here.
+- Free-tier A1 capacity in eu-frankfurt-1 can be exhausted for long stretches: the first
+  launch failed 30 times over five hours with `Out of host capacity` in every availability
+  domain, and moving to Pay As You Go needs a card hold the owner did not want. The
+  `oci-capacity-watch.yml` workflow asks OCI every 30 minutes with a `capacity-watch`
+  identity that may only create capacity reports, pings ntfy once, and disables itself;
+  the apply is then rerun from this PR.
