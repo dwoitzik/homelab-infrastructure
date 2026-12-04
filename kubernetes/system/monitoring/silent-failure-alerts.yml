@@ -293,7 +293,7 @@ spec:
             or absent(immich_offsite_backup_last_success_timestamp_seconds)
           for: 2h
           labels:
-            severity: warning
+            severity: critical
           annotations:
             summary: "Immich library has not reached the offsite copy on Oracle Cloud for 50h+"
             description: >
