@@ -109,7 +109,8 @@ spec:
         - alert: CrowdSecAcquisitionSourceMissing
           expr: |
             crowdsec_acquis_source_missing{instance=~"10.0.30.2.*"} > 0
-          for: 15m
+          # Log rotation empties a source for up to about an hour.
+          for: 3h
           labels:
             severity: warning
           annotations:
@@ -443,3 +444,84 @@ spec:
               Either the weekly-verify job (Sundays 06:30) did not complete, or the
               pbs-job-metrics cron on pve-mgmt-01 stopped writing pbs_jobs.prom. Run
               the cron line from `crontab -l` by hand to see why it fails.
+
+    # Guards for metrics whose silence would look healthy: a dead cron leaves its
+    # last textfile in place, a dead exporter makes every rule on its series stop
+    # evaluating, and the upstream filesystem rules only cover the k3s nodes.
+    - name: blind-spots
+      rules:
+        - alert: CrowdSecHealthcheckStale
+          expr: |
+            time() - node_textfile_mtime_seconds{instance=~"10.0.30.2.*", file=~".*crowdsec_healthcheck.prom"} > 900
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "CrowdSec healthcheck on ct-dmz-proxy-01 stopped updating"
+            description: >
+              crowdsec_healthcheck.prom has not changed for over 15 minutes, so the CrowdSec
+              alerts keep evaluating its last values. Check the crowdsec-healthcheck cron
+              on ct-dmz-proxy-01.
+
+        - alert: SmartNvmeMetricsStale
+          expr: |
+            time() - node_textfile_mtime_seconds{file=~".*smart_nvme.prom"} > 3600
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "NVMe SMART metrics on {{ $labels.instance }} stopped updating"
+            description: >
+              smart_nvme.prom is over an hour old (cron runs every 15 minutes), so
+              NVMeWearCritical and NVMeUnhealthy cannot fire. Check the smart-metrics cron
+              from the pve_power role.
+
+        - alert: ProxmoxExporterDown
+          expr: absent(up{job="proxmox-pve"} == 1)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "The Proxmox exporter is not being scraped"
+            description: >
+              Without job proxmox-pve the Proxmox storage capacity alerts cannot fire; a
+              broken exporter is how rpool filled up unnoticed before. Check the
+              pve-exporter pod and its API token.
+
+        - alert: BlackboxProbesMissing
+          expr: absent(probe_success{job="ssh-banner"})
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No blackbox probe results arrive"
+            description: >
+              probe_success is missing, so the external, SSH and health-endpoint probes
+              cannot alert. Check the prometheus-blackbox-exporter pod in monitoring.
+
+        - alert: HostFilesystemAlmostFull
+          expr: |
+            node_filesystem_avail_bytes{job=~"node-exporter-.+", fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|nfs4?|fuse.*|vfat", mountpoint!~"/run.*|/boot.*|/var/lib/docker/.+"}
+              / node_filesystem_size_bytes < 0.10
+            and node_filesystem_readonly == 0
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has under 10% free"
+            description: >
+              The upstream NodeFilesystem rules only cover the k3s nodes (job node-exporter).
+              This covers the Pis, LXCs, the DMZ hosts and the Proxmox host.
+
+        - alert: K3sCertificateExpiringSoon
+          expr: min by (instance) (k3s_certificate_expiration_seconds) < 30 * 86400
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "A k3s certificate on {{ $labels.instance }} expires in under 30 days"
+            description: >
+              k3s renews its certificates on restart once they are within 120 days of
+              expiry, so this means renewal did not happen. Restart k3s on that node and
+              check the value again. The upstream kubelet certificate rules read metrics
+              k3s does not export.

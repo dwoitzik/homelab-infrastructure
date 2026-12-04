@@ -163,6 +163,26 @@ spec:
           - matchType: "=~"
             name: alertname
             value: "SystemdUnitFailed|SystemdFailedUnitsMetricStale"
+      # Staleness guards: each one means a critical alert can no longer fire.
+      - receiver: discord
+        groupWait: 30s
+        groupInterval: 15m
+        repeatInterval: 24h
+        matchers:
+          - matchType: "=~"
+            name: alertname
+            value: "ZFSPoolMetricsStale|ZFSScrubOverdue|PBSVerifyStale|CNPGBackupCatalogUnknown|ExternalSecretsMetricsMissing|LXCMemoryMetricsStale|SmartNvmeMetricsStale|CrowdSecAcquisitionSourceMissing"
+      - receiver: discord
+        groupWait: 30s
+        groupInterval: 15m
+        repeatInterval: 24h
+        matchers:
+          - matchType: "="
+            name: alertname
+            value: CadenceJobDidNotRun
+          - matchType: "="
+            name: cadence_job
+            value: monthly-restore-test
   receivers:
     - name: "null"
     - name: heartbeat
