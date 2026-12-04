@@ -14,14 +14,14 @@ logs in again), an accepted cost.
 
 ## What is running
 
-| Piece | Where |
-|---|---|
-| Primary | CNPG `postgres-authelia` (namespace `database`), PostgreSQL 17.2, x86_64 |
-| Standby | `rpi-srv-02` (10.0.20.3), Debian `postgresql-17` (17.x), aarch64, unit `postgres-authelia-standby` |
-| PGDATA | `/mnt/ssd/postgres-authelia-standby/17/main` (USB SSD, never the SD card) |
+| Piece            | Where                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Primary          | CNPG `postgres-authelia` (namespace `database`), PostgreSQL 17.2, x86_64                                                                 |
+| Standby          | `rpi-srv-02` (10.0.20.3), Debian `postgresql-17` (17.x), aarch64, unit `postgres-authelia-standby`                                       |
+| PGDATA           | `/mnt/ssd/postgres-authelia-standby/17/main` (USB SSD, never the SD card)                                                                |
 | Replication path | standby -> `postgres-authelia-standby-replication` LoadBalancer `10.0.20.203:5432`, TLS, user `rpi02_replica`, slot `rpi02_standby_slot` |
-| Standby settings | `override.conf` and `pg_hba.conf` in PGDATA, both managed by `ansible/roles/postgres_authelia_standby` |
-| Alert | `AutheliaPostgresStandbyNotStreaming` (critical, Discord): slot inactive, more than 1 GiB behind, or missing, for 30 min |
+| Standby settings | `override.conf` and `pg_hba.conf` in PGDATA, both managed by `ansible/roles/postgres_authelia_standby`                                   |
+| Alert            | `AutheliaPostgresStandbyNotStreaming` (critical, Discord): slot inactive, more than 1 GiB behind, or missing, for 30 min                 |
 
 The primary keeps at most 2 GB of WAL for the slot
 (`max_slot_wal_keep_size` in `kubernetes/system/postgres/cluster.yml`). A
@@ -182,17 +182,17 @@ The live standby was never promoted. A throw-away copy was, on `rpi-srv-02`:
 # its own socket and no slot; standby.signal; pg_ctl start; pg_promote(); checks; rm -rf.
 ```
 
-| Step | Result |
-|---|---|
-| `pg_basebackup` | 49 MB in 1.8 s |
-| Start as standby | `in_recovery=t`, WAL receiver `streaming` |
-| `pg_promote(true, 60)` | 0.64 s to `in_recovery=f`, timeline 2 |
-| Write test | `CREATE TABLE`/`INSERT`/`DROP` committed in `authelia` |
-| Privileges | `authelia` role has INSERT/UPDATE/DELETE on every table |
-| Schema | Authelia migration version 29, same as the primary |
-| Data | `authentication_logs` 26 rows (newest 2026-11-23 15:27 UTC), `totp_configurations` 1, `user_preferences` 1, `webauthn_credentials` 0: identical to the primary |
-| Consistency | `amcheck` `bt_index_check(heapallindexed)` on all 246 btree indexes, no errors |
-| Cleanup | copy stopped and deleted; the primary shows only `rpi02_standby_slot`, standby still streaming |
+| Step                   | Result                                                                                                                                                         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pg_basebackup`        | 49 MB in 1.8 s                                                                                                                                                 |
+| Start as standby       | `in_recovery=t`, WAL receiver `streaming`                                                                                                                      |
+| `pg_promote(true, 60)` | 0.64 s to `in_recovery=f`, timeline 2                                                                                                                          |
+| Write test             | `CREATE TABLE`/`INSERT`/`DROP` committed in `authelia`                                                                                                         |
+| Privileges             | `authelia` role has INSERT/UPDATE/DELETE on every table                                                                                                        |
+| Schema                 | Authelia migration version 29, same as the primary                                                                                                             |
+| Data                   | `authentication_logs` 26 rows (newest 2026-11-23 15:27 UTC), `totp_configurations` 1, `user_preferences` 1, `webauthn_credentials` 0: identical to the primary |
+| Consistency            | `amcheck` `bt_index_check(heapallindexed)` on all 246 btree indexes, no errors                                                                                 |
+| Cleanup                | copy stopped and deleted; the primary shows only `rpi02_standby_slot`, standby still streaming                                                                 |
 
 What it found: the Pi's host firewall (`inet hostfw`, policy drop) did not admit
 5432, so a promoted standby would have been unreachable for Authelia; a TCP connect

@@ -70,15 +70,15 @@ Rendered the template and exercised it against stubbed `qm`/`pct`/`pvesm`, with
 the fleet printed on every case so a vacuously-passing run cannot be mistaken
 for a healthy one:
 
-| case | expected | result |
-|---|---|---|
-| everything fresh | 1 | 1 |
-| 211 backup 63 days old | 0 | 0 |
-| 100 only 1KiB, below the 100MiB floor | 0 | 0 |
-| 211 newest snapshot not the last line | 1 | 1 |
-| 9000 present in PBS, absent from the fleet | 1 | 1 |
-| 777 in the fleet, never backed up | 0 | 0 |
-| 211 in the fleet, no snapshot in PBS | 0 | 0 |
+| case                                       | expected | result |
+| ------------------------------------------ | -------- | ------ |
+| everything fresh                           | 1        | 1      |
+| 211 backup 63 days old                     | 0        | 0      |
+| 100 only 1KiB, below the 100MiB floor      | 0        | 0      |
+| 211 newest snapshot not the last line      | 1        | 1      |
+| 9000 present in PBS, absent from the fleet | 1        | 1      |
+| 777 in the fleet, never backed up          | 0        | 0      |
+| 211 in the fleet, no snapshot in PBS       | 0        | 0      |
 
 The fourth case is the `tail -1` regression: with the fresh snapshot listed
 first and the stale one last, the old code would have raised a 13-day-old

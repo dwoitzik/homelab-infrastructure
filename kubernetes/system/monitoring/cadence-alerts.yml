@@ -43,7 +43,7 @@ spec:
             cadence_job: monthly-restore-test
           annotations:
             summary: "monthly-restore-test has not succeeded in 35+ days"
-            description: "Expected roughly monthly (schedule: 0 6 1 * *). No successful run recorded within the last 35 days, or the job has never once succeeded -- the restore-test's own failure alert (ntfy) only fires when the job actually runs and fails; this catches it not running at all."
+            description: "Expected roughly monthly (schedule: 0 6 1 * *). No successful run recorded within the last 35 days, or the job has never once succeeded. KubeCronJobLastRunFailed covers a run that fails; this catches it not running at all."
         - alert: CadenceJobDidNotRun
           expr: |
             (

@@ -123,6 +123,9 @@
     - OUTPUT
     - PREROUTING
 
+# Both files: netfilter-persistent fails the boot unit if either one is stale.
 - name: Persist iptables rules
-  ansible.builtin.shell: iptables-save > /etc/iptables/rules.v4
+  ansible.builtin.shell: |
+    iptables-save > /etc/iptables/rules.v4
+    ip6tables-save > /etc/iptables/rules.v6
   changed_when: false

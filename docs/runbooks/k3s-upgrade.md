@@ -9,11 +9,11 @@ The automated path is the nightly `k3s_auto_upgrade` Ansible role on the Proxmox
 (ADR-082), which runs the same steps with `scripts/k3s/drain-movable.py`; this runbook is
 the manual procedure and the reference for what that role does.
 
-| Node | VM | Service |
-|---|---|---|
+| Node                         | VM  | Service                         |
+| ---------------------------- | --- | ------------------------------- |
 | `vm-srv-k3s-11` (10.0.20.11) | 211 | `k3s` (server, SQLite via kine) |
-| `vm-srv-k3s-12` (10.0.20.12) | 212 | `k3s-agent` |
-| `vm-srv-k3s-13` (10.0.20.13) | 213 | `k3s-agent` |
+| `vm-srv-k3s-12` (10.0.20.12) | 212 | `k3s-agent`                     |
+| `vm-srv-k3s-13` (10.0.20.13) | 213 | `k3s-agent`                     |
 
 ## 1. Prepare (no impact)
 

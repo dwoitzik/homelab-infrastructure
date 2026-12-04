@@ -81,7 +81,7 @@ spec:
             time() - max by (schedule) (velero_backup_last_successful_timestamp{schedule="daily-offsite"}) > 50 * 3600
           for: 1h
           labels:
-            severity: warning
+            severity: critical
           annotations:
             summary: "Offsite (R2) Velero backup is stale"
             description: "daily-offsite has not completed successfully in over 50h, so the only copy that survives losing the host is no longer refreshing. Check `kubectl get schedule.velero.io daily-offsite -n velero -o jsonpath='{.spec.paused}'`: if true, r2-usage-guard paused it near the 9 GiB R2 cap (see its job logs); free up space, then `kubectl patch schedule.velero.io daily-offsite -n velero --type merge -p '{\"spec\":{\"paused\":false}}'`. Otherwise check `velero backup get` for failed daily-offsite runs."

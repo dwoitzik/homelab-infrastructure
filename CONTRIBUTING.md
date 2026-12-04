@@ -104,13 +104,13 @@ kubectl create secret generic my-service-secret -n apps \
 
 The following hooks run on every commit:
 
-| Hook | What it checks |
-|---|---|
-| `trailing-whitespace` | No trailing spaces |
-| `end-of-file-fixer` | Files end with newline |
-| `check-yaml` | Valid YAML syntax |
-| `tflint` | Terraform best practices |
-| `yamllint` | YAML style |
+| Hook                  | What it checks           |
+| --------------------- | ------------------------ |
+| `trailing-whitespace` | No trailing spaces       |
+| `end-of-file-fixer`   | Files end with newline   |
+| `check-yaml`          | Valid YAML syntax        |
+| `tflint`              | Terraform best practices |
+| `yamllint`            | YAML style               |
 
 Run manually:
 

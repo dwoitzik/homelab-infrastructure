@@ -99,22 +99,22 @@ flowchart TB
 
 ## Stack
 
-| Layer | Choice | Why (decision record) |
-|---|---|---|
-| Hypervisor | Proxmox VE on a single mini PC (Ryzen 7 5825U, 64 GB) | Hardware constraints in [HARDWARE.md](docs/HARDWARE.md) |
-| Network | MikroTik RB5009, five VLANs, default-drop forward and input chains, all rules in Terraform | [vlan-segmentation.md](docs/vlan-segmentation.md) |
-| Edge DNS | AdGuard Home + Unbound on two Raspberry Pis behind a keepalived VIP | [ADR-001](docs/decisions/ADR-001-unbound-recursive-dns.md), [ADR-002](docs/decisions/ADR-002-keepalived-edge-ha.md) |
-| Kubernetes | k3s, one server and two agents, SQLite (kine) instead of etcd | [ADR-014](docs/decisions/ADR-014-etcd-topology.md), [ADR-015](docs/decisions/ADR-015-k3s-datastore-sqlite.md) |
-| GitOps | ArgoCD; any new folder under `kubernetes/apps/` is picked up by an ApplicationSet | [k3s-architecture.md](docs/k3s-architecture.md) |
-| Infrastructure as code | Terraform (router, Proxmox, Cloudflare, Garage), state in Garage S3; Ansible for hosts | [ADR-003](docs/decisions/ADR-003-garage-terraform-backend.md), [ADR-021](docs/decisions/ADR-021-atlantis-off-public-internet.md) |
-| Ingress and auth | Traefik, cert-manager (DNS-01), Authelia SSO/OIDC backed by CloudNativePG, CrowdSec bouncer | [ADR-006](docs/decisions/ADR-006-cloudnativepg-authelia.md) |
-| External access | Cloudflare Tunnel for an explicit allowlist of hostnames; everything else is LAN or tailnet (Headscale) only | [ADR-011](docs/decisions/ADR-011-cloudflare-tunnel-external-access.md), [ADR-033](docs/decisions/ADR-033-public-exposure-allowlist.md) |
-| Secrets | HashiCorp Vault with auto-unseal, External Secrets Operator; Ansible Vault for hosts | [ADR-009](docs/decisions/ADR-009-vault-auto-unseal.md) |
-| Policy | Kyverno (resource limits, no `latest`, no privileged), Pod Security Admission, default-deny NetworkPolicies | [ADR-008](docs/decisions/ADR-008-networkpolicy-default-deny.md) |
-| Storage | NFS on ZFS for shared volumes, `local-path` for SQLite-backed apps, CloudNativePG for Postgres | [ADR-005](docs/decisions/ADR-005-nfs-over-longhorn.md), [ADR-016](docs/decisions/ADR-016-storage-class-policy.md) |
-| Backups | Velero + Kopia to Garage, daily offsite copy to Cloudflare R2, Proxmox Backup Server for VMs and LXCs | [ADR-004](docs/decisions/ADR-004-backup-strategy.md), [ADR-007](docs/decisions/ADR-007-velero-kopia-pvc-backup.md), [ADR-062](docs/decisions/ADR-062-offsite-r2-3-day-retention.md) |
-| Observability | kube-prometheus-stack, Loki, Tempo, blackbox probes with SLO burn-rate alerts, Alertmanager to Discord | [monitoring README](kubernetes/system/monitoring/README.md) |
-| Updates | Renovate every two hours; digest-pinned images; patch updates auto-merge only after CI and a soak period | [ADR-063](docs/decisions/ADR-063-renovate-digest-minimum-release-age.md), [ADR-071](docs/decisions/ADR-071-ansible-role-images-digest-pinned.md) |
+| Layer                  | Choice                                                                                                       | Why (decision record)                                                                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hypervisor             | Proxmox VE on a single mini PC (Ryzen 7 5825U, 64 GB)                                                        | Hardware constraints in [HARDWARE.md](docs/HARDWARE.md)                                                                                                                             |
+| Network                | MikroTik RB5009, five VLANs, default-drop forward and input chains, all rules in Terraform                   | [vlan-segmentation.md](docs/vlan-segmentation.md)                                                                                                                                   |
+| Edge DNS               | AdGuard Home + Unbound on two Raspberry Pis behind a keepalived VIP                                          | [ADR-001](docs/decisions/ADR-001-unbound-recursive-dns.md), [ADR-002](docs/decisions/ADR-002-keepalived-edge-ha.md)                                                                 |
+| Kubernetes             | k3s, one server and two agents, SQLite (kine) instead of etcd                                                | [ADR-014](docs/decisions/ADR-014-etcd-topology.md), [ADR-015](docs/decisions/ADR-015-k3s-datastore-sqlite.md)                                                                       |
+| GitOps                 | ArgoCD; any new folder under `kubernetes/apps/` is picked up by an ApplicationSet                            | [k3s-architecture.md](docs/k3s-architecture.md)                                                                                                                                     |
+| Infrastructure as code | Terraform (router, Proxmox, Cloudflare, Garage), state in Garage S3; Ansible for hosts                       | [ADR-003](docs/decisions/ADR-003-garage-terraform-backend.md), [ADR-021](docs/decisions/ADR-021-atlantis-off-public-internet.md)                                                    |
+| Ingress and auth       | Traefik, cert-manager (DNS-01), Authelia SSO/OIDC backed by CloudNativePG, CrowdSec bouncer                  | [ADR-006](docs/decisions/ADR-006-cloudnativepg-authelia.md)                                                                                                                         |
+| External access        | Cloudflare Tunnel for an explicit allowlist of hostnames; everything else is LAN or tailnet (Headscale) only | [ADR-011](docs/decisions/ADR-011-cloudflare-tunnel-external-access.md), [ADR-033](docs/decisions/ADR-033-public-exposure-allowlist.md)                                              |
+| Secrets                | HashiCorp Vault with auto-unseal, External Secrets Operator; Ansible Vault for hosts                         | [ADR-009](docs/decisions/ADR-009-vault-auto-unseal.md)                                                                                                                              |
+| Policy                 | Kyverno (resource limits, no `latest`, no privileged), Pod Security Admission, default-deny NetworkPolicies  | [ADR-008](docs/decisions/ADR-008-networkpolicy-default-deny.md)                                                                                                                     |
+| Storage                | NFS on ZFS for shared volumes, `local-path` for SQLite-backed apps, CloudNativePG for Postgres               | [ADR-005](docs/decisions/ADR-005-nfs-over-longhorn.md), [ADR-016](docs/decisions/ADR-016-storage-class-policy.md)                                                                   |
+| Backups                | Velero + Kopia to Garage, daily offsite copy to Cloudflare R2, Proxmox Backup Server for VMs and LXCs        | [ADR-004](docs/decisions/ADR-004-backup-strategy.md), [ADR-007](docs/decisions/ADR-007-velero-kopia-pvc-backup.md), [ADR-062](docs/decisions/ADR-062-offsite-r2-3-day-retention.md) |
+| Observability          | kube-prometheus-stack, Loki, Tempo, blackbox probes with SLO burn-rate alerts, Alertmanager to Discord       | [monitoring README](kubernetes/system/monitoring/README.md)                                                                                                                         |
+| Updates                | Renovate every two hours; digest-pinned images; patch updates auto-merge only after CI and a soak period     | [ADR-063](docs/decisions/ADR-063-renovate-digest-minimum-release-age.md), [ADR-071](docs/decisions/ADR-071-ansible-role-images-digest-pinned.md)                                    |
 
 ## How changes are deployed
 
@@ -154,16 +154,16 @@ IPv6 uplink at all.
 **Every failure mode gets a mechanical guard.** When something breaks silently once, the
 check that would have caught it is committed so it runs whether or not anyone remembers:
 
-| Guard | What it catches |
-|---|---|
-| [drift-check.yml](.github/workflows/drift-check.yml) every 30 min | objects declared in git that never became live ([ADR-027](docs/decisions/ADR-027-declared-vs-live-drift-guard.md)) |
-| [tailnet route drift check](kubernetes/system/monitoring/tailnet-route-drift-check.yml) every 15 min | Headscale route approvals drifting from the intended state, or MagicDNS handing tailnet clients a non-public control server address |
-| [Kyverno policy drift check](kubernetes/system/monitoring/kyverno-policy-drift-check.yml) | running pods that violate policy (background scans are off to save datastore writes) |
-| [Dead man's switch](kubernetes/system/monitoring/alertmanager-config.yml) (Alertmanager `Watchdog` to healthchecks.io) | the whole cluster or its alerting path going quiet, detected from outside |
-| [Monthly restore test](kubernetes/system/velero/restore-test.yml) | backups that complete but do not restore |
-| [Quarterly DR game day](kubernetes/system/monitoring/dr-game-day.yml) | a recovery procedure that no longer matches reality |
-| [R2 usage guard](kubernetes/system/velero/r2-usage-guard.yml) | offsite backups running past the storage budget |
-| [Silent-failure alerts](kubernetes/system/monitoring/silent-failure-alerts.yml) | operators down, backups stopping, log sources going stale |
+| Guard                                                                                                                  | What it catches                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [drift-check.yml](.github/workflows/drift-check.yml) every 30 min                                                      | objects declared in git that never became live ([ADR-027](docs/decisions/ADR-027-declared-vs-live-drift-guard.md))                  |
+| [tailnet route drift check](kubernetes/system/monitoring/tailnet-route-drift-check.yml) every 15 min                   | Headscale route approvals drifting from the intended state, or MagicDNS handing tailnet clients a non-public control server address |
+| [Kyverno policy drift check](kubernetes/system/monitoring/kyverno-policy-drift-check.yml)                              | running pods that violate policy (background scans are off to save datastore writes)                                                |
+| [Dead man's switch](kubernetes/system/monitoring/alertmanager-config.yml) (Alertmanager `Watchdog` to healthchecks.io) | the whole cluster or its alerting path going quiet, detected from outside                                                           |
+| [Monthly restore test](kubernetes/system/velero/restore-test.yml)                                                      | backups that complete but do not restore                                                                                            |
+| [Quarterly DR game day](kubernetes/system/monitoring/dr-game-day.yml)                                                  | a recovery procedure that no longer matches reality                                                                                 |
+| [R2 usage guard](kubernetes/system/velero/r2-usage-guard.yml)                                                          | offsite backups running past the storage budget                                                                                     |
+| [Silent-failure alerts](kubernetes/system/monitoring/silent-failure-alerts.yml)                                        | operators down, backups stopping, log sources going stale                                                                           |
 
 **Pre-commit and CI gates.** Pre-commit hooks and CI run terraform fmt, validate and
 tflint, ansible-lint, yamllint, markdownlint, kubeconform against vendored schemas,

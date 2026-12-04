@@ -46,11 +46,11 @@ The pattern is written in the `common` role, which runs on every managed host.
 The three third-party entries need different match fields, because the
 repositories do not publish the same metadata:
 
-| Repository | Origin | Label | Suite | Codename | Pattern |
-|---|---|---|---|---|---|
-| Raspberry Pi Foundation | `Raspberry Pi Foundation` | same | `stable` | `trixie` | `origin=...,codename=${distro_codename},label=...,c=main` |
-| Docker CE | `Docker` | `Docker CE` | `trixie` | *(absent)* | `origin=Docker,label=Docker CE,c=stable` |
-| Tailscale | `Tailscale` | `Tailscale` | *(absent)* | `bookworm` | `origin=Tailscale,codename=bookworm,label=Tailscale,c=main` |
+| Repository              | Origin                    | Label       | Suite      | Codename   | Pattern                                                     |
+| ----------------------- | ------------------------- | ----------- | ---------- | ---------- | ----------------------------------------------------------- |
+| Raspberry Pi Foundation | `Raspberry Pi Foundation` | same        | `stable`   | `trixie`   | `origin=...,codename=${distro_codename},label=...,c=main`   |
+| Docker CE               | `Docker`                  | `Docker CE` | `trixie`   | *(absent)* | `origin=Docker,label=Docker CE,c=stable`                    |
+| Tailscale               | `Tailscale`               | `Tailscale` | *(absent)* | `bookworm` | `origin=Tailscale,codename=bookworm,label=Tailscale,c=main` |
 
 The Debian entries are kept, with the invalid stock one replaced by the
 `${distro_codename}-updates` variant that the hosts actually serve.

@@ -13,12 +13,12 @@ naturally restarts k3s on all three guests as a side effect) and applies the k3s
 config changes so they take effect as part of that same restart, not as additional
 separate ones.
 
-| # | Change | What actually needs to restart | Why it's been waiting |
-|---|---|---|---|
-| 1 | `amd_pstate=active` | Proxmox host (kernel boot parameter) | No reboot since the grub fix landed |
-| 2 | k3s `egress-selector-mode: disabled` | k3s server on `vm-srv-k3s-11` (control-plane) | Fixes the kubelet-proxy 502 bug on k3s-12/13 exec/logs, blocked since 2026-08-21 |
-| 3 | CIS 4.2.4 / 4.2.9 (kubelet flags) | k3s server, all 3 nodes | Needs verification first — may already be a non-issue, see below |
-| 4 | Kubelet container-log rotation tightening | k3s server, all 3 nodes | Optional — see below |
+| #   | Change                                    | What actually needs to restart                | Why it's been waiting                                                            |
+| --- | ----------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1   | `amd_pstate=active`                       | Proxmox host (kernel boot parameter)          | No reboot since the grub fix landed                                              |
+| 2   | k3s `egress-selector-mode: disabled`      | k3s server on `vm-srv-k3s-11` (control-plane) | Fixes the kubelet-proxy 502 bug on k3s-12/13 exec/logs, blocked since 2026-08-21 |
+| 3   | CIS 4.2.4 / 4.2.9 (kubelet flags)         | k3s server, all 3 nodes                       | Needs verification first — may already be a non-issue, see below                 |
+| 4   | Kubelet container-log rotation tightening | k3s server, all 3 nodes                       | Optional — see below                                                             |
 
 **Separately, and NOT part of this restart batch**: CIS 4.1.3–4.1.8 (kubeconfig/cert
 file permissions on each node) are plain `chmod`/`chown` on files a running process

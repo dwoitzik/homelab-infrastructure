@@ -57,6 +57,15 @@ data:
           tls_config:
             server_name: headscale.woitzik.dev
           preferred_ip_protocol: ip4
+      # sshd answers with its banner only if it can still fork and exec: a host
+      # whose root disk dropped off keeps answering ping and node_exporter.
+      ssh_banner:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          query_response:
+            - expect: "^SSH-2.0-"
+          preferred_ip_protocol: ip4
       http_2xx_skip_tls:
         prober: http
         timeout: 5s
@@ -137,6 +146,34 @@ spec:
           limits:
             cpu: 100m
             memory: 64Mi
+      # blackbox_exporter reads its config only at start, so a new module stays
+      # "Unknown module" until something calls /-/reload.
+      - name: config-reloader
+        image: quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2@sha256:cc74ddedad4ab1c49446971f6d51302ad4303d8660a2018af925c7f62c114304
+        args:
+          - --watched-dir=/config
+          - --reload-url=http://127.0.0.1:9115/-/reload
+          - --listen-address=:8081
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65534
+          seccompProfile:
+            type: RuntimeDefault
+          capabilities:
+            drop: ["ALL"]
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        resources:
+          requests:
+            cpu: 5m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 32Mi
       volumes:
       - name: config
         configMap:

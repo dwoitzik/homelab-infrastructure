@@ -56,18 +56,18 @@ API token has no Zero Trust Access permission (`403 auth.forbidden` on
 
 ### Cloudflare Access application
 
-| Setting | Value |
-| --- | --- |
-| Name | `Immich OIDC (photos.woitzik.dev)` |
-| Type | `saas`, auth type `oidc` |
-| Team domain | `woitzik.cloudflareaccess.com` |
-| App / client ID | `d4b3d44dfed7195381aa40491e54dbc72885da00a533931d23ba66cce6cab5a0` |
-| Issuer URL | `https://woitzik.cloudflareaccess.com/cdn-cgi/access/sso/oidc/d4b3d44dfed7195381aa40491e54dbc72885da00a533931d23ba66cce6cab5a0` |
-| Scopes | `openid`, `email` |
-| Grant types | `authorization_code` (no PKCE) |
-| Redirect URIs | `https://photos.woitzik.dev/auth/login`, `https://photos.woitzik.dev/user-settings`, `https://photos.woitzik.dev/api/oauth/mobile-redirect` |
-| Policy | `Family email OTP (Immich OIDC)`, decision `allow` |
-| Allowed emails | `woitzikdavid18@gmail.com`, `goraadrian28@gmail.com`, `dwoitzik50@gmail.com` |
+| Setting         | Value                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name            | `Immich OIDC (photos.woitzik.dev)`                                                                                                          |
+| Type            | `saas`, auth type `oidc`                                                                                                                    |
+| Team domain     | `woitzik.cloudflareaccess.com`                                                                                                              |
+| App / client ID | `d4b3d44dfed7195381aa40491e54dbc72885da00a533931d23ba66cce6cab5a0`                                                                          |
+| Issuer URL      | `https://woitzik.cloudflareaccess.com/cdn-cgi/access/sso/oidc/d4b3d44dfed7195381aa40491e54dbc72885da00a533931d23ba66cce6cab5a0`             |
+| Scopes          | `openid`, `email`                                                                                                                           |
+| Grant types     | `authorization_code` (no PKCE)                                                                                                              |
+| Redirect URIs   | `https://photos.woitzik.dev/auth/login`, `https://photos.woitzik.dev/user-settings`, `https://photos.woitzik.dev/api/oauth/mobile-redirect` |
+| Policy          | `Family email OTP (Immich OIDC)`, decision `allow`                                                                                          |
+| Allowed emails  | Three family Google accounts (kept out of this public repo; see the policy in the Cloudflare dashboard)                                     |
 
 The client secret is not committed to this repo; it lives in Immich's
 SystemConfig (Admin > Settings > OAuth). Rotate it in the Cloudflare dashboard

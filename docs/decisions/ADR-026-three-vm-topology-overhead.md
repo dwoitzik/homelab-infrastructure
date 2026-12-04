@@ -19,9 +19,9 @@ directive asked for a real answer either way, not an assumption.
 **Allocation vs. host capacity:**
 
 | Resource | Host total | VM211 (k3s-11) | VM212 (k3s-12) | VM213 (k3s-13) | Sum allocated | % of host |
-|---|---|---|---|---|---|---|
-| vCPU | 16 threads | 6 | 4 | 4 | 14 | 87.5% |
-| RAM | 62GiB | 16GiB | 8GiB | 8GiB | 32GiB | ~52% |
+| -------- | ---------- | -------------- | -------------- | -------------- | ------------- | --------- |
+| vCPU     | 16 threads | 6              | 4              | 4              | 14            | 87.5%     |
+| RAM      | 62GiB      | 16GiB          | 8GiB           | 8GiB           | 32GiB         | ~52%      |
 
 CPU allocation is tight (14 of 16 threads committed to the 3 VMs alone, leaving 2
 threads' worth of headroom for the Proxmox host itself and every LXC guest —
@@ -30,11 +30,11 @@ agent's own LXC). RAM allocation has more slack.
 
 **Actual steady-state usage** (`kubectl top nodes`, post-incident-recovery):
 
-| Node | CPU used | CPU % | Memory used | Memory % |
-|---|---|---|---|---|
-| k3s-11 | 675m | 11% | 10.4GiB | 66% |
-| k3s-12 | 384m | 9% | 3.9GiB | 48% |
-| k3s-13 | 271m | 6% | 5.0GiB | 63% |
+| Node   | CPU used | CPU % | Memory used | Memory % |
+| ------ | -------- | ----- | ----------- | -------- |
+| k3s-11 | 675m     | 11%   | 10.4GiB     | 66%      |
+| k3s-12 | 384m     | 9%    | 3.9GiB      | 48%      |
+| k3s-13 | 271m     | 6%    | 5.0GiB      | 63%      |
 
 Total in-cluster compute demand is small (~1.3 cores out of 14 allocated vCPUs,
 ~9.5% average) — CPU is not the binding constraint in steady state. Memory

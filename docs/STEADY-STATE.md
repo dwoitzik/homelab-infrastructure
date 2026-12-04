@@ -158,18 +158,18 @@ that keeps it that way.
 
 ## What the alerts mean
 
-| Alert / signal | What it means | Urgency |
-|---|---|---|
-| healthchecks.io silence (dead man's switch) | The *entire* monitoring stack, or the cluster itself, is down — nothing else could page | Immediate — this is the last line of defense |
-| `drift-check` workflow failure (GitHub Actions, every 30 min) | Something declared in `kubernetes/system/` isn't actually live | Same day — re-run `kubectl apply` on the named file, or investigate why it won't apply |
-| `ExternalProbeFailed` (blackbox) | One of the 2 allowlisted public hostnames is unreachable from outside | Same day — check Cloudflare Tunnel + the backing service |
-| `TLSCertExpiringImminent` | A cert is under 3 days from expiry and cert-manager hasn't renewed it | Immediate — renewal should be automatic; if this fires, automatic renewal already failed |
-| `NVMeWearWarning`/`Critical` | SSD wear crossed 80%/90% (not live yet — see the firewall gap above) | Warning: plan a replacement. Critical: replace now |
-| `ProxmoxHostHighTemp` | Host CPU/NVMe temp crossed 85°C | Same day — check for a stuck process, thermal paste isn't the first suspect on a cool-running host like this |
-| CrowdSec ban spike (Homepage widget / Discord) | Real attack traffic being blocked at the edge | Informational unless the volume itself is unusual for this network |
-| Weekly Discord report | Routine health summary | Not an alert — read it, don't panic about it |
-| `r2-usage-guard` pause | Offsite backup approaching R2's free-tier cap, paused itself rather than risk a bill | Informational — offsite backup resumes automatically once usage drops (rolling window) |
-| Renovate PR opened | A dependency has a new version | Not urgent — review on the normal cadence below, not same-day |
+| Alert / signal                                                | What it means                                                                           | Urgency                                                                                                      |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| healthchecks.io silence (dead man's switch)                   | The *entire* monitoring stack, or the cluster itself, is down — nothing else could page | Immediate — this is the last line of defense                                                                 |
+| `drift-check` workflow failure (GitHub Actions, every 30 min) | Something declared in `kubernetes/system/` isn't actually live                          | Same day — re-run `kubectl apply` on the named file, or investigate why it won't apply                       |
+| `ExternalProbeFailed` (blackbox)                              | One of the 2 allowlisted public hostnames is unreachable from outside                   | Same day — check Cloudflare Tunnel + the backing service                                                     |
+| `TLSCertExpiringImminent`                                     | A cert is under 3 days from expiry and cert-manager hasn't renewed it                   | Immediate — renewal should be automatic; if this fires, automatic renewal already failed                     |
+| `NVMeWearWarning`/`Critical`                                  | SSD wear crossed 80%/90% (not live yet — see the firewall gap above)                    | Warning: plan a replacement. Critical: replace now                                                           |
+| `ProxmoxHostHighTemp`                                         | Host CPU/NVMe temp crossed 85°C                                                         | Same day — check for a stuck process, thermal paste isn't the first suspect on a cool-running host like this |
+| CrowdSec ban spike (Homepage widget / Discord)                | Real attack traffic being blocked at the edge                                           | Informational unless the volume itself is unusual for this network                                           |
+| Weekly Discord report                                         | Routine health summary                                                                  | Not an alert — read it, don't panic about it                                                                 |
+| `r2-usage-guard` pause                                        | Offsite backup approaching R2's free-tier cap, paused itself rather than risk a bill    | Informational — offsite backup resumes automatically once usage drops (rolling window)                       |
+| Renovate PR opened                                            | A dependency has a new version                                                          | Not urgent — review on the normal cadence below, not same-day                                                |
 
 ## Rhythm
 

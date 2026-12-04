@@ -2,7 +2,8 @@ config:
   MD013: false   # line-length — tables and code blocks legitimately exceed 80 chars
   MD024: false   # no-duplicate-heading — CHANGELOG uses repeated section names (Added/Changed) by design
   MD041: false   # first-line-heading — README.md legitimately starts with a badge image
-  MD060: false   # table-column-style — whitespace style preference, no readability impact
+  MD060:         # table-column-style -- raw tables stay readable in diffs and on GitHub's code view
+    style: aligned
 
 ignores:
   - "terraform/**"

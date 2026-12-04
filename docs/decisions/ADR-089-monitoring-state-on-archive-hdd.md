@@ -11,11 +11,11 @@ The boot NVMe of `pve-mgmt-01` reached 88% `percentage_used` with about 0.52 TB 
 per percentage point. The owner decided to keep the drive and approved moving the
 monitoring stack's local state off it. Measured before the move:
 
-| Workload | Where | Write rate |
-| --- | --- | --- |
-| Prometheus TSDB | `nfs-client` (CT 220 LV `vm-220-disk-1`, NVMe) | 5.2 GB/day (`write_bytes`, 3.9 days) |
-| Loki WAL, TSDB index, compactor | `nfs-client` (same LV) | about 1 GB/day (`write_bytes`, 1.6 h) |
-| Uptime Kuma SQLite | `local-path` on vm-srv-k3s-13 (`vm-213-disk-0`, NVMe) | 3.0 GB/day (cgroup `io.stat`, 47 h) |
+| Workload                        | Where                                                 | Write rate                            |
+| ------------------------------- | ----------------------------------------------------- | ------------------------------------- |
+| Prometheus TSDB                 | `nfs-client` (CT 220 LV `vm-220-disk-1`, NVMe)        | 5.2 GB/day (`write_bytes`, 3.9 days)  |
+| Loki WAL, TSDB index, compactor | `nfs-client` (same LV)                                | about 1 GB/day (`write_bytes`, 1.6 h) |
+| Uptime Kuma SQLite              | `local-path` on vm-srv-k3s-13 (`vm-213-disk-0`, NVMe) | 3.0 GB/day (cgroup `io.stat`, 47 h)   |
 
 `docs/HARDWARE.md` and ADR-024 say stateful PVs and databases do not go on USB-attached
 storage, and ADR-024 rules out SQLite on NFS. Those rules protect data that matters for

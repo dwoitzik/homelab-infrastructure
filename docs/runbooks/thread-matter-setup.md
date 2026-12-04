@@ -118,11 +118,11 @@ Home Assistant has no user yet: the owner completes the onboarding at
 integration below is a UI config entry: Settings > Devices & services > Add integration.
 Do not edit `.storage` files.
 
-| Integration | Input | Result |
-|---|---|---|
-| Matter | uncheck "Use the official Matter Server app", URL `ws://10.0.20.3:5580/ws` | Matter entry, no devices yet |
-| Open Thread Border Router | URL `http://10.0.20.3:8091` | OTBR entry; Thread integration appears with it |
-| Thread | Settings > Thread: the network `home-thread`, click **Make preferred network** | |
+| Integration               | Input                                                                          | Result                                         |
+| ------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------- |
+| Matter                    | uncheck "Use the official Matter Server app", URL `ws://10.0.20.3:5580/ws`     | Matter entry, no devices yet                   |
+| Open Thread Border Router | URL `http://10.0.20.3:8091`                                                    | OTBR entry; Thread integration appears with it |
+| Thread                    | Settings > Thread: the network `home-thread`, click **Make preferred network** |                                                |
 
 Check: Settings > Thread shows `home-thread` on channel 25 with one border router.
 The OTBR config flow would create a network on channel 15 if the OTBR had none; step 4

@@ -85,12 +85,12 @@ PR #798, applied and verified live.
 
 Same script, PATH corrected, run against the live host:
 
-| | before | after |
-|---|---|---|
-| `pve/data` | 85.09% (68.7 GB free) | **61.97% (175 GB free)** |
-| `pve/root` | 93.88% | **48.46%** |
-| host `iowait` | 63% | **9%** |
-| host load (1 min) | 5.03 | 2.84 |
+|                   | before                | after                    |
+| ----------------- | --------------------- | ------------------------ |
+| `pve/data`        | 85.09% (68.7 GB free) | **61.97% (175 GB free)** |
+| `pve/root`        | 93.88%                | **48.46%**               |
+| host `iowait`     | 63%                   | **9%**                   |
+| host load (1 min) | 5.03                  | 2.84                     |
 
 `fstrim -v /` reported `20.8 GiB trimmed` on the host root alone. Deployed
 via the `pve_power` role; cron now reads `30 4 * * *`.

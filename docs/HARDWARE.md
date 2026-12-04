@@ -5,26 +5,26 @@ for a problem this hardware doesn't have, or a regression for one it does.
 
 ## Inventory
 
-| Node | Role | Spec |
-|---|---|---|
-| `pve-mgmt-01` | Proxmox host, sole physical compute node | Single box — everything else (VMs, LXCs) runs on it |
-| `vm-srv-k3s-11` | k3s control-plane (sole server) | VM, boot disk on `local-lvm` |
-| `vm-srv-k3s-12`, `vm-srv-k3s-13` | k3s workers | VMs, same storage |
-| `rpi-srv-01`, `rpi-srv-02` | DNS/edge (AdGuard + Unbound, VRRP-paired via keepalived) | RPi 4B; `rpi-srv-01` boots from SD, `rpi-srv-02` from its USB SSD with the SD card as fallback |
-| Boot/VM-image storage | `local-lvm` (LVM-thin, VG `pve`) | **DRAM-less consumer NVMe.** No onboard write cache — every sustained write burst hits raw flash directly. |
-| Bulk/archive storage | `media`/`archive` ZFS pool | HDD-backed, ample capacity, slow — used deliberately for anything that doesn't need low latency (PBS backups, staging large restores) |
-| Immich photo library | USB-attached storage, NFS-exported | Untouched by k3s cluster lifecycle — physically independent |
-| SABnzbd scratch | host tmpfs `/mnt/sab-incomplete` (20 GB) | Transient incomplete-download space, bind-mounted into the media LXC; RAM-backed, lost on reboot by design — see `docs/decisions/ADR-066-tmpfs-for-sab-incomplete-downloads.md` |
+| Node                             | Role                                                     | Spec                                                                                                                                                                            |
+| -------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pve-mgmt-01`                    | Proxmox host, sole physical compute node                 | Single box — everything else (VMs, LXCs) runs on it                                                                                                                             |
+| `vm-srv-k3s-11`                  | k3s control-plane (sole server)                          | VM, boot disk on `local-lvm`                                                                                                                                                    |
+| `vm-srv-k3s-12`, `vm-srv-k3s-13` | k3s workers                                              | VMs, same storage                                                                                                                                                               |
+| `rpi-srv-01`, `rpi-srv-02`       | DNS/edge (AdGuard + Unbound, VRRP-paired via keepalived) | RPi 4B; `rpi-srv-01` boots from SD, `rpi-srv-02` from its USB SSD with the SD card as fallback                                                                                  |
+| Boot/VM-image storage            | `local-lvm` (LVM-thin, VG `pve`)                         | **DRAM-less consumer NVMe.** No onboard write cache — every sustained write burst hits raw flash directly.                                                                      |
+| Bulk/archive storage             | `media`/`archive` ZFS pool                               | HDD-backed, ample capacity, slow — used deliberately for anything that doesn't need low latency (PBS backups, staging large restores)                                           |
+| Immich photo library             | USB-attached storage, NFS-exported                       | Untouched by k3s cluster lifecycle — physically independent                                                                                                                     |
+| SABnzbd scratch                  | host tmpfs `/mnt/sab-incomplete` (20 GB)                 | Transient incomplete-download space, bind-mounted into the media LXC; RAM-backed, lost on reboot by design — see `docs/decisions/ADR-066-tmpfs-for-sab-incomplete-downloads.md` |
 
 ### USB topology on `pve-mgmt-01`
 
 The archive HDD and the Immich stick both hang off the same host, and **which
 USB port they occupy is load-bearing** — a USB-2 port caps either at ~40 MB/s:
 
-| Device | Uses | Port | Consequence |
-|---|---|---|---|
-| Seagate Expansion 2 TB (`archive` pool, `sda`) | PBS backups + large staging | **USB-3** (5 Gbps) | ~60 MB/s read; on USB-2 it fell to ~3–13 MB/s |
-| SanDisk Ultra Fit 512 GB (`sdb1` → `/mnt/pve/usb-immich`) | Immich photo library | USB-2 | Fine for photo I/O; the archive HDD must not be moved here |
+| Device                                                    | Uses                        | Port               | Consequence                                                |
+| --------------------------------------------------------- | --------------------------- | ------------------ | ---------------------------------------------------------- |
+| Seagate Expansion 2 TB (`archive` pool, `sda`)            | PBS backups + large staging | **USB-3** (5 Gbps) | ~60 MB/s read; on USB-2 it fell to ~3–13 MB/s              |
+| SanDisk Ultra Fit 512 GB (`sdb1` → `/mnt/pve/usb-immich`) | Immich photo library        | USB-2              | Fine for photo I/O; the archive HDD must not be moved here |
 
 If the archive HDD is ever re-cabled, put it back on a USB-3 port.
 
@@ -113,11 +113,11 @@ since it shapes how much to trust the endurance rating this projection depends o
 
 Two real SMART data points, nine days apart:
 
-| Date | `percentage_used` | Lifetime writes | Power-on hours |
-|---|---|---|---|
-| 2026-08-13 | 45% | 26.9 TB | (not recorded that day) |
-| 2026-08-22 (morning) | 56% | 36.6 TB | 2,344 |
-| 2026-08-22 (night, re-measured) | 56% | 36.6 TB (71,527,289 units) | 2,350 |
+| Date                            | `percentage_used` | Lifetime writes            | Power-on hours          |
+| ------------------------------- | ----------------- | -------------------------- | ----------------------- |
+| 2026-08-13                      | 45%               | 26.9 TB                    | (not recorded that day) |
+| 2026-08-22 (morning)            | 56%               | 36.6 TB                    | 2,344                   |
+| 2026-08-22 (night, re-measured) | 56%               | 36.6 TB (71,527,289 units) | 2,350                   |
 
 That's **11 percentage points of wear and ~9.7TB written in 9 days** — a recent
 observed rate of ~1.22%/day. The drive's full-life average (56% over 2,344 power-on
@@ -289,17 +289,17 @@ host root 4.
 
 **Changed (one PR each):**
 
-| Change | Measured effect |
-| --- | --- |
-| CNPG `spec.primaryLease` 60/40/15 s (#1369), clusters restarted | 5 Leases from 28.9k to 5.8k writes/day each |
-| CNPG operator and barman plugin without leader election (#1370, #1374) | 2 Leases from 28.9k/day each to 0 |
-| Velero `--backup-sync-period=1h` (#1371) | 2 BSL status patches/min to 2/h |
-| Loki `chunk_idle_period: 2h`, `compaction_interval: 1h` (#1372) | Loki PutObject about 3.1k to about 1.6k/day (first hour) |
-| Firefly III cron daily (#1373) | 288 Jobs/Pods per day to 1 |
-| NZBHydra2 H2 `WRITE_DELAY=20000`, `RETENTION_TIME=45000` (#1375) | about 145 MB to about 49 MB per search; 29.7 to 9.0 GB/day (47 min after restart) |
-| Six unused apiserver histogram families dropped (#1376) | about 24k of 170k Prometheus head series |
-| `LogLevelMax=notice` on the 30 s LXC memory metrics unit (#1377) | 348 host journal lines/h to 0 |
-| postfix alias map rebuilt (#1378) | 91 deferred cron mails no longer retried and logged |
+| Change                                                                 | Measured effect                                                                   |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| CNPG `spec.primaryLease` 60/40/15 s (#1369), clusters restarted        | 5 Leases from 28.9k to 5.8k writes/day each                                       |
+| CNPG operator and barman plugin without leader election (#1370, #1374) | 2 Leases from 28.9k/day each to 0                                                 |
+| Velero `--backup-sync-period=1h` (#1371)                               | 2 BSL status patches/min to 2/h                                                   |
+| Loki `chunk_idle_period: 2h`, `compaction_interval: 1h` (#1372)        | Loki PutObject about 3.1k to about 1.6k/day (first hour)                          |
+| Firefly III cron daily (#1373)                                         | 288 Jobs/Pods per day to 1                                                        |
+| NZBHydra2 H2 `WRITE_DELAY=20000`, `RETENTION_TIME=45000` (#1375)       | about 145 MB to about 49 MB per search; 29.7 to 9.0 GB/day (47 min after restart) |
+| Six unused apiserver histogram families dropped (#1376)                | about 24k of 170k Prometheus head series                                          |
+| `LogLevelMax=notice` on the 30 s LXC memory metrics unit (#1377)       | 348 host journal lines/h to 0                                                     |
+| postfix alias map rebuilt (#1378)                                      | 91 deferred cron mails no longer retried and logged                               |
 
 kine rows: 422k/day before (10-minute sample), 160k/day after (20 minutes).
 k3s server write_bytes: 32.5 GB/day before, 17.9 and 15.6 GB/day in two windows
@@ -365,13 +365,13 @@ Four cuts the owner approved, same method as the second pass
 `rate(node_disk_written_bytes_total[...])`). Host NVMe before: 169 GB/day (24 h),
 178 GB/day (7 d).
 
-| Change | PR | Before | After |
-| --- | --- | --- | --- |
-| ct-srv-claude-agent (CT 100) stopped, `onboot: 0` (not in Terraform; still in the nightly vzdump, a stopped CT backs up in stop mode, tested) | docs only | `vm-100-disk-0` 19.5 GB/day (7 d), 20 GB/day in the 12 h before the stop | 0 |
-| Enshrouded live savegame on tmpfs, flushed to disk every 30 min and on stop (the server saves about once a minute with nobody online and has no interval setting) | #1381 | `enshrouded_server.exe` 3.3 GB/day; `vm-302-disk-0` 5.6 GB/day (24 h) | about 0.1 GB/day of flushes; `vm-302-disk-0` 2.3 to 2.4 GB/day (30 to 45 min) |
-| Prometheus TSDB and Loki state to the archive HDD (`nfs-hdd`, ADR-089) | #1383, #1384, #1385 | Prometheus 5.2 GB/day, Loki about 1 GB/day (`write_bytes`); `vm-220-disk-1` 11.7 GB/day (24 h) | `vm-220-disk-1` 2.6 to 2.7 GB/day (30 to 45 min) |
-| Uptime Kuma SQLite to an archive-HDD zvol (ADR-089) | #1386, #1388, #1389, #1390 | 3.0 GB/day (cgroup `io.stat`, 47 h) on `vm-213-disk-0` | 0 on the NVMe (`io.stat` sda wbytes 0, sdb 2.5 GB/day) |
-| k3s node journals shipped to Loki by Alloy, then journald `Storage=volatile`, `RuntimeMaxUse=128M` | #1380, #1382 | journald `write_bytes` 2.1 GB/day (k3s-11 1.13, k3s-12 0.53, k3s-13 0.41) | no writes to `/var/log/journal` |
+| Change                                                                                                                                                            | PR                         | Before                                                                                         | After                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| ct-srv-claude-agent (CT 100) stopped, `onboot: 0` (not in Terraform; still in the nightly vzdump, a stopped CT backs up in stop mode, tested)                     | docs only                  | `vm-100-disk-0` 19.5 GB/day (7 d), 20 GB/day in the 12 h before the stop                       | 0                                                                             |
+| Enshrouded live savegame on tmpfs, flushed to disk every 30 min and on stop (the server saves about once a minute with nobody online and has no interval setting) | #1381                      | `enshrouded_server.exe` 3.3 GB/day; `vm-302-disk-0` 5.6 GB/day (24 h)                          | about 0.1 GB/day of flushes; `vm-302-disk-0` 2.3 to 2.4 GB/day (30 to 45 min) |
+| Prometheus TSDB and Loki state to the archive HDD (`nfs-hdd`, ADR-089)                                                                                            | #1383, #1384, #1385        | Prometheus 5.2 GB/day, Loki about 1 GB/day (`write_bytes`); `vm-220-disk-1` 11.7 GB/day (24 h) | `vm-220-disk-1` 2.6 to 2.7 GB/day (30 to 45 min)                              |
+| Uptime Kuma SQLite to an archive-HDD zvol (ADR-089)                                                                                                               | #1386, #1388, #1389, #1390 | 3.0 GB/day (cgroup `io.stat`, 47 h) on `vm-213-disk-0`                                         | 0 on the NVMe (`io.stat` sda wbytes 0, sdb 2.5 GB/day)                        |
+| k3s node journals shipped to Loki by Alloy, then journald `Storage=volatile`, `RuntimeMaxUse=128M`                                                                | #1380, #1382               | journald `write_bytes` 2.1 GB/day (k3s-11 1.13, k3s-12 0.53, k3s-13 0.41)                      | no writes to `/var/log/journal`                                               |
 
 Journal shipping was checked before anything went volatile: `{job="node/journal"}`
 carries `host`, `unit` (kernel lines `unit="kernel"`), `level` and

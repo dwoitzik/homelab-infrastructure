@@ -15,23 +15,23 @@ burn rate, which made the number hard to compare with the threshold.
 The Workbook's recommended set for a 30-day 99.9% SLO:
 
 | Severity | Long window | Short window | Burn rate | Budget spent |
-|---|---|---|---|---|
-| Page | 1h | 5m | 14.4x | 2% |
-| Page | 6h | 30m | 6x | 5% |
-| Ticket | 3d | 6h | 1x | 10% |
+| -------- | ----------- | ------------ | --------- | ------------ |
+| Page     | 1h          | 5m           | 14.4x     | 2%           |
+| Page     | 6h          | 30m          | 6x        | 5%           |
+| Ticket   | 3d          | 6h           | 1x        | 10%          |
 
 The catch is traffic. At 60 probes an hour a single failed probe is a 1.7% error ratio
 over 1h, already above the 14.4x threshold (1.44%). Replaying the last 30 days of
 `probe_success` through each candidate rule (subqueries at 1m resolution) gave these
 alert episodes across all probes:
 
-| Rule | Episodes / 30d |
-|---|---|
-| Old page (30x, 2h/1h, for 2m) | ~10 |
-| Workbook 14.4x 1h/5m, no `for` | ~46 |
-| Workbook 14.4x 1h/5m, for 5m | ~17 |
-| Workbook 14.4x 1h/5m for 10m, plus 6x 6h/30m for 1h (both pages combined) | ~9 |
-| Workbook 1x 3d/6h ticket | ~13 |
+| Rule                                                                      | Episodes / 30d |
+| ------------------------------------------------------------------------- | -------------- |
+| Old page (30x, 2h/1h, for 2m)                                             | ~10            |
+| Workbook 14.4x 1h/5m, no `for`                                            | ~46            |
+| Workbook 14.4x 1h/5m, for 5m                                              | ~17            |
+| Workbook 14.4x 1h/5m for 10m, plus 6x 6h/30m for 1h (both pages combined) | ~9             |
+| Workbook 1x 3d/6h ticket                                                  | ~13            |
 
 Taken literally, the Workbook page rules would have quadrupled Discord pages, almost all
 of them a single failed probe.

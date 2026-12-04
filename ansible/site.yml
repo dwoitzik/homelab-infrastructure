@@ -240,3 +240,10 @@
   become: true
   roles:
     - immich_offsite_backup
+
+# k3s nodes are covered by the in-cluster node-exporter instead.
+- name: Failed systemd units as metrics (SystemdUnitFailed)
+  hosts: all:!k3s_nodes
+  become: true
+  roles:
+    - systemd_failed_units
