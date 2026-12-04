@@ -29,11 +29,11 @@ all capabilities dropped except `NET_BIND_SERVICE`) in its own compose project
 `/opt/ha-standby-proxy`, separate from the stopped-by-default standby containers, so it
 is ready and monitored before it is needed. Listeners, all bound to `10.0.20.3`:
 
-| Port | Serves | Reached by |
-|---|---|---|
-| 443 | `headscale.woitzik.dev`, `vault.woitzik.dev` | LAN and tailnet clients after the AdGuard failover rewrite |
-| 8443 | `headscale.woitzik.dev` only; any other SNI/Host is aborted | internet clients through the router's failover dst-nat |
-| 8081 | plain HTTP, every path proxied to headscale-standby `/health` | router netwatch and the blackbox probe |
+| Port | Serves                                                        | Reached by                                                 |
+| ---- | ------------------------------------------------------------- | ---------------------------------------------------------- |
+| 443  | `headscale.woitzik.dev`, `vault.woitzik.dev`                  | LAN and tailnet clients after the AdGuard failover rewrite |
+| 8443 | `headscale.woitzik.dev` only; any other SNI/Host is aborted   | internet clients through the router's failover dst-nat     |
+| 8081 | plain HTTP, every path proxied to headscale-standby `/health` | router netwatch and the blackbox probe                     |
 
 The standby containers now publish on `127.0.0.1` only. The host firewall (`inet hostfw`)
 already allowed 443; 8443 is open to any source (it is the internet-facing listener) and

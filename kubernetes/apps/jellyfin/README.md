@@ -23,12 +23,12 @@ VAAPI hardware **encoding** works on the host APU (AMD Barcelo, RADV RENOIR):
 1080p library transcodes cleanly alongside Usenet load. Hardware **HDR tone-mapping
 does not**: every accelerated path fails on this iGPU:
 
-| Method | Result |
-| --- | --- |
-| VPP (`tonemap_vaapi`) | hardware lacks VPP tone-map (`-22 Invalid argument`) |
-| OpenCL (`tonemap_opencl`) | no OpenCL runtime in the official image (`-1001`) |
-| Vulkan/libplacebo | libplacebo stride-validation error against RADV RENOIR |
-| Software (`tonemapx`) | 0.525x on 4K: below real time, buffers badly |
+| Method                    | Result                                                 |
+| ------------------------- | ------------------------------------------------------ |
+| VPP (`tonemap_vaapi`)     | hardware lacks VPP tone-map (`-22 Invalid argument`)   |
+| OpenCL (`tonemap_opencl`) | no OpenCL runtime in the official image (`-1001`)      |
+| Vulkan/libplacebo         | libplacebo stride-validation error against RADV RENOIR |
+| Software (`tonemapx`)     | 0.525x on 4K: below real time, buffers badly           |
 
 So `EnableTonemapping` stays **false**: a 4K HDR source that must be transcoded for a
 non-HDR client gets tone-mapped by neither hardware nor a fast enough software path.

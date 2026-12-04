@@ -132,12 +132,12 @@ Because the container exits 0 rather than 137, OOM was unlikely, but it was
 confirmed rather than assumed, and it matters because the resource limit is the one
 thing that could otherwise be tuned:
 
-| Measurement | Value | Reading |
-| --- | --- | --- |
-| `container_oom_events_total` | 0 | never OOM-killed |
-| `container_memory_working_set_bytes` | 1336 MiB of a 2Gi limit | 65%, no pressure |
-| `go_gc_duration_seconds` (GC time fraction) | mean 0.0000, max 0.0001 | GC is not the stall |
-| `go_memstats_heap_inuse_bytes` over 48h | mean 669 MiB, max 830 MiB | stable, no heap churn |
+| Measurement                                 | Value                     | Reading               |
+| ------------------------------------------- | ------------------------- | --------------------- |
+| `container_oom_events_total`                | 0                         | never OOM-killed      |
+| `container_memory_working_set_bytes`        | 1336 MiB of a 2Gi limit   | 65%, no pressure      |
+| `go_gc_duration_seconds` (GC time fraction) | mean 0.0000, max 0.0001   | GC is not the stall   |
+| `go_memstats_heap_inuse_bytes` over 48h     | mean 669 MiB, max 830 MiB | stable, no heap churn |
 
 The stalls are therefore work-bound, not memory-bound, which removes the most
 attractive-looking lever (raising the memory limit) from consideration.

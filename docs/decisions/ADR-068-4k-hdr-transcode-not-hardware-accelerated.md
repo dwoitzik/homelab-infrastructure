@@ -16,12 +16,12 @@ a client cannot decode HDR directly. Jellyfin offers four tone-mapping backends;
 each was tested directly against a real HDR10 source (HEVC Main10, `smpte2084`) on
 this exact hardware:
 
-| Path | Result |
-| --- | --- |
-| VPP `tonemap_vaapi` | `Failed to configure output pad` / `-22 Invalid argument`: the Barcelo VPP has no tone-mapping unit |
-| OpenCL `tonemap_opencl` | `Failed to get number of OpenCL platforms: -1001`: no OpenCL runtime in the official `jellyfin/jellyfin` image |
-| Vulkan/libplacebo | `libplacebo Validation failed: params->shared_mem.stride_w >= params->w`: RADV RENOIR image-import stride mismatch |
-| Software `tonemapx` | `0.525x` (and `0.336x` for the older `zscale`+`tonemap` chain) at 4K→1080p: below real time |
+| Path                    | Result                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| VPP `tonemap_vaapi`     | `Failed to configure output pad` / `-22 Invalid argument`: the Barcelo VPP has no tone-mapping unit                |
+| OpenCL `tonemap_opencl` | `Failed to get number of OpenCL platforms: -1001`: no OpenCL runtime in the official `jellyfin/jellyfin` image     |
+| Vulkan/libplacebo       | `libplacebo Validation failed: params->shared_mem.stride_w >= params->w`: RADV RENOIR image-import stride mismatch |
+| Software `tonemapx`     | `0.525x` (and `0.336x` for the older `zscale`+`tonemap` chain) at 4K→1080p: below real time                        |
 
 Jellyfin's own log confirms the hardware negotiation reached the right place: the
 device reports `supports Vulkan DRM modifier` and `supports Vulkan DRM interop`, and

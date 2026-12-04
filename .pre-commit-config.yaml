@@ -101,8 +101,8 @@ repos:
         description: >-
           Lint Markdown files for style and structure. Config in
           .markdownlint-cli2.yaml (MD013/line-length, MD024/duplicate-heading,
-          MD041/first-line-heading, MD060/table-column-style disabled as
-          style choices; vendor dirs excluded).
+          MD041/first-line-heading disabled as style choices; MD060 requires
+          aligned tables; vendor dirs excluded).
         # Use the nvm-managed binary directly — PATH isn't sourced in hooks.
         entry: bash -c 'export PATH="$HOME/.nvm/versions/node/$(node --version 2>/dev/null | tr -d v)/bin:$HOME/.nvm/versions/node/v22.22.1/bin:$PATH"; markdownlint-cli2 "$@"' --
         language: system

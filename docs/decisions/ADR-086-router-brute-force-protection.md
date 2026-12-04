@@ -16,12 +16,12 @@ not implement.
 
 What is actually reachable from outside the management VLANs:
 
-| Path | Reachable from | Protection before this change |
-|---|---|---|
-| TCP 443 -> ct-dmz-proxy-01 (headscale) | Internet, via the FritzBox forward | CrowdSec on the nginx proxy |
-| UDP 41641 -> rpi-srv-02 (tailscaled) | Internet | WireGuard: a peer without a known key gets no answer |
-| SSH, WinBox, API, REST on the router | `Mgmt_Devices` (VLAN 10, VLAN 100) and, for 443 (Terraform runner REST), the SRV VLAN | default drop for everything else |
-| MAC-Telnet, MAC-WinBox | every interface, including ether1 | admin password only |
+| Path                                   | Reachable from                                                                        | Protection before this change                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| TCP 443 -> ct-dmz-proxy-01 (headscale) | Internet, via the FritzBox forward                                                    | CrowdSec on the nginx proxy                          |
+| UDP 41641 -> rpi-srv-02 (tailscaled)   | Internet                                                                              | WireGuard: a peer without a known key gets no answer |
+| SSH, WinBox, API, REST on the router   | `Mgmt_Devices` (VLAN 10, VLAN 100) and, for 443 (Terraform runner REST), the SRV VLAN | default drop for everything else                     |
+| MAC-Telnet, MAC-WinBox                 | every interface, including ether1                                                     | admin password only                                  |
 
 The last row is the real gap. Layer-2 management frames do not pass the IP firewall, and
 ether1 shares a broadcast domain with the FritzBox LAN (phones, TVs, guests). Any device

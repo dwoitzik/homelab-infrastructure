@@ -28,10 +28,10 @@ total host + USB HDD loss is unrecoverable at the VM layer.
 
 Two PVCs with different storage backends, different rollback fates:
 
-| PVC | Storage | Location | Rollback fate |
-|---|---|---|---|
-| `garage-meta` | `local-path` | k3s node (`.13`) | Node-pinned, survives if node survives |
-| `garage-data` | NFS (`nfs-client`) | `ct-srv-nfs-01` | Survives if NFS LXC survives |
+| PVC           | Storage            | Location         | Rollback fate                          |
+| ------------- | ------------------ | ---------------- | -------------------------------------- |
+| `garage-meta` | `local-path`       | k3s node (`.13`) | Node-pinned, survives if node survives |
+| `garage-data` | NFS (`nfs-client`) | `ct-srv-nfs-01`  | Survives if NFS LXC survives           |
 
 On 2026-07-12, an unclean Garage shutdown (OOM kill) left `db.sqlite`
 corrupted. The metadata (SQLite, bucket/key ownership, access grants) and
@@ -55,13 +55,13 @@ The current state (post-fix):
 `garage-data`), or move `garage-data` from NFS to `local-path`. Both PVCs
 on the same storage class → same snapshot/restore fate.
 
-| Dimension | Assessment |
-|---|---|
-| **Resource cost** | Zero — no new hardware or storage |
-| **Migration risk** | Medium. Moving meta to NFS: Garage SQLite on NFS was accepted risk (documented in DR doc Tier 4), but the 07-12 corruption incident showed NFS locking is not harmless. Moving data to local-path: would require a new 150Gi+ disk on the k3s node — not feasible on current 512GB SSD without displacing other workloads. |
-| **Downtime** | ~5 min. Stop Garage deployment, `kubectl cp` meta data to new PVC, restart. |
-| **New storage needed?** | No (meta→NFS) or yes (data→local-path, needs ~150Gi free) |
-| **Full-cluster-loss recovery** | Partial improvement. Both PVCs have the same restore path, but if both are in-cluster (NFS or local-path), the circularity of REL-003 remains. |
+| Dimension                      | Assessment                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resource cost**              | Zero — no new hardware or storage                                                                                                                                                                                                                                                                                          |
+| **Migration risk**             | Medium. Moving meta to NFS: Garage SQLite on NFS was accepted risk (documented in DR doc Tier 4), but the 07-12 corruption incident showed NFS locking is not harmless. Moving data to local-path: would require a new 150Gi+ disk on the k3s node — not feasible on current 512GB SSD without displacing other workloads. |
+| **Downtime**                   | ~5 min. Stop Garage deployment, `kubectl cp` meta data to new PVC, restart.                                                                                                                                                                                                                                                |
+| **New storage needed?**        | No (meta→NFS) or yes (data→local-path, needs ~150Gi free)                                                                                                                                                                                                                                                                  |
+| **Full-cluster-loss recovery** | Partial improvement. Both PVCs have the same restore path, but if both are in-cluster (NFS or local-path), the circularity of REL-003 remains.                                                                                                                                                                             |
 
 **Verdict**: Fixes REL-073 (torn-state) but not REL-003 (circularity). NFS
 for SQLite is proven fragile — the 07-12 corruption was on NFS-backed data.
@@ -73,13 +73,13 @@ Moving data to local-path requires hardware you don't have yet.
 in-cluster Garage for speed + off-cluster Cloudflare R2 for bootstrap.
 Also makes Garage's own bucket redundant.
 
-| Dimension | Assessment |
-|---|---|
-| **Resource cost** | ~$0.015/GB/month on R2 (egress free). At current backup size (~5-10Gi), negligible. |
-| **Migration risk** | Low. Config exists (`r2-backuplocation.yml`, `offsite-schedule.yml`). Needs real Cloudflare R2 credentials. The `offsite-schedule` already scopes to apps/vault/database/argocd (excludes large PVCs like `media`). |
-| **Downtime** | Zero — additive, no existing backup path changes. |
-| **New storage needed?** | Cloudflare R2 account (free tier covers current scale). |
-| **Full-cluster-loss recovery** | BREAKS THE CIRCULARITY. Cluster lost → Garage gone → Velero still has offsite copy on R2. Bootstrap path: rebuild cluster → ArgoCD → Velero → restore from R2. |
+| Dimension                      | Assessment                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resource cost**              | ~$0.015/GB/month on R2 (egress free). At current backup size (~5-10Gi), negligible.                                                                                                                                 |
+| **Migration risk**             | Low. Config exists (`r2-backuplocation.yml`, `offsite-schedule.yml`). Needs real Cloudflare R2 credentials. The `offsite-schedule` already scopes to apps/vault/database/argocd (excludes large PVCs like `media`). |
+| **Downtime**                   | Zero — additive, no existing backup path changes.                                                                                                                                                                   |
+| **New storage needed?**        | Cloudflare R2 account (free tier covers current scale).                                                                                                                                                             |
+| **Full-cluster-loss recovery** | BREAKS THE CIRCULARITY. Cluster lost → Garage gone → Velero still has offsite copy on R2. Bootstrap path: rebuild cluster → ArgoCD → Velero → restore from R2.                                                      |
 
 **Verdict**: Directly solves REL-003. Minimal risk, additive only.
 The existing R2 config is ready — needs credentials and a "go".
@@ -91,12 +91,12 @@ PBS already backs up all VMs/LXCs (including the k3s VMs that carry
 Garage's data). Velero becomes a convenience layer for single-app restore,
 not the bootstrap path.
 
-| Dimension | Assessment |
-|---|---|
-| **Resource cost** | Already have PBS + 2TB USB HDD. No new hardware. |
-| **Migration risk** | Low — PBS backup is already live and verified (2026-07-06 Atlantis test). |
-| **Downtime** | N/A — this is a recovery-path change, not a live migration. |
-| **New storage needed?** | No (but offsite PBS fallback — the Google Drive sync — is disabled and impractical per DR doc). |
+| Dimension                      | Assessment                                                                                                                                                                                                                         |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Resource cost**              | Already have PBS + 2TB USB HDD. No new hardware.                                                                                                                                                                                   |
+| **Migration risk**             | Low — PBS backup is already live and verified (2026-07-06 Atlantis test).                                                                                                                                                          |
+| **Downtime**                   | N/A — this is a recovery-path change, not a live migration.                                                                                                                                                                        |
+| **New storage needed?**        | No (but offsite PBS fallback — the Google Drive sync — is disabled and impractical per DR doc).                                                                                                                                    |
 | **Full-cluster-loss recovery** | PBS restores k3s VMs including Garage PVC data → Garage starts → Velero has its bucket → full app restore works. **Gap**: if PBS USB HDD is also lost, same problem as before. But this is strictly better than the current state. |
 
 **Verdict**: Already the real bootstrap path (DR Tier 1-4). Velero is
@@ -119,12 +119,12 @@ This covers both issues:
   via Terraform, re-import, let ESO re-seed keys) rather than attempting
   a partial PVC restore that could leave metadata/data inconsistent.
 
-| Dimension | Assessment |
-|---|---|
-| **Resource cost** | R2 free tier (~$0/month at current scale) |
-| **Migration risk** | Near-zero — additive config only |
-| **Downtime** | Zero |
-| **New hardware** | None |
+| Dimension             | Assessment                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Resource cost**     | R2 free tier (~$0/month at current scale)                                                                             |
+| **Migration risk**    | Near-zero — additive config only                                                                                      |
+| **Downtime**          | Zero                                                                                                                  |
+| **New hardware**      | None                                                                                                                  |
 | **Full-cluster-loss** | PBS restores VMs → cluster up → ArgoCD → Velero from R2 → apps restored. Both layers have independent recovery paths. |
 
 ---

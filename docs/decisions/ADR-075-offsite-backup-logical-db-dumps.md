@@ -10,11 +10,11 @@ weeks after ADR-062 shortened the offsite TTL to 3 days for the same reason. Sho
 TTL again would not have helped. The last offsite backup (`daily-offsite-20261111040018`)
 read 11 GiB of raw volume data, and almost all of it should not have been there:
 
-| Category | Raw bytes per backup |
-|---|---|
-| Raw Postgres data directories (5 CNPG `pgdata`, `immich-postgres` `db`, paperless and nextcloud Postgres `data`) | 8.8 GiB |
-| emptyDir volumes (dex `static-files`, `tmp`, caches, sockets, `shm`) | 0.43 GiB |
-| Everything else (nextcloud data and html, vault, redis, small app volumes) | 1.78 GiB |
+| Category                                                                                                         | Raw bytes per backup |
+| ---------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Raw Postgres data directories (5 CNPG `pgdata`, `immich-postgres` `db`, paperless and nextcloud Postgres `data`) | 8.8 GiB              |
+| emptyDir volumes (dex `static-files`, `tmp`, caches, sockets, `shm`)                                             | 0.43 GiB             |
+| Everything else (nextcloud data and html, vault, redis, small app volumes)                                       | 1.78 GiB             |
 
 The Postgres directories are mostly WAL: each CNPG cluster keeps about 577 MiB of `pg_wal`
 for a database of 10 to 15 MB, and immich's 2.3 GiB directory holds a 523 MB database.

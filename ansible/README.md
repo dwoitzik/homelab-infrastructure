@@ -4,15 +4,15 @@ Manages the base OS and services that run outside the k3s cluster.
 
 ## What Ansible manages
 
-| Host group | Hosts | Roles |
-|---|---|---|
-| `rpi_nodes` | rpi-srv-01 (10.0.20.2), rpi-srv-02 (10.0.20.3) | common, docker, monitoring_agent, rpi_optimize, keepalived, adguard, unbound, haproxy |
-| `app_nodes` | ct-srv-docker-01 (10.0.20.252) | common, docker, monitoring_agent |
-| `dmz_proxies` | ct-dmz-proxy-01 (10.0.30.2) | common, docker, monitoring_agent, nginx_proxy_manager, crowdsec_bouncer |
-| `dmz_games` | ct-dmz-games-01 (10.0.30.3) | common, docker, monitoring_agent, minecraft |
-| `mgmt_nodes` | pve-mgmt-01 (10.0.10.10) | node_exporter_native, pbs |
-| `ai_nodes` | ct-srv-ai-01 (10.0.20.251) | node_exporter_native, ollama |
-| `k3s_nodes` | vm-srv-k3s-11/12/13 (10.0.20.11-13) | Base OS (`common`, `k3s_node_tuning`) via `site.yml`. k3s itself is provisioned separately, see "k3s provisioning" below. |
+| Host group    | Hosts                                          | Roles                                                                                                                     |
+| ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `rpi_nodes`   | rpi-srv-01 (10.0.20.2), rpi-srv-02 (10.0.20.3) | common, docker, monitoring_agent, rpi_optimize, keepalived, adguard, unbound, haproxy                                     |
+| `app_nodes`   | ct-srv-docker-01 (10.0.20.252)                 | common, docker, monitoring_agent                                                                                          |
+| `dmz_proxies` | ct-dmz-proxy-01 (10.0.30.2)                    | common, docker, monitoring_agent, nginx_proxy_manager, crowdsec_bouncer                                                   |
+| `dmz_games`   | ct-dmz-games-01 (10.0.30.3)                    | common, docker, monitoring_agent, minecraft                                                                               |
+| `mgmt_nodes`  | pve-mgmt-01 (10.0.10.10)                       | node_exporter_native, pbs                                                                                                 |
+| `ai_nodes`    | ct-srv-ai-01 (10.0.20.251)                     | node_exporter_native, ollama                                                                                              |
+| `k3s_nodes`   | vm-srv-k3s-11/12/13 (10.0.20.11-13)            | Base OS (`common`, `k3s_node_tuning`) via `site.yml`. k3s itself is provisioned separately, see "k3s provisioning" below. |
 
 Services that previously ran via Ansible (authelia, vaultwarden, paperless, open_webui, minio, monitoring) have been migrated to k3s and are now managed by ArgoCD.
 
@@ -64,7 +64,7 @@ intended target. Do not use it for a real rebuild.
 
 These aren't part of `site.yml` — run them individually when needed:
 
-| Playbook | Purpose |
-|---|---|
+| Playbook                  | Purpose                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `vault-unseal-secret.yml` | (Re-)creates the `vault-unseal-keys` k8s Secret from the Ansible Vault unseal keys — run after key rotation |
-| `tailscale.yml` | Connects RPi nodes to Headscale + sets up the MetalLB DNAT workaround |
+| `tailscale.yml`           | Connects RPi nodes to Headscale + sets up the MetalLB DNAT workaround                                       |

@@ -96,14 +96,14 @@ redirected to a sinkhole so nothing was actually sent. Load is injected via a
 parameterised `TEST_LOAD1` in a test copy of the rendered script; the deployed file is
 unmodified.
 
-| load1 | without `vzdump` | with `vzdump` |
-|---|---|---|
-| 29 | quiet | quiet |
-| 38.96 (observed) | ALERT | quiet |
-| 56.36 (observed peak) | ALERT | quiet |
-| 69 | ALERT | quiet |
-| 71 | ALERT | **ALERT** |
-| 99 | ALERT | **ALERT** |
+| load1                 | without `vzdump` | with `vzdump` |
+| --------------------- | ---------------- | ------------- |
+| 29                    | quiet            | quiet         |
+| 38.96 (observed)      | ALERT            | quiet         |
+| 56.36 (observed peak) | ALERT            | quiet         |
+| 69                    | ALERT            | quiet         |
+| 71                    | ALERT            | **ALERT**     |
+| 99                    | ALERT            | **ALERT**     |
 
 Rows 38.96 and 56.36 are the two values this ADR exists to stop alerting on. Rows 71 and
 99 confirm the check was not simply switched off during a backup.

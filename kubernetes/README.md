@@ -5,16 +5,16 @@ etcd, fronted by Traefik and managed by ArgoCD.
 
 ## Stack
 
-| Component | What | Notes |
-|---|---|---|
-| Distribution | k3s | All 3 nodes run control-plane + etcd, no single primary |
-| GitOps | ArgoCD | ApplicationSet auto-deploys everything under `apps/` |
-| Ingress | Traefik | TLS termination, OIDC via Authelia ForwardAuth |
-| Storage | NFS (`nfs-client` StorageClass) | Backed by `ct-srv-nfs-01`. Used to be Longhorn — migrated off it, see ROADMAP.md |
-| Certificates | cert-manager + Cloudflare DNS-01 | One wildcard cert (`*.woitzik.dev`), bound to Traefik's `TLSStore` |
-| Load balancer | MetalLB | VIP `10.0.20.200` |
-| Identity | Authelia | SSO + OIDC for everything that supports it |
-| Secrets | HashiCorp Vault + External Secrets Operator | See `docs/secrets-inventory.md` |
+| Component     | What                                        | Notes                                                                            |
+| ------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| Distribution  | k3s                                         | All 3 nodes run control-plane + etcd, no single primary                          |
+| GitOps        | ArgoCD                                      | ApplicationSet auto-deploys everything under `apps/`                             |
+| Ingress       | Traefik                                     | TLS termination, OIDC via Authelia ForwardAuth                                   |
+| Storage       | NFS (`nfs-client` StorageClass)             | Backed by `ct-srv-nfs-01`. Used to be Longhorn — migrated off it, see ROADMAP.md |
+| Certificates  | cert-manager + Cloudflare DNS-01            | One wildcard cert (`*.woitzik.dev`), bound to Traefik's `TLSStore`               |
+| Load balancer | MetalLB                                     | VIP `10.0.20.200`                                                                |
+| Identity      | Authelia                                    | SSO + OIDC for everything that supports it                                       |
+| Secrets       | HashiCorp Vault + External Secrets Operator | See `docs/secrets-inventory.md`                                                  |
 
 ## Layout
 
