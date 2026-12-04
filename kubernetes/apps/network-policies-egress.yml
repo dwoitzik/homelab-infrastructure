@@ -459,8 +459,9 @@ spec:
           port: 8091
 ---
 # FritzBox LAN devices with a DHCP reservation (allow-egress-web already covers
-# TCP 80/443): the Tapo L900 strip (TLS 4433, discovery UDP 20002/9999) and the
-# TCL Android TV (Android TV Remote 6466/6467, Cast 8008/8009/8443).
+# TCP 80/443): the Tapo L900 strip (TLS 4433, discovery UDP 20002/9999), the
+# TCL Android TV (Android TV Remote 6466/6467, Cast 8008/8009/8443) and the
+# FritzBox itself (TR-064 49000) for WLAN presence via the fritz integration.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -497,3 +498,9 @@ spec:
           port: 8009
         - protocol: TCP
           port: 8443
+    - to:
+        - ipBlock:
+            cidr: 192.168.178.1/32
+      ports:
+        - protocol: TCP
+          port: 49000
