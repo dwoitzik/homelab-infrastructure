@@ -39,6 +39,14 @@
     shell: /bin/false
     create_home: false
 
+- name: Create the textfile collector directory
+  ansible.builtin.file:
+    path: "{{ node_exporter_native_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Deploy node_exporter systemd service
   ansible.builtin.template:
     src: node_exporter.service.j2

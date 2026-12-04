@@ -3,3 +3,6 @@
 common_uu_package_blacklist: []
 # Set (HH:MM) to give a host a fixed daily upgrade time instead of the
 # randomized default.
+
+# Packages to purge, e.g. LXC template leftovers whose units fail in a container.
+common_absent_packages: []

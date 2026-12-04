@@ -1,0 +1,3 @@
+---
+# No IPMI inside an LXC; openipmi (pulled in by ipmitool) fails every boot.
+common_absent_packages: [ipmitool, openipmi]

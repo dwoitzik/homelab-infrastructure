@@ -1,0 +1,8 @@
+---
+# The script writes into whichever of these exists: node_exporter_native, the
+# monitoring_agent container and Debian's prometheus-node-exporter (NFS server)
+# each use a different textfile directory.
+systemd_failed_units_textfile_dirs:
+  - /var/lib/node_exporter/textfile_collector
+  - /opt/docker/node_exporter/textfile_collector
+  - /var/lib/prometheus/node-exporter

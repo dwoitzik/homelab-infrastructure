@@ -448,6 +448,27 @@ spec:
                 relabel_configs:
                   - source_labels: [__address__]
                     target_label: instance
+              - job_name: 'node-exporter-lxc'
+                static_configs:
+                  - targets:
+                      - '10.0.20.100:9100'
+                    labels:
+                      group: 'nfs_nodes'
+                  - targets:
+                      - '10.0.20.250:9100'
+                    labels:
+                      group: 'atlantis_nodes'
+                  - targets:
+                      - '10.0.20.253:9100'
+                    labels:
+                      group: 'media_acq_nodes'
+                  - targets:
+                      - '10.0.20.254:9100'
+                    labels:
+                      group: 'jellyfin_nodes'
+                relabel_configs:
+                  - source_labels: [__address__]
+                    target_label: instance
               - job_name: 'node-exporter-rybbit'
                 static_configs:
                   - targets:
@@ -684,6 +705,31 @@ spec:
                 static_configs:
                   - targets:
                       - http://10.0.20.3:8081/
+                relabel_configs:
+                  - source_labels: [__address__]
+                    target_label: __param_target
+                  - source_labels: [__param_target]
+                    target_label: instance
+                  - target_label: __address__
+                    replacement: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+              # SSH banner of the server-VLAN hosts (HostSSHUnresponsive). Hosts in
+              # other VLANs are behind router rules the cluster has no reason to pass.
+              - job_name: 'ssh-banner'
+                scrape_interval: 120s
+                metrics_path: /probe
+                params:
+                  module: [ssh_banner]
+                static_configs:
+                  - targets:
+                      - 10.0.20.2:22
+                      - 10.0.20.3:22
+                      - 10.0.20.100:22
+                      - 10.0.20.205:22
+                      - 10.0.20.250:22
+                      - 10.0.20.251:22
+                      - 10.0.20.252:22
+                      - 10.0.20.253:22
+                      - 10.0.20.254:22
                 relabel_configs:
                   - source_labels: [__address__]
                     target_label: __param_target

@@ -1,9 +1,4 @@
 ---
-- name: Restart zramswap
-  ansible.builtin.systemd:
-    name: zramswap
-    state: restarted
-
 - name: Restart cpufrequtils
   ansible.builtin.service:
     name: cpufrequtils

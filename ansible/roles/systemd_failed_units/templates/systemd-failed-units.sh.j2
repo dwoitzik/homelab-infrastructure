@@ -1,0 +1,20 @@
+#!/bin/sh
+# Failed systemd units as node_exporter textfile metrics (SystemdUnitFailed alert).
+set -eu
+failed=$(systemctl list-units --state=failed --no-legend --plain | awk '{print $1}')
+for dir in {{ systemd_failed_units_textfile_dirs | join(' ') }}; do
+  [ -d "$dir" ] || continue
+  tmp="$dir/.systemd_failed.prom.$$"
+  {
+    echo "# HELP node_systemd_unit_failed 1 for each systemd unit in the failed state."
+    echo "# TYPE node_systemd_unit_failed gauge"
+    for unit in $failed; do
+      echo "node_systemd_unit_failed{unit=\"$unit\"} 1"
+    done
+    echo "# HELP node_systemd_failed_units Number of systemd units in the failed state."
+    echo "# TYPE node_systemd_failed_units gauge"
+    echo "node_systemd_failed_units $(printf '%s' "$failed" | grep -c . || true)"
+  } > "$tmp"
+  chmod 0644 "$tmp"
+  mv "$tmp" "$dir/systemd_failed.prom"
+done
