@@ -141,6 +141,19 @@ spec:
           - matchType: "=~"
             name: alertname
             value: "ProxmoxStorageCapacityHigh|ProxmoxStorageCapacityCritical"
+      # Generic CronJob failures stay unrouted (noise), but a failed Velero job
+      # means the restore test or the R2 cost guard broke; nothing else pings.
+      - receiver: discord
+        groupWait: 30s
+        groupInterval: 15m
+        repeatInterval: 24h
+        matchers:
+          - matchType: "="
+            name: alertname
+            value: KubeCronJobLastRunFailed
+          - matchType: "="
+            name: namespace
+            value: velero
   receivers:
     - name: "null"
     - name: heartbeat
