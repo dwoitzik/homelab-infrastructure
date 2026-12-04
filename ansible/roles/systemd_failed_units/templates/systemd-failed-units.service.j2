@@ -1,0 +1,6 @@
+[Unit]
+Description=Export failed systemd units for node_exporter
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/systemd-failed-units

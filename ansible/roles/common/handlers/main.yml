@@ -5,3 +5,7 @@
     daemon_reload: true
     name: apt-daily-upgrade.timer
     state: restarted
+
+- name: Clear failed systemd units
+  ansible.builtin.command: systemctl reset-failed
+  changed_when: true

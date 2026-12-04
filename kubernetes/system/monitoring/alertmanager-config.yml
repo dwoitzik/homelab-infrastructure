@@ -154,6 +154,15 @@ spec:
           - matchType: "="
             name: namespace
             value: velero
+      # A failed unit is worth fixing but never urgent: one ping a day.
+      - receiver: discord
+        groupWait: 30s
+        groupInterval: 15m
+        repeatInterval: 24h
+        matchers:
+          - matchType: "=~"
+            name: alertname
+            value: "SystemdUnitFailed|SystemdFailedUnitsMetricStale"
   receivers:
     - name: "null"
     - name: heartbeat

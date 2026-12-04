@@ -11,18 +11,19 @@
     name: dphys-swapfile
     state: absent
 
-- name: Install zram-tools for compressed memory swapping
+# Raspberry Pi OS sets up zram swap itself (rpi-swap + systemd-zram-generator).
+# zram-tools on top fails at boot because zram0 is already in use.
+- name: Remove zram-tools in favour of the OS zram swap
   ansible.builtin.apt:
     name: zram-tools
-    state: present
-    update_cache: true
+    state: absent
+    purge: true
 
-- name: Configure zram to use 50% of available RAM
-  ansible.builtin.lineinfile:
-    path: /etc/default/zramswap
-    regexp: '^#?PERCENT='
-    line: 'PERCENT=50'
-  notify: Restart zramswap
+- name: Clear the failed zramswap unit left by zram-tools
+  ansible.builtin.command: systemctl reset-failed zramswap.service
+  register: rpi_optimize_zram_reset
+  changed_when: false
+  failed_when: false
 
 - name: Ensure /etc/apt/keyrings directory exists
   ansible.builtin.file:
@@ -218,6 +219,9 @@
     content: |
       [sshd]
       enabled = true
+      # The k3s nodes run the ssh-banner probe and depend on these Pis for DNS
+      # and the Authelia replica; a ban would cut both.
+      ignoreip = 127.0.0.1/8 ::1 10.0.20.11 10.0.20.12 10.0.20.13
       port = ssh
       filter = sshd
       maxretry = 5

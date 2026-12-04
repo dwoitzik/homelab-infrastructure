@@ -1,0 +1,6 @@
+---
+# The script writes into whichever of these exists: node_exporter_native and
+# the monitoring_agent container use different textfile directories.
+systemd_failed_units_textfile_dirs:
+  - /var/lib/node_exporter/textfile_collector
+  - /opt/docker/node_exporter/textfile_collector

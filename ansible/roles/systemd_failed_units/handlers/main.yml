@@ -1,0 +1,6 @@
+---
+- name: Restart systemd-failed-units timer
+  ansible.builtin.systemd:
+    name: systemd-failed-units.timer
+    state: restarted
+    daemon_reload: true

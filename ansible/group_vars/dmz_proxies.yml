@@ -15,3 +15,7 @@ npm_stream_ports:
 # enrollment key from Security Engines -> Add Security Engine. Once you have
 # one, uncomment this line pointing at a new vault_crowdsec_enroll_key entry:
 # crowdsec_enroll_key: "{{ vault_crowdsec_enroll_key }}"
+
+# The Debian LXC template ships postfix; nothing here sends mail and it fails
+# to start in the unprivileged container.
+common_absent_packages: [postfix]

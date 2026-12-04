@@ -57,6 +57,15 @@ data:
           tls_config:
             server_name: headscale.woitzik.dev
           preferred_ip_protocol: ip4
+      # sshd answers with its banner only if it can still fork and exec: a host
+      # whose root disk dropped off keeps answering ping and node_exporter.
+      ssh_banner:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          query_response:
+            - expect: "^SSH-2.0-"
+          preferred_ip_protocol: ip4
       http_2xx_skip_tls:
         prober: http
         timeout: 5s

@@ -227,3 +227,10 @@
       tags: [pve_host_hardening]
     # The only host with an SSH path into every VLAN (ADR-084).
     - ansible_drift_check
+
+# k3s nodes are covered by the in-cluster node-exporter instead.
+- name: Failed systemd units as metrics (SystemdUnitFailed)
+  hosts: all:!k3s_nodes
+  become: true
+  roles:
+    - systemd_failed_units
