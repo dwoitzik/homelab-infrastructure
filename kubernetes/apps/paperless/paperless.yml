@@ -143,6 +143,9 @@ spec:
           value: "true"
         - name: PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS
           value: "true"
+        # consume is an NFS mount: inotify never sees files written by another host.
+        - name: PAPERLESS_CONSUMER_POLLING
+          value: "60"
         - name: PAPERLESS_FILENAME_FORMAT
           value: "{created_year}/{correspondent}/{title}"
         - name: PAPERLESS_FILENAME_FORMAT_REMOVE_NONE
