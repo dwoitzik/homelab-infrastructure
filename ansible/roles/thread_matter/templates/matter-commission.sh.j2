@@ -19,6 +19,12 @@ echo
 code=${code//-/}
 code=${code// /}
 echo "Commissioning, this takes up to three minutes. Keep the device within a few metres of rpi-srv-02."
-tool "{\"command\":\"commission_with_code\",\"args\":{\"code\":\"$code\",\"network_only\":false}}" 300 \
-  | grep -E '"(node_id|available)"' || true
-echo "Done. The device appears in Home Assistant under Settings > Devices > Matter."
+out=$(tool "{\"command\":\"commission_with_code\",\"args\":{\"code\":\"$code\",\"network_only\":false}}" 300 2>&1) || true
+if grep -E '"node_id"' <<<"$out" >/dev/null; then
+  grep -E '"(node_id|available)"' <<<"$out"
+  echo "Done. The device appears in Home Assistant under Settings > Devices > Matter."
+else
+  grep -iE 'error|fail' <<<"$out" >&2 || printf '%s\n' "$out" >&2
+  echo "Commissioning failed. Power-cycle or reset the device and run this again." >&2
+  exit 1
+fi

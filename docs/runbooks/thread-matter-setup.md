@@ -21,6 +21,8 @@ Commands marked **Pi** run on `rpi-srv-02` (`ssh dw@10.0.20.3`, then `sudo -i`).
   (`rpi_optimize_disable_bluetooth: false`). The adapter appears only after the next
   reboot of `rpi-srv-02`; until then the Matter server runs without BLE and
   `matter-commission` refuses to start. Step 0 below does the reboot.
+- Raspberry Pi OS also soft-blocks the radio with rfkill, which keeps `hci0` DOWN; the
+  role lifts the block (`rfkill list bluetooth` must show `Soft blocked: no`).
 
 ## Why commissioning goes through the Pi's Bluetooth, not the phone
 
@@ -108,15 +110,14 @@ docker exec otbr ot-ctl mdns state             # Enabled
 The script forms a network only if the OTBR has none, then hands the dataset to the
 Matter server over its local websocket. It never prints the network key.
 
-Then I add the probe for the OTBR REST API to `kubernetes/system/monitoring` (blackbox
-`http://10.0.20.3:8091/node/state`), now that it is meant to be up.
+The blackbox job `thread-matter` probes the OTBR REST API
+(`http://10.0.20.3:8091/node/state`); alert `ThreadBorderRouterDown`.
 
 ## 5. Home Assistant integrations
 
-Home Assistant has no user yet: the owner completes the onboarding at
-`https://ha.woitzik.dev` first (account, location Europe/Berlin, units). Each
-integration below is a UI config entry: Settings > Devices & services > Add integration.
-Do not edit `.storage` files.
+Each integration below is a config entry: Settings > Devices & services > Add
+integration, or the same config flow over the REST API with the long-lived token in
+Ansible Vault (`vault_home_assistant_token`). Do not edit `.storage` files.
 
 | Integration               | Input                                                                          | Result                                         |
 | ------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------------- |

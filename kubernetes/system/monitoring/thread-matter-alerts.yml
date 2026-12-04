@@ -12,7 +12,7 @@ spec:
     - name: thread-matter
       rules:
         - alert: MatterServerDown
-          expr: probe_success{job="thread-matter"} == 0
+          expr: probe_success{job="thread-matter", instance=~".*:5580/.*"} == 0
           for: 15m
           labels:
             severity: warning
@@ -21,4 +21,16 @@ spec:
             description: >
               Home Assistant cannot reach any Matter device while the Matter
               server is down. Check `docker ps` and `docker logs matter-server`
+              on rpi-srv-02 (docs/runbooks/thread-matter-setup.md).
+
+        - alert: ThreadBorderRouterDown
+          expr: probe_success{job="thread-matter", instance=~".*:8091/.*"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Thread border router on rpi-srv-02 does not answer on 8091"
+            description: >
+              Thread devices stay reachable only while otbr.service runs. Check
+              `systemctl status otbr.service` and `docker exec otbr ot-ctl state`
               on rpi-srv-02 (docs/runbooks/thread-matter-setup.md).
