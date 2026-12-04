@@ -21,3 +21,5 @@
     enabled: true
     state: started
     daemon_reload: true
+  # Check mode never writes the unit file, so the unit does not exist yet.
+  ignore_errors: "{{ ansible_check_mode }}"
