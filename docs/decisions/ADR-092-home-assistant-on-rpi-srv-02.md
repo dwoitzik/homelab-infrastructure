@@ -102,9 +102,11 @@ CrowdSec bouncer, and HA's own login gates access, the same model as Jellyfin an
   "IP address changed" if a later step arrives from another one. With Traefik's
   Service at `externalTrafficPolicy: Cluster`, kube-proxy SNATed every request to the
   address of whichever node forwarded it, which differed per Traefik replica, so the
-  Companion app login failed at random. The Service now uses `Local`: Traefik sees the
-  real client and passes it in `X-Forwarded-For`, which HA trusts from the k3s nodes.
-- **`ip_ban` stays off.** Tailnet clients all arrive from the subnet router's address,
-  so a ban after failed logins would lock out every VPN client at once. CrowdSec at
-  Traefik is the brute-force control.
+  Companion app login failed at random. The Service now uses `Local`, so the address
+  Traefik passes in `X-Forwarded-For` (trusted by HA from the k3s nodes) is stable: the
+  client itself on VLAN 20, the router (`10.0.20.1`) for clients from other VLANs and the
+  FritzBox LAN, which the MikroTik masquerades, and the subnet router for tailnet clients.
+- **`ip_ban` stays off.** Most clients share the router's or the subnet router's
+  address, so a ban after failed logins would lock out every LAN or VPN client at once.
+  CrowdSec at Traefik is the brute-force control.
 - **Rollback:** add `{name: authelia}` back to the route's middlewares.
