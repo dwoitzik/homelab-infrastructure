@@ -67,6 +67,12 @@ spec:
             http:
               tls:
                 enabled: true
+        # Local keeps the client address: with Cluster each request carried the
+        # forwarding node's address, which differs per replica and breaks HA's
+        # login flow ("IP address changed"). See ADR-092.
+        service:
+          spec:
+            externalTrafficPolicy: Local
         log:
           level: INFO
         accessLog:
