@@ -20,10 +20,17 @@ ansible-playbook ansible/site.yml --limit rpi-srv-02 --tags home_assistant
 `configuration.yaml` comes from the role. Automations, scripts, helpers, dashboards and
 integrations are managed in the UI and live in `/mnt/ssd/home-assistant/config`.
 
+## Presence
+
+`person.david` follows `device_tracker.handy_wlan`, fed by `wlan-presence.service` on the
+Pi (devolo adapters plus FritzBox Wi-Fi, see ADR-092). `journalctl -u wlan-presence`
+shows each change; `WlanPresenceStale` fires when a source stops answering.
+
 ## Backups
 
-HA's own automatic backup (Settings > System > Backups) runs nightly into
-`/config/backups` and keeps seven. `home-assistant-backup.timer` on the Pi copies them
+HA's own automatic backup (Settings > System > Backups) runs at 03:45 into
+`/config/backups`, keeps seven and is encrypted with `vault_home_assistant_backup_password`
+(Ansible Vault); a restore needs that key. `home-assistant-backup.timer` on the Pi copies them
 to the NFS volume at 04:15; Velero's `daily-backup` (05:00) and `daily-offsite` pick
 them up. `HomeAssistantBackupStale` fires when the newest copy is older than 36 hours.
 
@@ -39,5 +46,8 @@ them up. `HomeAssistantBackupStale` fires when the newest copy is older than 36 
 ## Rollback to k3s
 
 Scale `deploy/home-assistant` back to 1 in Git, restore the Service selector
-(`app: home-assistant`) and delete the EndpointSlice. The `home-assistant-config` PVC
+(`app: home-assistant`) and delete the EndpointSlice. Going the other way, removing the
+selector left the old `Endpoints` object behind, which the mirroring controller kept
+copying into an EndpointSlice with the dead pod IP; delete `endpoints/home-assistant`
+after such a change. The `home-assistant-config` PVC
 holds the config as of 2026-12-05.

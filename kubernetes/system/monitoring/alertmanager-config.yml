@@ -171,7 +171,7 @@ spec:
         matchers:
           - matchType: "=~"
             name: alertname
-            value: "ZFSPoolMetricsStale|ZFSScrubOverdue|PBSVerifyStale|CNPGBackupCatalogUnknown|ExternalSecretsMetricsMissing|LXCMemoryMetricsStale|SmartNvmeMetricsStale|CrowdSecAcquisitionSourceMissing|HomeAssistantBackupStale"
+            value: "ZFSPoolMetricsStale|ZFSScrubOverdue|PBSVerifyStale|CNPGBackupCatalogUnknown|ExternalSecretsMetricsMissing|LXCMemoryMetricsStale|SmartNvmeMetricsStale|CrowdSecAcquisitionSourceMissing|HomeAssistantBackupStale|WlanPresenceStale"
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m

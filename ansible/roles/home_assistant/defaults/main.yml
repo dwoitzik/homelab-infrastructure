@@ -18,3 +18,15 @@ home_assistant_backup_nfs_export: "10.0.20.100:/nfs-data/k8s-general/apps/home-a
 home_assistant_backup_mount: /mnt/home-assistant-backup
 home_assistant_backup_time: "*-*-* 04:15:00"
 home_assistant_textfile_dir: /opt/docker/node_exporter/textfile_collector
+
+# WLAN presence for the owner's phone (files/wlan-presence.py): the devolo
+# Wi-Fi adapters plus the FritzBox's own Wi-Fi, fed to device_tracker.see.
+home_assistant_presence_root: "{{ home_assistant_root }}/presence"
+home_assistant_presence_dev_id: handy_wlan
+home_assistant_presence_devolo_ips: [192.168.178.20, 192.168.178.23]
+home_assistant_presence_fritz_host: 192.168.178.1
+home_assistant_presence_fritz_user: homelab-agent
+# renovate: datasource=pypi depName=devolo-plc-api
+home_assistant_presence_devolo_plc_api_version: "1.5.1"
+# renovate: datasource=pypi depName=fritzconnection
+home_assistant_presence_fritzconnection_version: "1.14.0"

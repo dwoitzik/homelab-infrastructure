@@ -99,3 +99,66 @@
     name: home-assistant-backup.timer
     enabled: true
     state: started
+
+# --- WLAN presence --------------------------------------------------------------
+- name: Install python3-venv
+  ansible.builtin.apt:
+    name: python3-venv
+    state: present
+
+- name: Create the presence directory
+  ansible.builtin.file:
+    path: "{{ home_assistant_presence_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the presence script's dependencies
+  ansible.builtin.pip:
+    name:
+      - "devolo-plc-api=={{ home_assistant_presence_devolo_plc_api_version }}"
+      - "fritzconnection=={{ home_assistant_presence_fritzconnection_version }}"
+    virtualenv: "{{ home_assistant_presence_root }}/venv"
+    virtualenv_command: python3 -m venv
+  notify: Restart wlan-presence
+
+- name: Deploy the presence script
+  ansible.builtin.copy:
+    src: wlan-presence.py
+    dest: "{{ home_assistant_presence_root }}/wlan-presence.py"
+    owner: root
+    group: root
+    mode: '0755'
+  notify: Restart wlan-presence
+
+# Holds the HA token and the FritzBox and devolo passwords.
+- name: Deploy the presence settings
+  ansible.builtin.template:
+    src: wlan-presence.env.j2
+    dest: "{{ home_assistant_presence_root }}/wlan-presence.env"
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  notify: Restart wlan-presence
+
+- name: Deploy wlan-presence.service
+  ansible.builtin.template:
+    src: wlan-presence.service.j2
+    dest: /etc/systemd/system/wlan-presence.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload systemd
+    - Restart wlan-presence
+
+- name: Flush handlers before starting the presence service
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable wlan-presence
+  ansible.builtin.systemd:
+    name: wlan-presence.service
+    enabled: true
+    state: started

@@ -1,0 +1,17 @@
+[Unit]
+Description=Report the owner's phone on the home Wi-Fi to Home Assistant
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile={{ home_assistant_presence_root }}/wlan-presence.env
+ExecStart={{ home_assistant_presence_root }}/venv/bin/python {{ home_assistant_presence_root }}/wlan-presence.py
+Restart=always
+RestartSec=30
+ReadWritePaths={{ home_assistant_textfile_dir }}
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
