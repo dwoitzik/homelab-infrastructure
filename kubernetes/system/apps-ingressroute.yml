@@ -330,7 +330,7 @@ spec:
     middlewares: [{name: crowdsec-bouncer}, {name: authelia}]
     services: [{name: gitea, port: 3000}]
 ---
-# Home Assistant (Authelia guards web UI; Companion app should use Headscale VPN
+# Home Assistant on rpi-srv-02 (ADR-092; Authelia guards the web UI; Companion app via Headscale VPN
 # for direct local access, same pattern as Jellyfin below)
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute

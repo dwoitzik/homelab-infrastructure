@@ -26,5 +26,7 @@ rpi_optimize_hostfw_extra_rules:
   # API only from the k3s nodes; mDNS only on the server VLAN; the Thread mesh
   # (wpan0) in full, since devices send Matter reports unsolicited.
   - "ip saddr { 10.0.20.11, 10.0.20.12, 10.0.20.13 } tcp dport { 5580, 8091 } accept"
+  # Home Assistant (ADR-092): only Traefik on the k3s nodes reaches the UI.
+  - "ip saddr { 10.0.20.11, 10.0.20.12, 10.0.20.13 } tcp dport 8123 accept"
   - "iifname \"eth0\" udp dport 5353 accept"
   - "iifname \"wpan0\" accept"

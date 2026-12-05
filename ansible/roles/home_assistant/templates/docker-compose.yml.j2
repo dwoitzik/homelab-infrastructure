@@ -1,0 +1,24 @@
+# Home Assistant (ADR-092). Host network: Matter, OTBR and the FritzBox LAN
+# devices are reached as from the Pi itself; the inet hostfw table admits 8123
+# only from the k3s nodes (Traefik).
+services:
+  home-assistant:
+    image: {{ home_assistant_image }}
+    container_name: home-assistant
+    restart: unless-stopped
+    network_mode: host
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: {{ home_assistant_memory }}
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - {{ home_assistant_config_dir }}:/config
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:{{ home_assistant_port }}/manifest.json"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    labels:
+      autoheal: "true"

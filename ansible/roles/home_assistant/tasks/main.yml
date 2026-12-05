@@ -1,0 +1,101 @@
+---
+# Home Assistant on rpi-srv-02 (docs/decisions/ADR-092). The config directory
+# holds UI-managed state (automations, helpers, integrations); only
+# configuration.yaml comes from this role.
+
+- name: Install the NFS client
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+
+- name: Create the compose directory
+  ansible.builtin.file:
+    path: "{{ home_assistant_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create the config directory
+  ansible.builtin.file:
+    path: "{{ home_assistant_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Deploy configuration.yaml
+  ansible.builtin.template:
+    src: configuration.yaml.j2
+    dest: "{{ home_assistant_config_dir }}/configuration.yaml"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Home Assistant
+
+# HA refuses to start when an included file is missing.
+- name: Create the UI-managed include files if absent
+  ansible.builtin.copy:
+    content: "[]\n"
+    dest: "{{ home_assistant_config_dir }}/{{ item }}"
+    force: false
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - automations.yaml
+    - scripts.yaml
+    - scenes.yaml
+
+- name: Deploy the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ home_assistant_root }}/docker-compose.yml"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Start Home Assistant
+  community.docker.docker_compose_v2:
+    project_src: "{{ home_assistant_root }}"
+    state: present
+    wait: true
+    wait_timeout: 300
+
+# --- Backup copy ----------------------------------------------------------------
+- name: Mount the Velero-backed backup volume
+  ansible.posix.mount:
+    path: "{{ home_assistant_backup_mount }}"
+    src: "{{ home_assistant_backup_nfs_export }}"
+    fstype: nfs4
+    opts: "rw,soft,timeo=150,retrans=3,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=30"
+    state: mounted
+
+- name: Deploy the backup copy script
+  ansible.builtin.template:
+    src: home-assistant-backup.sh.j2
+    dest: /usr/local/bin/home-assistant-backup.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy the backup copy units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - home-assistant-backup.service
+    - home-assistant-backup.timer
+  notify: Reload systemd
+
+- name: Flush handlers before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the backup copy timer
+  ansible.builtin.systemd:
+    name: home-assistant-backup.timer
+    enabled: true
+    state: started

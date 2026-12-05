@@ -1,0 +1,18 @@
+# Managed by Ansible (roles/home_assistant). Automations, scripts, helpers and
+# dashboards are edited in the UI and live in the files included below.
+default_config:
+
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+http:
+  server_port: {{ home_assistant_port }}
+  use_x_forwarded_for: true
+  trusted_proxies:
+{% for proxy in home_assistant_trusted_proxies %}
+    - {{ proxy }}
+{% endfor %}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy Home Assistant backups nightly
+
+[Timer]
+OnCalendar={{ home_assistant_backup_time }}
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

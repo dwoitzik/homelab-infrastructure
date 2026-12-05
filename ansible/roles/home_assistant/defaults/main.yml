@@ -1,0 +1,20 @@
+---
+# Home Assistant on rpi-srv-02, next to the OTBR and Matter server (ADR-092).
+
+home_assistant_root: /opt/home-assistant
+home_assistant_config_dir: /mnt/ssd/home-assistant/config
+home_assistant_image: "ghcr.io/home-assistant/home-assistant:2026.7.1@sha256:f73512ba4fe06bb4d57636fe3578d0820cdec46f81e8f837ab59e451662ff3cb"
+home_assistant_port: 8123
+home_assistant_memory: 1g
+# Traefik reaches HA from pods SNATed to their node address.
+home_assistant_trusted_proxies:
+  - 10.0.20.11
+  - 10.0.20.12
+  - 10.0.20.13
+
+# HA's own nightly backups land in <config>/backups; this copies them to an
+# nfs-client PVC in the apps namespace, which Velero takes daily and offsite.
+home_assistant_backup_nfs_export: "10.0.20.100:/nfs-data/k8s-general/apps/home-assistant-backup"
+home_assistant_backup_mount: /mnt/home-assistant-backup
+home_assistant_backup_time: "*-*-* 04:15:00"
+home_assistant_textfile_dir: /opt/docker/node_exporter/textfile_collector
