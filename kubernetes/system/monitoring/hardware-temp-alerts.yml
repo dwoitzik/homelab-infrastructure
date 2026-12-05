@@ -65,20 +65,33 @@ spec:
               Available spare dropped below 90% or percentage_used passed 120%. This
               drive backs every k3s VM and every LXC on this single-disk host; take a
               PBS backup run now and replace it. See docs/HARDWARE.md.
-        # Split from NVMeWearCritical: smart_device_healthy is a 0/1 flag, not
-        # a percentage -- sharing $value made a healthy-flag trip misread as
-        # "0% worn" instead of the critical condition it actually is.
+        # Firmware sets critical_warning 0x04 once percentage_used passes its
+        # rated endurance, which also fails smart_status; that is the wear the
+        # owner accepted above, so only other bits or unreadable data page.
         - alert: NVMeUnhealthy
-          expr: smart_device_healthy == 0
+          expr: >
+            smart_device_healthy == 0
+            unless on(device) (smart_nvme_critical_warning == 4 and smart_nvme_media_errors_total == 0)
           for: 5m
           labels:
             severity: critical
           annotations:
             summary: "Boot NVMe failed its own SMART self-assessment"
             description: >
-              smartctl's smart_status.passed is false, or the metrics script
-              couldn't read the drive at all (both report as 0 here) -- check
+              smartctl's smart_status.passed is false for a reason other than the
+              endurance flag (see smart_nvme_critical_warning), or the metrics
+              script couldn't read the drive at all -- check
               `smartctl -a /dev/nvme0n1` on pve-mgmt-01 directly.
+        - alert: NVMeMediaErrors
+          expr: smart_nvme_media_errors_total > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Boot NVMe reports {{ $value }} unrecovered media errors"
+            description: >
+              The controller could not recover data on read or write. Run a PBS
+              backup now and replace the drive. See docs/HARDWARE.md.
 
     # Per-LXC memory cgroup counters from the pve_lxc_memory_metrics textfile
     # collector. A container held at memory.high reclaims and stalls without

@@ -13,7 +13,10 @@ FINAL="{{ pve_power_node_exporter_textfile_dir }}/smart_nvme.prom"
 # Absolute path: cron's default PATH lacks /usr/sbin, so a bare `smartctl`
 # silently "not found" here, swallowed by 2>/dev/null -- every scheduled run
 # fell back to {} and reported false 0%/unhealthy data.
-JSON=$(/usr/sbin/smartctl -a -j "$DEVICE" 2>/dev/null || echo '{}')
+# smartctl's exit status is a bitmask (8 = drive reports failing) and it still
+# prints full JSON then, so only fall back to {} when there is no output.
+JSON=$(/usr/sbin/smartctl -a -j "$DEVICE" 2>/dev/null) || true
+[ -n "$JSON" ] || JSON='{}'
 
 get() { echo "$JSON" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d$1)" 2>/dev/null || echo ""; }
 
@@ -26,6 +29,8 @@ TEMP=$(get "['nvme_smart_health_information_log']['temperature']")
 POWER_ON_HOURS=$(get "['nvme_smart_health_information_log']['power_on_hours']")
 DATA_UNITS_WRITTEN=$(get "['nvme_smart_health_information_log']['data_units_written']")
 DATA_UNITS_READ=$(get "['nvme_smart_health_information_log']['data_units_read']")
+MEDIA_ERRORS=$(get "['nvme_smart_health_information_log']['media_errors']")
+CRIT_WARNING=$(get "['nvme_smart_health_information_log']['critical_warning']")
 
 {
   echo "# HELP smart_device_healthy 1 if the device's own SMART overall-health self-assessment passed"
@@ -61,6 +66,16 @@ DATA_UNITS_READ=$(get "['nvme_smart_health_information_log']['data_units_read']"
     echo "# HELP smart_nvme_data_units_read_total NVMe data units read (1 unit = 512000 bytes per spec)"
     echo "# TYPE smart_nvme_data_units_read_total counter"
     echo "smart_nvme_data_units_read_total{device=\"${DEVICE}\"} ${DATA_UNITS_READ}"
+  }
+  [ -n "$MEDIA_ERRORS" ] && {
+    echo "# HELP smart_nvme_media_errors_total Unrecovered data integrity errors reported by the controller"
+    echo "# TYPE smart_nvme_media_errors_total counter"
+    echo "smart_nvme_media_errors_total{device=\"${DEVICE}\"} ${MEDIA_ERRORS}"
+  }
+  [ -n "$CRIT_WARNING" ] && {
+    echo "# HELP smart_nvme_critical_warning NVMe critical warning bitmask (0x04 reliability degraded, 0x08 read-only)"
+    echo "# TYPE smart_nvme_critical_warning gauge"
+    echo "smart_nvme_critical_warning{device=\"${DEVICE}\"} ${CRIT_WARNING}"
   }
 } > "$OUT"
 
