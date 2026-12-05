@@ -60,3 +60,18 @@ spec:
               Either HA's own nightly backup stopped (Settings > System >
               Backups) or home-assistant-backup.timer on rpi-srv-02 failed to
               copy it. Velero then keeps taking an old copy offsite.
+
+        - alert: WlanPresenceStale
+          expr: >
+            time() - wlan_presence_last_success_seconds > 1800
+            or absent(wlan_presence_last_success_seconds)
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: "wlan-presence on rpi-srv-02 has not heard from every Wi-Fi source for 30 minutes"
+            description: >
+              Home Assistant then keeps the last presence state, so lights stop
+              following arrivals and departures. Check `journalctl -u
+              wlan-presence` on rpi-srv-02; a devolo adapter or the FritzBox is
+              not answering (ADR-092).
