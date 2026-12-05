@@ -209,6 +209,14 @@
     sysctl_file: /etc/sysctl.d/99-pve-power-swappiness.conf
     reload: true
 
+# A hand-made file from before this role sorts after ours and reset the value
+# to 10 at every boot.
+- name: Remove the pre-IaC swappiness override
+  ansible.builtin.file:
+    path: /etc/sysctl.d/99-swappiness.conf
+    state: absent
+  notify: Apply sysctl settings
+
 - name: Create node_exporter textfile-collector directory
   ansible.builtin.file:
     path: "{{ pve_power_node_exporter_textfile_dir }}"
