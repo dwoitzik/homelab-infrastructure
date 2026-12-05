@@ -85,8 +85,8 @@ config entries, set up by the runbook rather than by editing `.storage`.
 The usual path, the Home Assistant Companion app on Android, does not work here. Google
 Play Services performs the BLE step and then has to discover the device by mDNS and reach
 its Thread address over IPv6; both only work on the border router's segment, and the
-phones are on the FritzBox LAN. `ha.woitzik.dev` also sits behind Authelia two-factor,
-which the app's API calls cannot pass. The browser UI cannot commission over the server's
+phones are on the FritzBox LAN. (At the time `ha.woitzik.dev` also sat behind Authelia,
+which the app's API calls cannot pass; ADR-092 removed that.) The browser UI cannot commission over the server's
 Bluetooth either (it always sends `network_only`).
 
 So the Matter server commissions over the Pi's onboard Bluetooth: BlueZ on the host, the
