@@ -98,7 +98,13 @@ CrowdSec bouncer, and HA's own login gates access, the same model as Jellyfin an
 - **Second factor moves into HA.** The single non-system user enables HA's TOTP module
   (profile, Multi-factor authentication modules). The app does this login once and then
   holds a refresh token, so there is no daily prompt.
-- **`ip_ban` stays off.** Traefik runs with `externalTrafficPolicy: Cluster`, so HA sees
-  the k3s node addresses as clients; banning on failed logins would ban the nodes and lock
-  out every client at once. CrowdSec at Traefik is the brute-force control.
+- **Client address.** HA's login flow is bound to the client address and aborts with
+  "IP address changed" if a later step arrives from another one. With Traefik's
+  Service at `externalTrafficPolicy: Cluster`, kube-proxy SNATed every request to the
+  address of whichever node forwarded it, which differed per Traefik replica, so the
+  Companion app login failed at random. The Service now uses `Local`: Traefik sees the
+  real client and passes it in `X-Forwarded-For`, which HA trusts from the k3s nodes.
+- **`ip_ban` stays off.** Tailnet clients all arrive from the subnet router's address,
+  so a ban after failed logins would lock out every VPN client at once. CrowdSec at
+  Traefik is the brute-force control.
 - **Rollback:** add `{name: authelia}` back to the route's middlewares.
