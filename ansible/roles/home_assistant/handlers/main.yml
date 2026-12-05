@@ -1,0 +1,9 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart Home Assistant
+  ansible.builtin.command:
+    argv: [docker, restart, home-assistant]
+  changed_when: true

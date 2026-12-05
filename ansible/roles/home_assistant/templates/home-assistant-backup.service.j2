@@ -1,0 +1,7 @@
+[Unit]
+Description=Copy Home Assistant backups to the Velero-backed NFS volume
+RequiresMountsFor={{ home_assistant_backup_mount }}
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/home-assistant-backup.sh

@@ -28,7 +28,8 @@ metadata:
   name: home-assistant
   namespace: apps
 spec:
-  replicas: 1
+  # Runs on rpi-srv-02 since ADR-092; kept at 0 with its PVC as the rollback.
+  replicas: 0
   selector:
     matchLabels:
       app: home-assistant
@@ -102,6 +103,8 @@ spec:
         - name: run
           emptyDir: {}
 ---
+# No selector: Traefik's ha-final route reaches Home Assistant on rpi-srv-02
+# (ADR-092) through the EndpointSlice below.
 apiVersion: v1
 kind: Service
 metadata:
@@ -109,6 +112,85 @@ metadata:
   namespace: apps
 spec:
   ports:
-    - port: 8123
+    - name: http
+      port: 8123
+      targetPort: 8123
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: home-assistant-rpi-srv-02
+  namespace: apps
+  labels:
+    kubernetes.io/service-name: home-assistant
+addressType: IPv4
+ports:
+  - name: http
+    port: 8123
+    protocol: TCP
+endpoints:
+  - addresses:
+      - 10.0.20.3
+    conditions:
+      ready: true
+---
+# rpi-srv-02 copies Home Assistant's nightly backups into this volume over
+# NFS; the holder pod only exists so Velero's file-system backup (daily and
+# offsite) picks the volume up.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: home-assistant-backup
+  namespace: apps
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant-backup-holder
+  namespace: apps
+spec:
+  replicas: 1
   selector:
-    app: home-assistant
+    matchLabels:
+      app: home-assistant-backup-holder
+  template:
+    metadata:
+      labels:
+        app: home-assistant-backup-holder
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65535
+        runAsGroup: 65535
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: backup
+              mountPath: /backup
+              readOnly: true
+          resources:
+            requests:
+              cpu: 1m
+              memory: 4Mi
+            limits:
+              cpu: 10m
+              memory: 16Mi
+      volumes:
+        - name: backup
+          persistentVolumeClaim:
+            claimName: home-assistant-backup

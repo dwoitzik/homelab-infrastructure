@@ -748,6 +748,7 @@ spec:
                   - targets:
                       - http://10.0.20.3:5580/health
                       - http://10.0.20.3:8091/node/state
+                      - http://10.0.20.3:8123/manifest.json
                 relabel_configs:
                   - source_labels: [__address__]
                     target_label: __param_target
