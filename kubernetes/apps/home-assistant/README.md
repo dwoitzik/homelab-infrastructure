@@ -5,7 +5,8 @@ Smart-home hub. Since ADR-092 it runs on `rpi-srv-02` as a Docker container
 (ADR-090). This directory only carries what k3s still provides for it:
 
 - the `home-assistant` Service with a static EndpointSlice to `10.0.20.3:8123`, used by
-  the `ha-final` IngressRoute (Traefik, CrowdSec, Authelia) in
+  the `ha-final` IngressRoute (Traefik, CrowdSec; HA's own login with TOTP, no
+  Authelia so the Companion app works, see ADR-092) in
   `kubernetes/system/apps-ingressroute.yml`;
 - the `home-assistant-backup` PVC (nfs-client) plus a `pause` pod that mounts it, so
   Velero takes the backup copies daily and offsite;

@@ -29,8 +29,7 @@ Commands marked **Pi** run on `rpi-srv-02` (`ssh dw@10.0.20.3`, then `sudo -i`).
 The Home Assistant Companion app hands the BLE part to Google Play Services, which then
 has to find the device by mDNS and reach its Thread address over IPv6. Both only work on
 the border router's own network segment. The phones are on the FritzBox LAN and the
-border router is on VLAN 20, so that path fails. In addition `ha.woitzik.dev` sits behind
-Authelia two-factor, which the app's API calls cannot pass. The Matter server on the Pi
+border router is on VLAN 20, so that path fails. The Matter server on the Pi
 does the BLE step itself instead (`matter-commission`), which needs nothing from the
 phone but the pairing code.
 
@@ -164,8 +163,8 @@ must come first.
 2. Home Assistant: Add integration > **Google Cast**, then its options (cogwheel) >
    **Known hosts**: the TV's IP. mDNS discovery does not cross the router.
 3. Text-to-speech and media from Home Assistant to the TV need the TV to fetch from
-   `ha.woitzik.dev`, which is behind Authelia: expect that part not to work until a
-   media bypass is decided.
+   `ha.woitzik.dev`. Authelia no longer blocks that (ADR-092), but the TV must resolve
+   the name through the internal DNS.
 
 ## Checks after each step
 

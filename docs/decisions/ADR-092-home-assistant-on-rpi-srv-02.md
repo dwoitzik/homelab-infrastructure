@@ -27,10 +27,11 @@ Assistant's config directory is about 5 MB.
 Home Assistant runs on `rpi-srv-02` as a Docker container (`ansible/roles/home_assistant`),
 host network, config on the SSD at `/mnt/ssd/home-assistant/config`.
 
-- **Access stays the same.** `ha.woitzik.dev` still goes through Traefik with CrowdSec and
-  Authelia. The `home-assistant` Service in `apps` lost its selector and points at
-  `10.0.20.3:8123` through a static EndpointSlice. The Pi's host firewall admits 8123 only
-  from the k3s nodes, so the Authelia gate cannot be bypassed from the LAN.
+- **Access goes through Traefik.** `ha.woitzik.dev` goes through Traefik with CrowdSec.
+  The `home-assistant` Service in `apps` lost its selector and points at `10.0.20.3:8123`
+  through a static EndpointSlice. The Pi's host firewall admits 8123 only from the k3s
+  nodes, so Traefik and its CrowdSec bouncer cannot be bypassed from the LAN. Authelia was
+  dropped from this route afterwards, see "Amendment: Companion app access" below.
 - **Network paths.** Matter (`ws://10.0.20.3:5580`) and the OTBR REST API become local to
   the host. The FritzBox LAN devices (Tapo strip, TV, the FritzBox's TR-064 for presence)
   are reached through the existing `fwd_10_srv_to_wan` rule, which already covers the whole
@@ -82,3 +83,22 @@ host network, config on the SSD at `/mnt/ssd/home-assistant/config`.
   MB plus up to seven local backups.
 - HA's backup schedule lives in HA's own storage, not in Git. `HomeAssistantBackupStale`
   catches it if someone turns it off.
+
+## Amendment: Companion app access
+
+The Home Assistant Companion app (Android widgets, quick tiles, phone sensors) talks to
+the HA API directly and cannot complete an Authelia redirect, so with Authelia in front
+the only client was the browser. The `ha-final` IngressRoute now carries only the
+CrowdSec bouncer, and HA's own login gates access, the same model as Jellyfin and Immich
+(ADR-064, ADR-033).
+
+- **Exposure is unchanged.** `ha.woitzik.dev` has no public DNS record and is not in the
+  Cloudflare Tunnel allowlist (ADR-033); it resolves only through the internal DNS and is
+  reachable from the LAN and the tailnet.
+- **Second factor moves into HA.** The single non-system user enables HA's TOTP module
+  (profile, Multi-factor authentication modules). The app does this login once and then
+  holds a refresh token, so there is no daily prompt.
+- **`ip_ban` stays off.** Traefik runs with `externalTrafficPolicy: Cluster`, so HA sees
+  the k3s node addresses as clients; banning on failed logins would ban the nodes and lock
+  out every client at once. CrowdSec at Traefik is the brute-force control.
+- **Rollback:** add `{name: authelia}` back to the route's middlewares.

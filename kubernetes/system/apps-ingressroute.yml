@@ -330,8 +330,9 @@ spec:
     middlewares: [{name: crowdsec-bouncer}, {name: authelia}]
     services: [{name: gitea, port: 3000}]
 ---
-# Home Assistant on rpi-srv-02 (ADR-092; Authelia guards the web UI; Companion app via Headscale VPN
-# for direct local access, same pattern as Jellyfin below)
+# Home Assistant on rpi-srv-02 (ADR-092) -- no Authelia; HA's own login with TOTP gates
+# access, because the Companion app cannot follow the redirect. LAN/VPN only (ADR-033).
+# HA's ip_ban stays off: Traefik SNATs clients to the node IPs, a ban would lock out everyone.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -342,7 +343,7 @@ spec:
   routes:
   - match: Host(`ha.woitzik.dev`)
     kind: Rule
-    middlewares: [{name: crowdsec-bouncer}, {name: authelia}]
+    middlewares: [{name: crowdsec-bouncer}]
     services: [{name: home-assistant, port: 8123}]
 ---
 # Jellyfin -- no Authelia; its own login gates access (native clients can't
