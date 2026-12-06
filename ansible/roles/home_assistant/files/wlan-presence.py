@@ -145,6 +145,10 @@ async def main() -> None:
 
         now = time.time()
         if MACS & seen:
+            # Gaps shorter than AWAY_AFTER are invisible otherwise; they are what
+            # AWAY_AFTER has to be tuned against.
+            if last_seen and now - last_seen > 2 * INTERVAL:
+                log.info("phone seen again after %.0fs", now - last_seen)
             last_seen = now
         # Never report away while any source is stale.
         if MACS & seen:
