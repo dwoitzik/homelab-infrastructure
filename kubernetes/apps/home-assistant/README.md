@@ -25,7 +25,9 @@ integrations are managed in the UI and live in `/mnt/ssd/home-assistant/config`.
 
 `person.david` follows `device_tracker.handy_wlan`, fed by `wlan-presence.service` on the
 Pi (devolo adapters plus FritzBox Wi-Fi, see ADR-092). `journalctl -u wlan-presence`
-shows each change; `WlanPresenceStale` fires when a source stops answering.
+shows each change and every gap over a minute ("phone seen again after Ns"), which is
+the data to tune the three-minute away threshold against; `WlanPresenceStale` fires
+when a source stops answering.
 
 ## Backups
 
