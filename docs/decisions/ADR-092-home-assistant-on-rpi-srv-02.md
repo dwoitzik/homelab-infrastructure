@@ -48,7 +48,7 @@ host network, config on the SSD at `/mnt/ssd/home-assistant/config`.
   `HomeAssistantDown` pages after 30 minutes. Docker's healthcheck plus the existing
   autoheal container restart a hung instance.
 - **Presence from the Wi-Fi, not the FritzBox host table.** Most Wi-Fi clients roam on
-  the devolo Magic 2 WiFi adapters, and the FritzBox host table marks those as inactive
+  the devolo Magic 2 WiFi next adapters, and the FritzBox host table marks those as inactive
   even while they are connected; the phone counted as away the whole evening it was home.
   HA's own devolo integration cannot reach the adapters from this host: the OTBR, the
   Matter server and HA each hold UDP 5353, so the adapters' unicast mDNS answers land on
