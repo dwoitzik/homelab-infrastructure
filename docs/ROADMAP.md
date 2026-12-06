@@ -143,6 +143,20 @@ rate it reaches 90 % around the end of December.
       on drift (ADR-084). Applying stays manual.
 - [x] cloudflared: two replicas, metrics and an alert on tunnel connections
 - [x] MetalLB pool and DHCP ranges separated from static addresses
+- [ ] Drill the external-secrets alerts: `ExternalSecretNotSyncing` and its `absent()` partner
+      `ExternalSecretsMetricsMissing` (`silent-failure-alerts.yml`) have never been seen to
+      fire. Break the `vault` ClusterSecretStore auth on purpose (for example point it at a
+      non-existent Kubernetes auth role), confirm the critical alert reaches ntfy after its
+      30 minutes, restore, confirm it resolves. Then scale the controller to zero for the
+      `absent()` alert. Record the result in the LEDGER. Raised by a reader of the Vault
+      goroutine-leak post (2026-12-03).
+- [ ] Decide control-plane isolation for `vm-srv-k3s-11`. The `NoSchedule` taint set after the
+      2026-06-18 load-90 incident (archive ROADMAP-2026-08) is gone: by 2026-09-09 all three nodes
+      had zero taints (commit 1027b7df), and on 2026-12-03 k3s-11 ran 25 `apps` pods plus velero,
+      monitoring, argocd and database pods. No ADR or LEDGER entry records the removal. Either
+      re-taint and move the apps off (check the PVCs pinned to k3s-11 first, e.g. vaultwarden
+      dd96b9c4), or write an ADR that accepts a schedulable server node and add the
+      load/eviction alerts that make that safe.
 
 ### Raspberry Pi SSD
 
