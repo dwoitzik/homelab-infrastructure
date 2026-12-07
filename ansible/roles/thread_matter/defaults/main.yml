@@ -25,7 +25,7 @@ thread_matter_server_memory: 768m
 thread_matter_bluetooth_adapter: 0
 
 # --- OpenThread Border Router -------------------------------------------------
-thread_matter_otbr_image: "openthread/border-router:v2026.10.0@sha256:70d2260eb5022f4c40be4f50195a1952d49041fc766fb3b2f213b06dcdc31a18"
+thread_matter_otbr_image: "openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c"
 # 8081 (the image default) is the ha-standby-proxy health endpoint on this host.
 thread_matter_otbr_rest_port: 8091
 thread_matter_otbr_web_port: 8090
@@ -58,7 +58,7 @@ thread_matter_rcp_firmware_sha256: a3cf53efb565b1492a1d9062a18ff3c4c0200941f79c7
 
 # universal-silabs-flasher has no published image; built locally from a pinned
 # base and a pinned release so Friday's flash needs no internet.
-thread_matter_flasher_base_image: "python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"
+thread_matter_flasher_base_image: "python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e"
 # renovate: datasource=pypi depName=universal-silabs-flasher
 thread_matter_flasher_version: "1.3.0"
 thread_matter_flasher_image: "local/universal-silabs-flasher:{{ thread_matter_flasher_version }}"
