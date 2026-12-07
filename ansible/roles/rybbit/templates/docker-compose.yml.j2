@@ -1,7 +1,7 @@
 ---
 services:
   caddy:
-    image: caddy:2.10.0@sha256:133b5eb7ef9d42e34756ba206b06d84f4e3eb308044e268e182c2747083f09de
+    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     container_name: caddy
     restart: unless-stopped
     ports:
@@ -16,7 +16,7 @@ services:
 
   clickhouse:
     container_name: clickhouse
-    image: clickhouse/clickhouse-server:26.3.17.4@sha256:85c434814ac8905e5648027ce926f74ab067edd6aadbccb6c0c165cd3571ea49
+    image: clickhouse/clickhouse-server:26.3.77.6@sha256:87196df3ffd59b4dc2652951cca8f7e4ba11440e5a261964603bac49d6ddccdf
     volumes:
       - clickhouse-data:/var/lib/clickhouse
     configs:
@@ -44,7 +44,7 @@ services:
       - "127.0.0.1:8123:8123"
 
   postgres:
-    image: postgres:17.4@sha256:304ab813518754228f9f792f79d6da36359b82d8ecf418096c636725f8c930ad
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
     container_name: postgres
     environment:
       - POSTGRES_USER=rybbit
@@ -63,7 +63,7 @@ services:
       - "127.0.0.1:5432:5432"
 
   redis:
-    image: redis:8.6.4-alpine@sha256:2cc044fc5a07c9b701f8f1255a309ae9ad7856e694ac03513bf3648c01e40763
+    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
     container_name: redis
     ports:
       - "127.0.0.1:6379:6379"
@@ -88,7 +88,7 @@ services:
       - noeviction
 
   backend:
-    image: ghcr.io/rybbit-io/rybbit-backend:latest@sha256:f729f42575bf018ff97e9f36d49200665b99003a14868acbe56a9b32a9ed6ac7
+    image: ghcr.io/rybbit-io/rybbit-backend:latest@sha256:5e965d50ce7c541c086d246387a86412902670508a074a9e2a6ff170804f17ce
     container_name: backend
     ports:
       - "127.0.0.1:3001:3001"
@@ -126,7 +126,7 @@ services:
     restart: unless-stopped
 
   client:
-    image: ghcr.io/rybbit-io/rybbit-client:latest@sha256:f384c1f73a0c2fc0794526908a1fdb2ba410a5cdb3f105487af70f067c8f103a
+    image: ghcr.io/rybbit-io/rybbit-client:latest@sha256:24e8b0d6f8008f6f58c1ee34845a87ec2d3e3ce2578ea18a076f7396fef5f7f3
     container_name: client
     ports:
       - "127.0.0.1:3002:3002"
