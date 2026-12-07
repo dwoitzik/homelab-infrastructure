@@ -45,7 +45,7 @@
             - /opt/unbound/conf/root.hints:/etc/unbound/root.hints
 
         autoheal:
-          image: willfarrell/autoheal:latest@sha256:a7ecfb0f179d50c2b5c008726fedf8c939eace5bd5faa95b48f20976f869e17a
+          image: willfarrell/autoheal:latest@sha256:1d3946b4d6f2858fb5ff22f0f46f96fa1af42ea826a671a1ea29e23f5ea1aa36
           container_name: autoheal
           restart: always
           mem_limit: 64m
