@@ -33,6 +33,8 @@ systemd timer (07:00, after the 03:00 PBS backup and the 06:00 Velero daily-back
    running version through the guest agent. Nothing to do: exit.
 2. Refuses anything but a single minor step forward, and runs only on nights with a
    successful PBS backup in the last six hours and no Velero backup in progress.
+   Skips with a notification while a snapshot from an earlier failed attempt at the
+   same version still exists (see the role README).
 3. Checks the cluster is healthy first, then takes a disk snapshot of all three VMs and
    adds an Alertmanager silence for the expected maintenance alerts.
 4. Upgrades the server, then each agent (drain of movable pods only, binary swap with
@@ -46,7 +48,8 @@ systemd timer (07:00, after the 03:00 PBS backup and the 06:00 Velero daily-back
    message with the result.
 6. On success, deletes the snapshots and expires the silence, and only logs. Expiring
    tolerates a silence that no longer exists. ntfy is used for failures, skips and
-   rollbacks only, so a healthy night sends nothing.
+   rollbacks only, so a healthy night sends nothing. Any other non-zero exit sends a
+   generic failure message from an exit trap.
 
 Renovate tracks the pin: patch releases merge themselves after a week, minor releases
 come as one PR per minor and need a manual merge. A merge is the approval; the timer
