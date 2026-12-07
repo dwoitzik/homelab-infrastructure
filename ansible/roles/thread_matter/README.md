@@ -12,7 +12,7 @@ Decision and trade-offs: ADR-090. Day-to-day and first-time setup:
 | OTBR (`openthread/border-router`)                              | `/opt/thread-matter/otbr`, state in `/mnt/ssd/thread-matter/otbr`                   | `otbr.service`, only with the radio plugged in **and** flashed |
 | udev rule `99-thread-rcp.rules`                                | `/dev/thread_rcp` for the CP2102N (10c4:ea60), ModemManager ignore, autosuspend off | starts `otbr.service` on plug-in                               |
 | RCP firmware                                                   | `/opt/thread-matter/firmware/` (sha256-checked download)                            |                                                                |
-| `local/universal-silabs-flasher` image                         | built from `python:3.13-slim` + pinned release                                      | only inside `thread-rcp-flash`                                 |
+| `local/universal-silabs-flasher` image                         | built from the pinned `python` slim base + pinned release                           | only inside `thread-rcp-flash`                                 |
 | `thread-rcp-flash`, `thread-network-form`, `matter-commission` | `/usr/local/sbin`                                                                   | by hand                                                        |
 
 Ports, all on `10.0.20.3`: Matter websocket 5580, OTBR REST 8091, OTBR web UI 8090 on
