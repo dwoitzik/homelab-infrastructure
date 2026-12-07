@@ -118,16 +118,17 @@ repeat-heavy sessions (20+ pageviews or 5+ hits on one path), and the
 1280x1200 headless-Chrome crawler (empty timezone). That crawler carries no
 ASN, so the datacenter filter never catches it.
 
-The role stores the SQL file's sha1 as the view's comment and only replaces
-the view when the file changes. Apply just the views with:
+The role stores a sha1 of the SQL file plus `analytics.events`' column list as
+the view's comment, and only replaces the view when either changes. Apply just
+the views with:
 
 ```bash
 ansible-playbook site.yml --limit rybbit_nodes --tags rybbit_views
 ```
 
-`events_clean` is a `SELECT *` view: ClickHouse fixes its column list at
-creation, so after a Rybbit upgrade adds columns to `analytics.events`, edit
-the SQL file (any change alters the hash) to recreate it.
+`events_clean` is a `SELECT *` view and ClickHouse fixes its column list at
+creation. Because the hash covers the column list, the first role run after a
+Rybbit upgrade that adds columns to `analytics.events` recreates the view.
 
 `files/weekly-report.sql` is the matching 7-day report (summary, channels,
 top pages, countries, referrers, affiliate clicks per page):
