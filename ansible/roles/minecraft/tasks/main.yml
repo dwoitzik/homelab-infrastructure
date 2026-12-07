@@ -14,7 +14,7 @@
     content: |
       services:
         minecraft-4:
-          image: itzg/minecraft-server:latest@sha256:52a530ef9f3af25c0536c21e5b7c6bad7c1e1e7777fc186c4196c3d1f7635113
+          image: itzg/minecraft-server:latest@sha256:b660e538bf8b25ea4a2608d667fab21e11c381cba66c85477bb466191b90f620
           container_name: mc-server-4
           environment:
             EULA: "TRUE"
