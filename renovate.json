@@ -96,6 +96,8 @@
     }
   ],
   "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 30,
+  "prHourlyLimit": 4,
   "packageRules": [
     {
       "description": "Thread/Matter stack on rpi-srv-02 (ADR-090): one PR, never auto-merged, applied by running the thread_matter role. Before merging an OTBR bump, check that the staged RCP firmware's Spinel API is still accepted; before merging a Matter server bump, check that its min_supported_schema_version does not exceed the schema of Home Assistant's matter-python-client (docs/runbooks/thread-matter-setup.md).",
@@ -201,6 +203,20 @@
       "description": "CI tooling (GitHub Actions): low risk, easy to revert, auto-merge after soak. 'pin' included for the same first-time-pinning reason as above.",
       "matchManagers": [
         "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "minor",
+        "digest",
+        "pin"
+      ],
+      "automerge": true,
+      "platformAutomerge": true
+    },
+    {
+      "description": "Base images of the images/ builds (Dockerfile manager): patch/minor/digest/pin auto-merge after CI and the soak. A merge only rebuilds the image; the built tag reaches the cluster through its own Renovate PR on the consuming manifest. Without this rule these PRs waited for a manual merge and counted against prConcurrentLimit.",
+      "matchManagers": [
+        "dockerfile"
       ],
       "matchUpdateTypes": [
         "patch",
