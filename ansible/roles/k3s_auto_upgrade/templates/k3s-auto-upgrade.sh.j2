@@ -22,8 +22,18 @@ exec 9>/run/k3s-auto-upgrade.lock
 flock -n 9 || { echo "another run is active"; exit 0; }
 exec > >(tee -a "$LOG") 2>&1
 
-log() { echo "[k3s-auto-upgrade] $(date -Is) $*"; }
-notify() { curl -fsS -m 15 -H "Title: $1" -H "Tags: $2" -d "$3" "$NTFY" >/dev/null || true; }
+notified=0 last_log=""
+log() { last_log="$*"; echo "[k3s-auto-upgrade] $(date -Is) $*"; }
+notify() { notified=1; curl -fsS -m 15 -H "Title: $1" -H "Tags: $2" -d "$3" "$NTFY" >/dev/null || true; }
+# No failure exits silently: any non-zero exit without its own notification sends one.
+on_exit() {
+  local rc=$?
+  [ "$rc" = 0 ] || [ "$notified" = 1 ] && return
+  notify "k3s upgrade run FAILED" "rotating_light" "k3s-auto-upgrade exited with $rc (running ${current:-?}, pinned ${target:-?}). Last step: ${last_log:-none}. Log: $LOG on the Proxmox host."
+}
+trap on_exit EXIT
+# systemd stops the run with SIGTERM after TimeoutStartSec; bash would exit 0 without this.
+trap 'exit 143' TERM INT HUP
 
 # Run a command in a VM through the guest agent; prints its output, returns its exit code.
 ge() {
@@ -64,6 +74,19 @@ if [ "$CHECK" = 0 ] && { [ $(( $(minor "$target") - $(minor "$current") )) -gt 1
   log "refusing: $current -> $target is not a single minor step forward"
   notify "k3s upgrade skipped" "warning" "Pinned $target is not a single minor step from $current. Upgrade one minor at a time."
   exit 1
+fi
+
+snap="auto-k3s-$(echo "$target" | tr -c 'a-zA-Z0-9\n' '-')$([ "$DRILL" = 1 ] && echo -drill)"
+# A rollback keeps its snapshot for inspection, so an existing one means this version
+# already failed once. Skip until the owner deletes it (role README) instead of retrying blindly.
+if [ "$CHECK" = 0 ]; then
+  for id in "${ALL_VMIDS[@]}"; do
+    if qm config "$id" --snapshot "$snap" >/dev/null 2>&1; then
+      log "snapshot $snap already exists on $id: $target failed before, skipping"
+      notify "k3s upgrade skipped" "warning" "Snapshot $snap already exists on VM $id, so the upgrade to $target already failed once. Inspect, then delete $snap on VMs ${ALL_VMIDS[*]} to retry, or pin a newer version. Cluster stays on $current."
+      exit 1
+    fi
+  done
 fi
 
 if [ "$FORCE" = 0 ] && [ "$CHECK" = 0 ] && [ "$DRILL" = 0 ]; then
@@ -165,7 +188,6 @@ wait_api() {
   return 1
 }
 
-snap="auto-k3s-$(echo "$target" | tr -c 'a-zA-Z0-9\n' '-')$([ "$DRILL" = 1 ] && echo -drill)"
 rollback() {
   log "ROLLBACK: $1"
   for id in "${AGENTS[@]}"; do qm stop "${id%%:*}" --timeout 120 || true; done
@@ -192,9 +214,9 @@ rollback() {
     exit 0
   fi
   if health "$current" >/dev/null; then
-    notify "k3s upgrade rolled back" "warning" "Upgrade to $target failed ($1). All k3s VMs are back on $current and healthy. Snapshots $snap kept for inspection."
+    notify "k3s upgrade rolled back" "warning" "Upgrade to $target failed ($1). All k3s VMs are back on $current and healthy. Snapshots $snap kept for inspection; $target is not retried until they are deleted."
   else
-    notify "k3s upgrade rollback NEEDS ATTENTION" "rotating_light" "Upgrade to $target failed ($1) and the cluster is not healthy after rolling back to $current. Snapshots: $snap. Log: $LOG on the Proxmox host."
+    notify "k3s upgrade rollback NEEDS ATTENTION" "rotating_light" "Upgrade to $target failed ($1) and the cluster is not healthy after rolling back to $current. Snapshots: $snap (kept; $target is not retried until they are deleted). Log: $LOG on the Proxmox host."
   fi
   unsilence
   exit 1
