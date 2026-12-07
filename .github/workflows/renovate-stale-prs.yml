@@ -1,0 +1,47 @@
+name: Renovate stale PR watch
+
+# Renovate PRs that need a manual merge (k3s minors, Ansible-applied images,
+# majors) count against prConcurrentLimit. Left alone they fill it, and from
+# then on Renovate opens no PR at all, auto-mergeable ones included.
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Count Renovate PRs open longer than 7 days
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          cutoff=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          stale=$(gh pr list --repo "$REPO" --state open --limit 200 \
+            --json number,headRefName,createdAt \
+            --jq "[.[] | select(.headRefName | startswith(\"renovate/\")) | select(.createdAt < \"$cutoff\") | .number] | map(\"#\" + tostring) | join(\" \")")
+          limited=$(gh issue list --repo "$REPO" --state open --search "Dependency Dashboard in:title" \
+            --json body --jq '[.[].body | scan("unlimit-branch=")] | length')
+          echo "stale=$stale" >> "$GITHUB_OUTPUT"
+          echo "limited=$limited" >> "$GITHUB_OUTPUT"
+          echo "stale: ${stale:-none}; rate-limited on the dashboard: $limited"
+
+      - name: Notify
+        if: steps.check.outputs.stale != ''
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          STALE: ${{ steps.check.outputs.stale }}
+          LIMITED: ${{ steps.check.outputs.limited }}
+        run: |
+          curl -fsS -m 15 -H "Title: Renovate PRs warten" -H "Tags: package" \
+            -d "Seit ueber 7 Tagen offen: ${STALE}. Rate-limited auf dem Dashboard: ${LIMITED}." \
+            "https://ntfy.sh/${NTFY_TOPIC}" > /dev/null

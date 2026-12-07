@@ -21,6 +21,13 @@ None — clones the repo fresh into a `/tmp` emptyDir on every run.
 
 ## Known gotchas
 
+- **Manual-merge PRs block everything else.** Renovate stops opening PRs once
+  `prConcurrentLimit` open PRs exist, and the dashboard lists the rest under
+  "Rate-Limited". With the preset's limit of 10, ten PR-only updates (k3s minors,
+  Ansible-applied images, Dockerfile bases) froze about 55 updates for over a week,
+  auto-mergeable ones included. The limit is now 30, Dockerfile base images
+  auto-merge, and `.github/workflows/renovate-stale-prs.yml` pings ntfy every Monday
+  while a Renovate PR is older than seven days.
 - **Memory limit is set generously above the actual heap cap** (V8's own heap plus git
   clone/worktree overhead runs 20-50% over the `--max-old-space-size` figure) — this
   was tuned after two real OOMKilled incidents from repo growth and a major Terraform
