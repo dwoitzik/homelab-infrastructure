@@ -26,7 +26,7 @@
     content: |
       services:
         unbound:
-          image: klutchell/unbound:1.26.1@sha256:9a3939ca33d6d3b42b81a70391bb8e43f0a08d2bd7a3fdffb43d427493345c36
+          image: klutchell/unbound:v1.26.2@sha256:8443262fa41fd22c18c6d98c25b350076fec05eb57bd1583f0f3bb7098419e47
           container_name: unbound
           restart: unless-stopped
           mem_limit: 256m
