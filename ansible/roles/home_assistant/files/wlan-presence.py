@@ -158,7 +158,9 @@ async def main() -> None:
         else:
             state = reported or "home"
 
-        if state != reported or now - last_report > 600:
+        # HA can come back from a restart with this tracker reset to not_home;
+        # re-sending every minute keeps that window short.
+        if state != reported or now - last_report > 60:
             try:
                 await asyncio.to_thread(ha_see, state)
                 if state != reported:
