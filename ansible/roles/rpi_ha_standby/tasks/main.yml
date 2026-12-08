@@ -120,6 +120,12 @@
     mode: '0600'
   no_log: true
 
+# After the .env and key files: compose reads them even for a pull.
+- name: Pull the standby images ahead of a failover
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ rpi_ha_standby_compose_root }}"
+    policy: missing
+
 - name: Deploy the on-host README pointing at the real runbook
   ansible.builtin.template:
     src: README.md.j2
