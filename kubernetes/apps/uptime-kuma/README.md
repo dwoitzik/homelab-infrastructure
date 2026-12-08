@@ -5,7 +5,8 @@ Uptime/status monitoring (32 active HTTP monitors, status.woitzik.dev behind Aut
 ## Storage
 
 SQLite (`kuma.db`) on the static local PV `uptime-kuma-data-hdd`: an ext4 filesystem on
-the zvol `archive/k8s-uptime-kuma` (archive HDD), attached to vm-srv-k3s-13 as `scsi1` by
+the zvol `archive/vm/vm-213-disk-1` (archive HDD, PVE storage `archive-vm`), attached to
+vm-srv-k3s-13 as `scsi1` by
 `ansible/roles/pve_host_mounts` and mounted at `/mnt/uptime-kuma-hdd` by
 `ansible/roles/k3s_node_tuning` (`host_vars/vm-srv-k3s-13.yml`). It moved off the boot
 NVMe because it wrote about 3 GB/day there; NFS is no option for SQLite. See ADR-089.

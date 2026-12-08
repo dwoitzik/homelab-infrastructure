@@ -63,3 +63,13 @@
 resource "proxmox_cluster_options" "datacenter" {
   keyboard = "de"
 }
+
+# Archive-HDD zvols attached to VMs (pve_host_mounts, ADR-089). A PVE storage
+# makes them snapshot-capable for the k3s upgrade rollback (ADR-082).
+resource "proxmox_storage_zfspool" "archive_vm" {
+  id             = "archive-vm"
+  zfs_pool       = "archive/vm"
+  content        = ["images"]
+  nodes          = [local.target_node]
+  thin_provision = true
+}

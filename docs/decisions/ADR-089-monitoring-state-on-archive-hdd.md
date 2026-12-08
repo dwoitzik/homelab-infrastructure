@@ -80,3 +80,17 @@ After the move: Prometheus `prometheus_tsdb_lowest_timestamp_seconds` unchanged
 7 days back and per-node journal line counts in Loki match `journalctl` across the
 downtime window; Kuma `PRAGMA integrity_check` ok, 33 monitors and all heartbeat rows
 present, new heartbeats written on `/dev/sdb`.
+
+## Amendment: the zvol goes through a PVE storage
+
+The first version attached the zvol by its raw path (`/dev/zvol/archive/k8s-uptime-kuma`).
+Proxmox cannot snapshot a disk given as a raw path ("snapshot feature is not
+available"), so `qm snapshot 213` failed and the k3s auto-upgrade (ADR-082) aborted
+before upgrading anything on its first real minor upgrade.
+
+The zvol is now `archive/vm/vm-213-disk-1`, a volume of the zfspool storage
+`archive-vm` (pool `archive/vm`, `terraform/stacks/proxmox/host-config.tf`), attached as
+`archive-vm:vm-213-disk-1` with the same serial, so the guest's by-label mount and the
+local PV are unchanged. `qm snapshot` then takes a ZFS snapshot of it alongside the
+LVM-thin snapshot of the boot disk, and a rollback restores both. `backup=0` stays:
+vzdump still skips it and Velero covers the data.

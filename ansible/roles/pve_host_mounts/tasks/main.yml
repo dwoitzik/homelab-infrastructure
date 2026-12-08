@@ -36,6 +36,14 @@
   loop_control:
     label: "{{ item.mountpoint }}"
 
+- name: Ensure the parent datasets of VM data zvols exist
+  community.general.zfs:
+    name: "{{ item }}"
+    state: present
+    extra_zfs_properties:
+      mountpoint: none
+  loop: "{{ pve_host_mounts_vm_disks | map(attribute='zvol') | map('dirname') | unique }}"
+
 - name: Ensure VM data zvols exist
   community.general.zfs:
     name: "{{ item.zvol }}"
@@ -65,7 +73,7 @@
       - set
       - "{{ item.item.vmid }}"
       - "--{{ item.item.slot }}"
-      - "/dev/zvol/{{ item.item.zvol }},backup=0,cache=none,discard=on,serial={{ item.item.serial }}"
+      - "{{ pve_host_mounts_vm_storage }}:{{ item.item.zvol | basename }},backup=0,cache=none,discard=on,serial={{ item.item.serial }}"
   loop: "{{ pve_host_mounts_vm_configs.results }}"
   loop_control:
     label: "{{ item.item.vmid }} {{ item.item.slot }}"
