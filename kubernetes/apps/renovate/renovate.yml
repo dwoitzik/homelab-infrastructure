@@ -216,9 +216,11 @@ spec:
                 - name: NODE_OPTIONS
                   value: "--max-old-space-size=4608"
               resources:
+                # Big runs peak near 3 GiB; a 1Gi request let two runs land on the
+                # control-plane node and starve the API server.
                 requests:
                   cpu: 100m
-                  memory: 1Gi
+                  memory: 2Gi
                 limits:
                   cpu: 500m
                   memory: 6Gi

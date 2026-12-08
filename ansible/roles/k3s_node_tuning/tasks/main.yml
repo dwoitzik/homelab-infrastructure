@@ -168,6 +168,31 @@
     path: /var/lib/rancher/k3s/server/db/state.db
   register: k3s_node_tuning_state_db
 
+- name: Ensure k3s config drop-in directory exists on the server node
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/config.yaml.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: k3s_node_tuning_state_db.stat.exists
+
+# The API server shares this node with workloads whose limits add up to more than
+# its RAM; without a threshold a burst thrashes the page cache and stalls kine
+# instead of evicting the pod. Takes effect at the next k3s restart.
+- name: Set kubelet eviction thresholds on the server node
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/config.yaml.d/50-kubelet-eviction.yaml
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      kubelet-arg+:
+        - "eviction-hard=memory.available<{{ k3s_node_tuning_eviction_hard }}"
+        - "eviction-soft=memory.available<{{ k3s_node_tuning_eviction_soft }}"
+        - "eviction-soft-grace-period=memory.available=1m"
+  when: k3s_node_tuning_state_db.stat.exists
+
 - name: Install sqlite3
   ansible.builtin.apt:
     name: sqlite3

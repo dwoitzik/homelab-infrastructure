@@ -10,3 +10,7 @@ k3s_node_tuning_journal_runtime_max_use: 128M
 # Extra data disks (zvols on the archive HDD, attached by pve_host_mounts),
 # formatted once and mounted for static local PVs. Set per host.
 k3s_node_tuning_data_disks: []
+
+# Kubelet eviction on the server node (kubelet default: hard <100Mi, no soft).
+k3s_node_tuning_eviction_hard: 1Gi
+k3s_node_tuning_eviction_soft: 1536Mi
