@@ -6,12 +6,15 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://grafana.github.io/helm-charts
-    targetRevision: 1.10.3
+    # grafana/helm-charts deprecated this chart at 1.24.4; it continues here.
+    repoURL: https://grafana-community.github.io/helm-charts
+    targetRevision: 1.24.4
     chart: tempo
     helm:
       values: |
         tempo:
+          # stats.grafana.org is DNS-blocked; the usage report only fills the log.
+          reportingEnabled: false
           storage:
             trace:
               backend: local
@@ -43,6 +46,9 @@ spec:
         serviceMonitor:
           enabled: true
           namespace: monitoring
+          # Prometheus only selects ServiceMonitors with this label.
+          additionalLabels:
+            release: kube-prometheus-stack
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
