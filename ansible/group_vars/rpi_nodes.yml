@@ -14,3 +14,7 @@ common_uu_package_blacklist:
   - containerd.io
   - docker-buildx-plugin
   - docker-compose-plugin
+
+# Daily, not weekly: a Home Assistant upgrade holds two 3.5 GB images on
+# rpi-srv-02's 16 GB root until the old one is pruned.
+docker_image_prune_on_calendar: "*-*-* 04:30:00"
