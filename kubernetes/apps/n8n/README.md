@@ -11,8 +11,18 @@ Postgres via CloudNativePG — `kubernetes/system/postgres/cluster-n8n.yml`, **n
 shared-pattern location alongside Authelia's and Synapse's CNPG clusters, outside the
 `homelab-apps` ApplicationSet's `kubernetes/apps/*` glob — it has to be applied
 explicitly, ArgoCD's app-of-apps auto-discovery does not pick it up on its own. The n8n
-app itself (`kubernetes/apps/n8n/`) is a plain Deployment with no PVC of its own; all
-persistent state is in the database.
+app itself (`kubernetes/apps/n8n/`) is a plain Deployment. Workflows, credentials and
+executions are in the database; the small `n8n-data` PVC holds `~/.n8n` (the `config`
+file with the credential encryption key, and `storage/` for binary data). Restoring the
+database without that `config` file leaves stored credentials undecryptable.
+
+## Upgrades
+
+n8n majors are one-way: the database migrations do not run backwards. Before a major,
+`pg_dump` the `n8n` database and copy `~/.n8n/config`; rollback is the previous image
+plus a restore of that dump. Follow the `stable` release line: n8n publishes the next
+minor as a GitHub prerelease (`beta`) first, and Renovate cannot tell the two apart on
+Docker Hub.
 
 ## How to restore
 
