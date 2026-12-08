@@ -102,3 +102,5 @@
     owner: root
     group: "{{ atlantis_runner_group }}"
     mode: '0640'
+  # Every line is a credential; --diff (the drift check's logs) would print them.
+  diff: false
