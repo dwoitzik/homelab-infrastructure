@@ -9,7 +9,7 @@ spec:
     # The OSS chart moved here after 6.55.0; grafana/helm-charts now only
     # carries the Enterprise Logs chart (7.x) under the same name.
     repoURL: https://grafana-community.github.io/helm-charts
-    targetRevision: 6.55.0
+    targetRevision: 6.57.0
     chart: loki
     helm:
       values: |
