@@ -29,11 +29,13 @@ pve_host_mounts_datasets:
       compression: lz4
       logbias: throughput
 
-# Archive-HDD zvols hotplugged into VMs for SQLite state that must leave the
-# NVMe but cannot use NFS. Terraform ignores VM disks, so the attach is here;
-# backup=0 because Velero's file-system backup covers the data.
+# Archive-HDD zvols for SQLite state that must leave the NVMe but cannot use NFS
+# (ADR-089). Attached through the PVE storage archive-vm because qm snapshot
+# rejects raw /dev/zvol paths; backup=0 as Velero covers the data.
+pve_host_mounts_vm_storage: archive-vm
+pve_host_mounts_vm_storage_pool: archive/vm
 pve_host_mounts_vm_disks:
-  - zvol: archive/k8s-uptime-kuma
+  - zvol: archive/vm/vm-213-disk-1
     size: "4294967296"  # bytes (4 GiB), see quota above
     vmid: 213
     slot: scsi1
