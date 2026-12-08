@@ -21,6 +21,14 @@ None — clones the repo fresh into a `/tmp` emptyDir on every run.
 
 ## Known gotchas
 
+- **Don't start a manual run while a scheduled one is running.** `concurrencyPolicy:
+  Forbid` only guards the CronJob's own Jobs; `kubectl create job --from=cronjob/renovate`
+  bypasses it. Two runs at once (one at ~2.9 GiB after a 57-branch backlog) pushed
+  vm-srv-k3s-11 into page-fault thrashing (load 220) and the API server timed out for
+  about 20 minutes. Check `kubectl -n apps get pods | grep renovate` first. The memory
+  request is 2Gi so the scheduler accounts for a normal run, and the control-plane
+  node has kubelet eviction thresholds (`k3s_node_tuning`) so a burst evicts the pod
+  instead of stalling the node.
 - **Manual-merge PRs block everything else.** Renovate stops opening PRs once
   `prConcurrentLimit` open PRs exist, and the dashboard lists the rest under
   "Rate-Limited". With the preset's limit of 10, ten PR-only updates (k3s minors,
