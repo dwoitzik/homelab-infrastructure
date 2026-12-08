@@ -6,7 +6,9 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://grafana.github.io/helm-charts
+    # The OSS chart moved here after 6.55.0; grafana/helm-charts now only
+    # carries the Enterprise Logs chart (7.x) under the same name.
+    repoURL: https://grafana-community.github.io/helm-charts
     targetRevision: 6.55.0
     chart: loki
     helm:
@@ -181,6 +183,13 @@ spec:
           enabled: false
         test:
           enabled: false
+        # No loki_rule ConfigMaps exist; the rules sidecar would otherwise get a
+        # ClusterRole reading Secrets in every namespace.
+        sidecar:
+          rules:
+            enabled: false
+        rbac:
+          namespaced: true
         # ADR-036: same soft preference off vm-srv-k3s-11 as the rest of
         # this stack, for the nginx gateway frontend.
         gateway:
