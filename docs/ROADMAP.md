@@ -127,6 +127,13 @@ rate it reaches 90 % around the end of December.
 - [ ] Second disk for the `archive` pool: a single USB disk without redundancy or SMART
       holds the PBS datastore, Garage and media; ZFS integrity alerts exist since 2026-11-26
 - [x] Move log shipping from the deprecated Promtail chart to Grafana Alloy
+- [ ] Tempo 2.9 to 3.x: grafana/helm-charts deprecated the `tempo` chart at 1.24.4 (Tempo
+      2.9.0) and it now lives in grafana-community/helm-charts, where 2.x and 3.x are
+      majors. Tempo 2.9 gets security fixes only until 2026-12-31. Read the "Migrate to
+      Tempo 3.0" guide first; nothing sends traces yet, so dropping the local trace data
+      is acceptable if the block format does not carry over
+- [ ] Loki chart majors from grafana-community/helm-charts (7.x up to 21.x, Loki 3.7);
+      grafana/helm-charts' own `loki` 7.x is the Enterprise Logs chart, not a successor
 - [x] Application majors (Jellyfin, Immich, Headscale) kept current by Renovate (Renovate
       auto-merge was stalled since 2026-11-15 by a wrong git author; Immich server and ML
       kept in lockstep by CI). Jellyfin 12 waits for an SSO plugin build
