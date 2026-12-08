@@ -1,10 +1,28 @@
 ---
+# events_clean is a SELECT * view and ClickHouse freezes its column list at
+# creation, so the hash covers analytics.events' column names and types as
+# well as the SQL: a Rybbit upgrade that changes them recreates the view on the
+# next run.
+- name: Read the analytics.events columns
+  community.docker.docker_container_exec:
+    container: clickhouse
+    argv:
+      - clickhouse-client
+      - --query
+      - >-
+        SELECT name, type FROM system.columns
+        WHERE database = 'analytics' AND table = 'events'
+        ORDER BY position FORMAT TSV
+  register: rybbit_events_columns
+  changed_when: false
+  check_mode: false
+
 - name: Hash the events_clean definition
   ansible.builtin.set_fact:
     rybbit_events_clean_sql: >-
       {{ lookup('ansible.builtin.file', 'events-clean.sql') | trim | regex_replace(';$', '') }}
     rybbit_events_clean_hash: >-
-      {{ lookup('ansible.builtin.file', 'events-clean.sql') | hash('sha1') }}
+      {{ (lookup('ansible.builtin.file', 'events-clean.sql') ~ '\n' ~ (rybbit_events_columns.stdout | trim)) | hash('sha1') }}
 
 # ClickHouse normalises a view's query, so the definition cannot be compared
 # directly; the source hash is stored as the view's comment instead.
