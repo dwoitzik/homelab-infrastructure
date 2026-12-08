@@ -25,6 +25,48 @@
   changed_when: false
   failed_when: false
 
+# ADR-017: the Pis are not cluster members. Not k3s-agent-uninstall.sh: its
+# k3s-killall.sh rewrites iptables underneath Docker, and with the agent never
+# started, deleting the files is the whole uninstall.
+- name: Check for the dormant k3s agent unit
+  ansible.builtin.stat:
+    path: /etc/systemd/system/k3s-agent.service
+  register: rpi_optimize_k3s_agent_unit
+
+- name: Refuse to remove k3s files that are still mounted
+  ansible.builtin.assert:
+    that: >-
+      ansible_facts.mounts | map(attribute='mount')
+      | select('match', '/(var/lib/(rancher|kubelet)|run/k3s)') | list | length == 0
+    fail_msg: k3s mounts are still active; stop k3s-agent and reboot before removing it.
+  when: rpi_optimize_k3s_agent_unit.stat.exists
+
+- name: Stop and disable the dormant k3s agent
+  ansible.builtin.systemd:
+    name: k3s-agent
+    state: stopped
+    enabled: false
+  when: rpi_optimize_k3s_agent_unit.stat.exists
+
+- name: Remove the k3s agent install
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/k3s-agent.service
+    - /etc/systemd/system/k3s-agent.service.env
+    - /usr/local/bin/k3s
+    - /usr/local/bin/kubectl
+    - /usr/local/bin/crictl
+    - /usr/local/bin/k3s-killall.sh
+    - /usr/local/bin/k3s-agent-uninstall.sh
+    - /usr/local/bin/k3s-install.sh
+    - /etc/rancher
+    - /var/lib/rancher
+    - /var/lib/kubelet
+    - /var/lib/cni
+  notify: Reload systemd daemon
+
 - name: Ensure /etc/apt/keyrings directory exists
   ansible.builtin.file:
     path: /etc/apt/keyrings

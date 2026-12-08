@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Removes every image no container (running or stopped) references, except the
+# refs in {{ docker_image_prune_keep_dir }}/*.list. Not `docker image prune -a`:
+# it has no keep list, and standby or `docker run --rm` images have no container.
+
+keep_dir={{ docker_image_prune_keep_dir }}
+declare -A keep=()
+
+while read -r id; do
+  [ -n "$id" ] && keep[$id]=1
+done < <(docker ps --all --quiet --no-trunc | xargs -r docker inspect --format '{% raw %}{{.Image}}{% endraw %}')
+
+shopt -s nullglob
+for list in "$keep_dir"/*.list; do
+  while read -r ref; do
+    case "$ref" in '' | '#'*) continue ;; esac
+    if id=$(docker image inspect --format '{% raw %}{{.Id}}{% endraw %}' "$ref" 2>/dev/null); then
+      keep[$id]=1
+    else
+      echo "keep list $(basename "$list"): $ref is not on disk"
+    fi
+  done < "$list"
+done
+
+removed=0
+failed=0
+while read -r id; do
+  [ -n "${keep[$id]:-}" ] && continue
+  name=$(docker image inspect --format '{% raw %}{{join .RepoTags " "}} {{join .RepoDigests " "}}{% endraw %}' "$id" 2>/dev/null || true)
+  if docker image rm --force "$id" >/dev/null; then
+    echo "removed ${id} ${name}"
+    removed=$((removed + 1))
+  else
+    failed=$((failed + 1))
+  fi
+done < <(docker image ls --quiet --no-trunc | sort -u)
+
+docker builder prune --force --filter "until={{ docker_build_cache_max_age }}" >/dev/null
+echo "removed ${removed} images, ${failed} failed, {% raw %}${#keep[@]}{% endraw %} kept"

@@ -52,6 +52,28 @@
     group: root
     mode: '0644'
 
+# The standby containers do not exist until a failover, so the weekly image
+# prune would otherwise remove the pre-pulled images.
+- name: Create the Docker image keep-list directory
+  ansible.builtin.file:
+    path: "{{ docker_image_prune_keep_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Keep the standby images through the weekly image prune
+  ansible.builtin.copy:
+    dest: "{{ docker_image_prune_keep_dir }}/rpi_ha_standby.list"
+    content: |
+      {{ rpi_ha_standby_headscale_image }}
+      {{ rpi_ha_standby_vaultwarden_image }}
+      {{ rpi_ha_standby_busybox_image }}
+      {{ rpi_ha_standby_proxy_image }}
+    owner: root
+    group: root
+    mode: '0644'
+
 - name: Deploy the headscale-standby config.yaml
   ansible.builtin.template:
     src: headscale-config.yaml.j2

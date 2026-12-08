@@ -16,6 +16,18 @@ Manages the base OS and services that run outside the k3s cluster.
 
 Services that previously ran via Ansible (authelia, vaultwarden, paperless, open_webui, minio, monitoring) have been migrated to k3s and are now managed by ArgoCD.
 
+## Disk housekeeping on Docker hosts
+
+The `docker` role installs `docker-image-prune.timer` (Sundays 04:30): it removes every
+image that no container, running or stopped, references, plus BuildKit cache older than a
+week. An image that must stay on disk without a container goes into a keep list under
+`/etc/docker-image-prune/keep.d/` (`docker_image_prune_keep_dir`), written by the role
+that needs it: `rpi_ha_standby` (failover images), `thread_matter` (flasher, OTBR) and
+`atlantis` (the terraform toolbox the workflows `docker run`). A role adding such an
+image must add it to its keep list. `common` empties the apt cache weekly
+(`APT::Periodic::CleanInterval`). Run once by hand: `sudo systemctl start docker-image-prune`,
+output in `journalctl -u docker-image-prune`.
+
 ## Running playbooks
 
 ```bash

@@ -13,6 +13,11 @@ common_packages:
   - gnupg
   - ca-certificates
 
+# Roles that need an image on disk without a container (standby stacks,
+# `docker run --rm` tools) list it in a *.list file here, one reference per
+# line; the docker role's weekly prune keeps those images.
+docker_image_prune_keep_dir: /etc/docker-image-prune/keep.d
+
 monitoring_core_host: "loki.woitzik.dev"  # Was 10.0.20.252, but Loki is now in k3s. Requires an Ingress or LoadBalancer to be set up.
 loki_push_url: "https://loki.woitzik.dev/loki/api/v1/push"
 
