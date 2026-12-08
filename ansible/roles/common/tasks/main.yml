@@ -84,9 +84,11 @@
       APT::Periodic::Update-Package-Lists "1";
       APT::Periodic::Unattended-Upgrade "1";
       APT::Periodic::AutocleanInterval "7";
+      APT::Periodic::CleanInterval "7";
     mode: '0644'
-  # The periodic settings above are booleans, not intervals. AutocleanInterval
-  # is in days and is the only one that reads as a number.
+  # The first two settings are booleans, the clean intervals are days.
+  # Autoclean only drops .debs the mirror no longer offers, so the cache kept
+  # every downloaded upgrade (700+ MB on the Pis); CleanInterval empties it.
 
 - name: Let unattended-upgrades cover the third-party repositories
   ansible.builtin.blockinfile:

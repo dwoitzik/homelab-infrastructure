@@ -71,3 +71,66 @@
       }
     mode: '0644'
   notify: Restart Docker daemon
+
+# Every Renovate bump leaves the previous image on disk; on rpi-srv-02's 16 GB
+# root that alone filled the disk.
+- name: Create the image keep-list directory
+  ansible.builtin.file:
+    path: "{{ docker_image_prune_keep_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy the image prune script
+  ansible.builtin.template:
+    src: docker-image-prune.sh.j2
+    dest: /usr/local/sbin/docker-image-prune
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy the image prune service and timer
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - name: docker-image-prune.service
+      content: |
+        [Unit]
+        Description=Remove Docker images that no container or keep list references
+        After=docker.service
+        Requires=docker.service
+
+        [Service]
+        Type=oneshot
+        Nice=10
+        IOSchedulingClass=idle
+        ExecStart=/usr/local/sbin/docker-image-prune
+    - name: docker-image-prune.timer
+      content: |
+        [Unit]
+        Description=Weekly Docker image prune
+
+        [Timer]
+        OnCalendar={{ docker_image_prune_on_calendar }}
+        RandomizedDelaySec=30min
+        Persistent=true
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  register: docker_image_prune_units
+
+- name: Enable the image prune timer
+  ansible.builtin.systemd:
+    name: docker-image-prune.timer
+    state: "{{ 'started' if docker_image_prune_enabled else 'stopped' }}"
+    enabled: "{{ docker_image_prune_enabled }}"
+    daemon_reload: "{{ docker_image_prune_units.changed }}"
+  # Check mode never writes the unit file, so the unit does not exist yet.
+  ignore_errors: "{{ ansible_check_mode }}"

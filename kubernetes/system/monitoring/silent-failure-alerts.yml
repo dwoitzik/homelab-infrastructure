@@ -513,6 +513,22 @@ spec:
               The upstream NodeFilesystem rules only cover the k3s nodes (job node-exporter).
               This covers the Pis, LXCs, the DMZ hosts and the Proxmox host.
 
+        # rpi-srv-02's root is a 16 GB partition, so 80% leaves about 3 GB: one
+        # Home Assistant image bump.
+        - alert: RpiRootFilesystemFillingUp
+          expr: |
+            1 - node_filesystem_avail_bytes{job="node-exporter-rpi", mountpoint="/"}
+              / node_filesystem_size_bytes{job="node-exporter-rpi", mountpoint="/"} > 0.80
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Root filesystem on {{ $labels.instance }} is {{ $value | humanizePercentage }} full"
+            description: >
+              docker-image-prune.timer (docker role) removes unreferenced images weekly
+              and apt empties its cache weekly. Check what else grows:
+              sudo du -xh --max-depth=2 / | sort -h | tail; docker system df -v.
+
         - alert: K3sCertificateExpiringSoon
           expr: min by (instance) (k3s_certificate_expiration_seconds) < 30 * 86400
           for: 1h

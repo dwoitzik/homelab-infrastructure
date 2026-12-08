@@ -1,0 +1,8 @@
+---
+# Weekly removal of images no container references (docker-image-prune.timer).
+docker_image_prune_enabled: true
+docker_image_prune_on_calendar: "Sun *-*-* 04:30:00"
+# The keep-list directory, docker_image_prune_keep_dir, is in group_vars/all:
+# the roles that write keep lists run in plays without this role.
+# BuildKit cache older than this goes too; only locally built images use it.
+docker_build_cache_max_age: 168h

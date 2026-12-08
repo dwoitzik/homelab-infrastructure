@@ -69,7 +69,9 @@ install is attack surface and confusion for no benefit.
 ## Consequences
 
 - Phase 4: uninstall `k3s-agent` from both Pis (Ansible `rpi_nodes` group) rather than
-  leaving it dormant-and-disabled.
+  leaving it dormant-and-disabled. Done in the `rpi_optimize` role, which deletes the
+  install's files instead of running `k3s-agent-uninstall.sh` (its `k3s-killall.sh`
+  rewrites iptables underneath Docker).
 - `ansible/inventory.ini`'s `rpi_nodes` group role description should be updated to state
   DNS/edge-only explicitly, so a future session doesn't rediscover "installed but disabled"
   and wonder if it was meant to be finished.

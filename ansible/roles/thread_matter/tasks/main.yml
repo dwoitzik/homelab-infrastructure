@@ -189,6 +189,26 @@
     path: "{{ thread_matter_root }}/flasher"
     rebuild: "{{ 'always' if thread_matter_flasher_dockerfile.changed else 'never' }}"
 
+# Neither image has a container while the radio is unplugged or between flashes;
+# the flasher cannot be pulled again, only rebuilt by this role.
+- name: Create the Docker image keep-list directory
+  ansible.builtin.file:
+    path: "{{ docker_image_prune_keep_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Keep the flasher and OTBR images through the weekly image prune
+  ansible.builtin.copy:
+    dest: "{{ docker_image_prune_keep_dir }}/thread_matter.list"
+    content: |
+      {{ thread_matter_flasher_image }}
+      {{ thread_matter_otbr_image }}
+    owner: root
+    group: root
+    mode: '0644'
+
 - name: Deploy the flash script
   ansible.builtin.template:
     src: thread-rcp-flash.sh.j2

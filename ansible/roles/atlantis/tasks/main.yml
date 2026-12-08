@@ -72,6 +72,26 @@
         BASE_IMAGE: "{{ atlantis_image }}"
       pull: true
 
+# The workflows only `docker run --rm` the toolbox, so it never has a container
+# between jobs and cannot be pulled back; the weekly image prune must skip it.
+- name: Create the Docker image keep-list directory
+  ansible.builtin.file:
+    path: "{{ docker_image_prune_keep_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Keep the toolbox and its base image through the weekly image prune
+  ansible.builtin.copy:
+    dest: "{{ docker_image_prune_keep_dir }}/atlantis.list"
+    content: |
+      atlantis-custom:{{ atlantis_image_tag }}
+      {{ atlantis_image }}
+    owner: root
+    group: root
+    mode: '0644'
+
 # Provider credentials for the plan/apply workflows' `docker run --env-file`.
 # Kept on this host instead of in GitHub Secrets so Ansible Vault stays the
 # only credential store. Readable by root and the runner group only.
@@ -82,3 +102,5 @@
     owner: root
     group: "{{ atlantis_runner_group }}"
     mode: '0640'
+  # Every line is a credential; --diff (the drift check's logs) would print them.
+  diff: false
