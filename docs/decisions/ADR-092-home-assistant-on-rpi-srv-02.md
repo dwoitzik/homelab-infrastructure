@@ -58,9 +58,10 @@ host network, config on the SSD at `/mnt/ssd/home-assistant/config`.
   reports away after three minutes without the phone and never while a source is stale;
   `WlanPresenceStale` covers the service itself. The phone's MAC addresses live in Ansible
   Vault.
-- **Rollback.** The k3s Deployment stays at `replicas: 0` with its PVC. Scaling it back to
-  1 and restoring the Service selector returns to the old state; the PVC holds the config
-  as of the cutover.
+- **Rollback.** The k3s Deployment stayed at `replicas: 0` with its PVC for the first days.
+  It was removed on 2026-12-08 after the Pi had run cleanly with daily backups reaching
+  Velero; a rollback to k3s is now a fresh Deployment restored from an HA backup tar (see
+  the app README), and a tar of the last k3s config is kept on the NFS server.
 
 ## Alternatives considered
 
