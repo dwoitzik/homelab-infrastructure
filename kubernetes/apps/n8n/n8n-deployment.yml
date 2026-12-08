@@ -23,7 +23,7 @@ spec:
             value: "1"
       containers:
       - name: n8n
-        image: docker.io/n8nio/n8n:2.34.3@sha256:fa7ce58e445c3855e6fcdab86f3b2e25a0dc13e80300b72d8336deea81885f1e
+        image: docker.io/n8nio/n8n:3.6.0@sha256:6e7c9eea59389c901c62f32fa1ff7485bf111d5d197d787ec4c4e82aa0575a3d
         env:
         - name: DB_TYPE
           value: postgresdb
