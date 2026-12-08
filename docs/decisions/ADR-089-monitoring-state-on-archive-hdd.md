@@ -89,8 +89,12 @@ available"), so `qm snapshot 213` failed and the k3s auto-upgrade (ADR-082) abor
 before upgrading anything on its first real minor upgrade.
 
 The zvol is now `archive/vm/vm-213-disk-1`, a volume of the zfspool storage
-`archive-vm` (pool `archive/vm`, `terraform/stacks/proxmox/host-config.tf`), attached as
+`archive-vm` (pool `archive/vm`, added by `ansible/roles/pve_host_mounts`), attached as
 `archive-vm:vm-213-disk-1` with the same serial, so the guest's by-label mount and the
 local PV are unchanged. `qm snapshot` then takes a ZFS snapshot of it alongside the
 LVM-thin snapshot of the boot disk, and a rollback restores both. `backup=0` stays:
 vzdump still skips it and Velero covers the data.
+
+The storage is defined by Ansible, not by `terraform/stacks/proxmox` where other custom
+storage would go: creating storage needs `Datastore.Allocate`, and the Terraform API
+token (no expiry) is kept without it.
