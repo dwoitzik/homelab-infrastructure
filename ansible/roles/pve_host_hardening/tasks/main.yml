@@ -68,3 +68,27 @@
   ansible.builtin.command: newaliases
   args:
     creates: /etc/aliases.db
+
+- name: Read the Proxmox API roles
+  ansible.builtin.command:
+    argv: [pveum, role, list, --output-format, json]
+  register: pve_host_hardening_roles
+  changed_when: false
+  check_mode: false
+
+- name: Set the privileges of the Terraform API role
+  ansible.builtin.command:
+    argv:
+      - pveum
+      - role
+      - modify
+      - "{{ pve_host_hardening_terraform_role }}"
+      - -privs
+      - "{{ pve_host_hardening_terraform_privs | join(',') }}"
+  vars:
+    pve_host_hardening_current_privs: >-
+      {{ (pve_host_hardening_roles.stdout | from_json
+          | selectattr('roleid', 'equalto', pve_host_hardening_terraform_role)
+          | map(attribute='privs') | first | default('')).split(',') | sort }}
+  when: pve_host_hardening_current_privs != (pve_host_hardening_terraform_privs | sort)
+  changed_when: true

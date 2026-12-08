@@ -5,3 +5,30 @@ pve_host_hardening_uu_origins:
   - "origin=Debian,codename=${distro_codename}-security,label=Debian-Security"
 
 pve_host_hardening_sshd_max_auth_tries: 3
+
+# Privileges of the API role behind the Terraform token (terraform@pve!atlantis).
+# Datastore.Allocate lets terraform/stacks/proxmox manage storage definitions;
+# VM.GuestAgent.Audit lets the provider read VM addresses from the guest agent.
+pve_host_hardening_terraform_role: TerraformProv
+pve_host_hardening_terraform_privs:
+  - Datastore.Allocate
+  - Datastore.AllocateSpace
+  - Datastore.Audit
+  - Pool.Allocate
+  - SDN.Use
+  - Sys.Audit
+  - Sys.Console
+  - Sys.Modify
+  - VM.Allocate
+  - VM.Audit
+  - VM.Clone
+  - VM.Config.CDROM
+  - VM.Config.CPU
+  - VM.Config.Cloudinit
+  - VM.Config.Disk
+  - VM.Config.HWType
+  - VM.Config.Memory
+  - VM.Config.Network
+  - VM.Config.Options
+  - VM.GuestAgent.Audit
+  - VM.PowerMgmt
