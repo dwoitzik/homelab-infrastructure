@@ -86,6 +86,17 @@
     },
     {
       "customType": "regex",
+      "description": "Home Assistant image on rpi-srv-02 (ansible/roles/home_assistant, ADR-092). Applied only by a role run; see the packageRules entry.",
+      "managerFilePatterns": [
+        "/^ansible/roles/home_assistant/defaults/main\\.yml$/"
+      ],
+      "matchStrings": [
+        "_image:\\s*\"(?<depName>[^:\"\\s]+):(?<currentValue>[^@\"\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})\""
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
       "description": "universal-silabs-flasher release baked into the local flasher image (ansible/roles/thread_matter).",
       "managerFilePatterns": [
         "/^ansible/roles/thread_matter/defaults/main\\.yml$/"
@@ -108,6 +119,16 @@
       "automerge": false,
       "labels": [
         "thread-matter"
+      ]
+    },
+    {
+      "description": "Home Assistant on rpi-srv-02 (ADR-092): never auto-merged, applied by running the home_assistant role (ansible-playbook ansible/site.yml --limit rpi-srv-02 --tags home_assistant). Before merging, read the release's backward-incompatible changes for the integrations in use (matter, otbr, thread, androidtv_remote, tplink, fritz, mobile_app, template) and check that a fresh HA backup exists.",
+      "matchFileNames": [
+        "ansible/roles/home_assistant/defaults/main.yml"
+      ],
+      "automerge": false,
+      "labels": [
+        "home-assistant"
       ]
     },
     {
