@@ -44,7 +44,7 @@ spec:
           value: n8n.woitzik.dev
         - name: N8N_PROTOCOL
           value: https
-        - name: WEBHOOK_URL
+        - name: N8N_WEBHOOK_URL
           value: https://n8n.woitzik.dev/
         - name: GENERIC_TIMEZONE
           value: Europe/Berlin
