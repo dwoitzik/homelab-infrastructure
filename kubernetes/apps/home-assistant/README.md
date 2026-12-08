@@ -9,8 +9,7 @@ Smart-home hub. Since ADR-092 it runs on `rpi-srv-02` as a Docker container
   Authelia so the Companion app works, see ADR-092) in
   `kubernetes/system/apps-ingressroute.yml`;
 - the `home-assistant-backup` PVC (nfs-client) plus a `pause` pod that mounts it, so
-  Velero takes the backup copies daily and offsite;
-- the old Deployment at `replicas: 0` and its `local-path` PVC, kept as the rollback.
+  Velero takes the backup copies daily and offsite.
 
 ## Deploy
 
@@ -48,9 +47,11 @@ them up. `HomeAssistantBackupStale` fires when the newest copy is older than 36 
 
 ## Rollback to k3s
 
-Scale `deploy/home-assistant` back to 1 in Git, restore the Service selector
-(`app: home-assistant`) and delete the EndpointSlice. Going the other way, removing the
-selector left the old `Endpoints` object behind, which the mirroring controller kept
-copying into an EndpointSlice with the dead pod IP; delete `endpoints/home-assistant`
-after such a change. The `home-assistant-config` PVC
-holds the config as of 2026-12-05.
+The old k3s Deployment and its `local-path` PVC were removed once HA had run on the Pi
+for several days with daily backups landing in Velero. Moving back means a new
+Deployment (image `ghcr.io/home-assistant/home-assistant`, `/config` on a PVC) restored
+from the newest backup tar as above, then pointing the Service back at it: add the
+selector and delete the `home-assistant-rpi-srv-02` EndpointSlice and any leftover
+`endpoints/home-assistant` object, which the mirroring controller would otherwise keep
+copying into a slice with a dead address. A tar of the last k3s config is kept in
+`/nfs-data/archive-ha-k3s/` on `ct-srv-nfs-01`.
