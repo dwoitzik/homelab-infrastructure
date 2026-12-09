@@ -153,7 +153,7 @@ whitelist_filters: []
 # this further blindly: the real SRV record at Cloudflare is correct and this
 # only affects testing the no-port hostname from inside the LAN -- external
 # players never hit AdGuard at all. See docs/AUDIT.md if revisited.
-user_rules: []
+user_rules: {{ adguard_user_rules | to_json }}
 
 dhcp:
   enabled: false
