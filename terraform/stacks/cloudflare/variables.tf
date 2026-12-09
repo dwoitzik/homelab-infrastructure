@@ -27,3 +27,9 @@ variable "mc_playit_hostname" {
   description = "playit.gg tunnel hostname for mc.woitzik.dev CNAME."
   default     = "doing-sigma.gl.joinmc.link"
 }
+
+variable "mc_playit_port" {
+  type        = number
+  description = "Port from playit's own SRV record (dig SRV _minecraft._tcp.<mc_playit_hostname>)."
+  default     = 35252
+}
