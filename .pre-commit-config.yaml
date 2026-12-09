@@ -136,6 +136,13 @@ repos:
         pass_filenames: false
         stages: [pre-commit, pre-push]
 
+      - id: site-role-tags
+        name: Every site.yml role has its own tag
+        entry: python3 scripts/check-site-role-tags.py
+        language: system
+        files: ^ansible/site\.yml$
+        pass_filenames: false
+
       - id: comment-narration-guard
         name: Comment narration guard
         description: >-

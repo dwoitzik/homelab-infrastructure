@@ -3,9 +3,12 @@
   hosts: nodes
   become: true
   roles:
-    - common
-    - docker
-    - monitoring_agent
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: monitoring_agent
+      tags: [monitoring_agent]
   post_tasks:
     # Watchtower was retired in favour of Renovate PRs, but stacks deployed
     # before that kept running and updating :latest images outside Git.
@@ -62,8 +65,10 @@
   hosts: k3s_nodes
   become: true
   roles:
-    - common
-    - k3s_node_tuning
+    - role: common
+      tags: [common]
+    - role: k3s_node_tuning
+      tags: [k3s_node_tuning]
 
 - name: K3s server Secrets encryption key (ADR-077)
   hosts: vm-srv-k3s-11
@@ -83,18 +88,25 @@
       failed_when: false
 
   roles:
-    - rpi_optimize
-    - keepalived
-    - adguard
-    - unbound
-    - haproxy
+    - role: rpi_optimize
+      tags: [rpi_optimize]
+    - role: keepalived
+      tags: [keepalived]
+    - role: adguard
+      tags: [adguard]
+    - role: unbound
+      tags: [unbound]
+    - role: haproxy
+      tags: [haproxy]
 
 - name: Provision Management Services
   hosts: mgmt_nodes
   become: true
   roles:
-    - node_exporter_native
-    - pbs
+    - role: node_exporter_native
+      tags: [node_exporter_native]
+    - role: pbs
+      tags: [pbs]
 
 # A prom/node-exporter Docker container already runs here (untracked
 # drift) -- brought under nginx_proxy_manager's compose file instead of
@@ -103,8 +115,10 @@
   hosts: dmz_proxies
   become: true
   roles:
-    - nginx_proxy_manager
-    - crowdsec_bouncer
+    - role: nginx_proxy_manager
+      tags: [nginx_proxy_manager]
+    - role: crowdsec_bouncer
+      tags: [crowdsec_bouncer]
 
 # These groups were never in `nodes` and had no dedicated play running
 # `common` either -- same gap class as the k3s_nodes fix above, never
@@ -113,69 +127,92 @@
   hosts: rybbit_nodes
   become: true
   roles:
-    - common
-    - rybbit
+    - role: common
+      tags: [common]
+    - role: rybbit
+      tags: [rybbit]
 
 - name: Provision DMZ Game Servers
   hosts: dmz_games
   become: true
   roles:
-    - minecraft
-    - enshrouded
+    - role: minecraft
+      tags: [minecraft]
+    - role: enshrouded
+      tags: [enshrouded]
 
 - name: Provision AI & LLM Services
   hosts: ai_nodes
   become: true
   roles:
-    - common
-    - node_exporter_native
-    - ollama
+    - role: common
+      tags: [common]
+    - role: node_exporter_native
+      tags: [node_exporter_native]
+    - role: ollama
+      tags: [ollama]
 
 - name: Provision Media Acquisition Stack (Mullvad-wrapped)
   hosts: media_acq_nodes
   become: true
   roles:
-    - common
-    - docker
-    - node_exporter_native
-    - media_acquisition
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: node_exporter_native
+      tags: [node_exporter_native]
+    - role: media_acquisition
+      tags: [media_acquisition]
 
 - name: Provision Jellyfin (hardware transcode)
   hosts: jellyfin_nodes
   become: true
   roles:
-    - common
-    - docker
-    - node_exporter_native
-    - jellyfin
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: node_exporter_native
+      tags: [node_exporter_native]
+    - role: jellyfin
+      tags: [jellyfin]
 
 - name: Provision NFS Storage Server
   hosts: nfs_nodes
   become: true
   roles:
-    - common
-    - nfs_server
+    - role: common
+      tags: [common]
+    - role: nfs_server
+      tags: [nfs_server]
 
 - name: Terraform runner (GitHub Actions runner + terraform toolbox image, ADR-021)
   hosts: atlantis_nodes
   become: true
   roles:
-    - common
-    - docker
-    - node_exporter_native
+    - role: common
+      tags: [common]
+    - role: docker
+      tags: [docker]
+    - role: node_exporter_native
+      tags: [node_exporter_native]
     # Only the Atlantis image survives, as the terraform toolbox the plan/apply
     # workflows run in; the role also removes the retired server's leftovers.
-    - atlantis
+    - role: atlantis
+      tags: [atlantis]
     # Registration and the systemd service need
     # github_actions_runner_registration_token via --extra-vars (short-lived,
     # never committed).
-    - github_actions_runner
+    - role: github_actions_runner
+      tags: [github_actions_runner]
 
 - name: Immich library mirror target (SSD on rpi-srv-02)
   hosts: rpi-srv-02
   become: true
   roles:
-    - immich_library_mirror_target
+    - role: immich_library_mirror_target
+      tags: [immich_library_mirror_target]
 
 # Thread border router and Matter server for Home Assistant (ADR-090).
 - name: Thread border router and Matter server
@@ -198,47 +235,60 @@
   hosts: rpi-srv-02
   become: true
   roles:
-    - k3s_kine_backup_target
+    - role: k3s_kine_backup_target
+      tags: [k3s_kine_backup_target]
 
 - name: K3s datastore off-host copies
   hosts: vm-srv-k3s-11
   become: true
   roles:
-    - k3s_kine_backup
+    - role: k3s_kine_backup
+      tags: [k3s_kine_backup]
 
 - name: Proxmox Host — Power Management
   hosts: pve_hosts
   become: true
   roles:
-    - pve_power
-    - pve_host_mounts
-    - node_exporter_native
-    - k3s_auto_upgrade
+    - role: pve_power
+      tags: [pve_power]
+    - role: pve_host_mounts
+      tags: [pve_host_mounts]
+    - role: node_exporter_native
+      tags: [node_exporter_native]
+    - role: k3s_auto_upgrade
+      tags: [k3s_auto_upgrade]
     # BRIEFING-V4.md Phase 3: PBS's own nightly-backup job covers VMs/CTs,
     # never the hypervisor's own config (/etc/pve, network config) --
     # confirmed live, a real gap. Daily to Garage S3, staggered an hour
     # after PBS's own 03:00 job.
-    - pve_host_backup
+    - role: pve_host_backup
+      tags: [pve_host_backup]
     # The Immich library's only copy besides the USB stick it lives on.
-    - immich_library_backup
+    - role: immich_library_backup
+      tags: [immich_library_backup]
     # Item 5 of the 2026-08-23 steady-state consolidation goal: the
     # Prometheus-based NVMeWearWarning/NVMeWearCritical alerts exist as code
     # but don't fire yet (node-exporter-pve blocked by the unapplied
     # fwd_04a_srv_monitoring firewall rule) -- runs directly on the host
     # instead, no dependency on that pipeline.
-    - ssd_wear_check
+    - role: ssd_wear_check
+      tags: [ssd_wear_check]
     # Per-LXC memory.events and memory.pressure for the LXCMemory* alerts.
-    - pve_lxc_memory_metrics
+    - role: pve_lxc_memory_metrics
+      tags: [pve_lxc_memory_metrics]
     # Pool state, error counters and scrub age for the storage.zfs alerts.
-    - pve_zfs_health
+    - role: pve_zfs_health
+      tags: [pve_zfs_health]
     - role: pve_host_hardening
       tags: [pve_host_hardening]
     # The only host with an SSH path into every VLAN (ADR-084).
-    - ansible_drift_check
+    - role: ansible_drift_check
+      tags: [ansible_drift_check]
 
 # k3s nodes are covered by the in-cluster node-exporter instead.
 - name: Failed systemd units as metrics (SystemdUnitFailed)
   hosts: all:!k3s_nodes
   become: true
   roles:
-    - systemd_failed_units
+    - role: systemd_failed_units
+      tags: [systemd_failed_units]
