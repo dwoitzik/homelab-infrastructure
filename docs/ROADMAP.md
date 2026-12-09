@@ -219,6 +219,33 @@ posts already say the correct thing.
       `renovate/stability-days` check the same way (renovatebot/renovate#45236 names
       `pinDigest` explicitly) and add it to the rule if so.
 
+### Found by the YouTube fact-check (2026-12-09)
+
+Read-only checks while scripting the Woitzik Labs videos. Not fixed from there; listed here
+so they get fixed in this repo.
+
+- [ ] `mc.woitzik.dev` fails from outside because the playit relay routes by the hostname
+      in the Minecraft handshake. Status pings on 2026-12-09: with `doing-sigma.gl.joinmc.link`
+      in the handshake the relay answers `Paper 26.3` on 25565 and 35252; with `mc.woitzik.dev`
+      it resets the connection on both. With our SRV record the client's server-list ping sends
+      the typed host and the join sends the SRV target (Mojang MC-278651), so the list likely
+      shows the server offline while joining likely works; untested with a real client. The
+      SRV port now mirrors playit's own record (35252, #1518), which changes nothing for
+      players. Options: register `mc.woitzik.dev` with playit as an external domain (premium,
+      NS delegation of the subdomain), or give players `doing-sigma.gl.joinmc.link`. ADR-055's
+      path for the IPv6 setting is outdated: it is now per agent (Agents, agent, "Allow IPv6"),
+      and it is off.
+- [ ] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
+      outage paged nobody. Use a server-list ping with `mc.woitzik.dev` in the handshake (TCP
+      connect plus status response); a plain TCP check passes, because the relay accepts the
+      connection before resetting it.
+- [ ] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
+      `mc.woitzik.dev` rewrite says NPM's published 25565/25566 ports "have no actual stream
+      config behind them". That contradicts #903 and ADR-055, which add the stream proxy.
+      Update the comment.
+- [ ] `terraform/stacks/network/qos.tf`: the comment says "68M of the 75 Mbit upload",
+      while #1068, #1075 and the commit message give 74 Mbit/s measured. Settle the number.
+
 ### Smart home (Home Assistant)
 
 Bedroom and office first, bought step by step. Thread (Matter over Thread) is the radio:
