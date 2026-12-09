@@ -30,6 +30,6 @@ variable "mc_playit_hostname" {
 
 variable "mc_playit_port" {
   type        = number
-  description = "Public port of the playit.gg tunnel, from playit's own SRV record (dig SRV _minecraft._tcp.<mc_playit_hostname>). Not the server's local 25565."
+  description = "Port from playit's own SRV record (dig SRV _minecraft._tcp.<mc_playit_hostname>)."
   default     = 35252
 }
