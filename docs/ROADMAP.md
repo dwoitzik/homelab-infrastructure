@@ -224,20 +224,21 @@ posts already say the correct thing.
 Read-only checks while scripting the Woitzik Labs videos. Not fixed from there; listed here
 so they get fixed in this repo.
 
-- [ ] `mc.woitzik.dev` from outside is down, and the cause is our SRV record, not playit.
-      `terraform/stacks/cloudflare/main.tf` (`cloudflare_dns_record.mc_srv`) hard-codes
-      `port = 25565`, but the playit tunnel listens on 35252: playit's own record
-      `_minecraft._tcp.doing-sigma.gl.joinmc.link` is `1 1 35252 doing-sigma.gl.at.ply.gg`.
-      Checks on 2026-12-09 (server-list ping, read-only): the relay on 25565 accepts the TCP
-      connection and resets it (5 of 5); `doing-sigma.gl.at.ply.gg:35252` answers `Paper 26.3`,
-      0/20. The agent shows "connected for 5 days", IPv6 is off in the agent settings (the
-      setting moved from account settings to Agents → agent, so ADR-055's path is outdated).
-      Fix: SRV `port = 35252`, target `doing-sigma.gl.at.ply.gg` (as playit publishes it), or
-      make the port a variable next to `mc_playit_hostname`. Until then players can enter
-      `doing-sigma.gl.joinmc.link` without a port.
+- [ ] `mc.woitzik.dev` fails from outside because the playit relay routes by the hostname
+      in the Minecraft handshake. Status pings on 2026-12-09: with `doing-sigma.gl.joinmc.link`
+      in the handshake the relay answers `Paper 26.3` on 25565 and 35252; with `mc.woitzik.dev`
+      it resets the connection on both. With our SRV record the client's server-list ping sends
+      the typed host and the join sends the SRV target (Mojang MC-278651), so the list likely
+      shows the server offline while joining likely works; untested with a real client. The
+      SRV port now mirrors playit's own record (35252, #1518), which changes nothing for
+      players. Options: register `mc.woitzik.dev` with playit as an external domain (premium,
+      NS delegation of the subdomain), or give players `doing-sigma.gl.joinmc.link`. ADR-055's
+      path for the IPv6 setting is outdated: it is now per agent (Agents, agent, "Allow IPv6"),
+      and it is off.
 - [ ] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
-      outage paged nobody. A server-list ping (TCP connect plus status response) catches it;
-      a plain TCP check would not, because the relay accepts the connection before resetting it.
+      outage paged nobody. Use a server-list ping with `mc.woitzik.dev` in the handshake (TCP
+      connect plus status response); a plain TCP check passes, because the relay accepts the
+      connection before resetting it.
 - [ ] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
       `mc.woitzik.dev` rewrite says NPM's published 25565/25566 ports "have no actual stream
       config behind them". That contradicts #903 and ADR-055, which add the stream proxy.
