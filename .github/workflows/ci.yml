@@ -159,7 +159,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Install ansible-lint
         run: pip install "ansible-lint==26.4.0" "ansible-core>=2.16,<2.19"
