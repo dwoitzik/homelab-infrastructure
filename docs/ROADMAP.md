@@ -247,6 +247,187 @@ Later upgrades, noted rather than bought:
 - [ ] IoT VLAN 40 Wi-Fi through a VLAN-capable access point on the MikroTik, needed
       before more Wi-Fi devices are added
 
+### Found by the blog and video fact audit (2026-12-09)
+
+A fact audit of the woitzik.dev posts and the Woitzik Labs video scripts checked their
+claims against this repo and the live lab. These are the places where repo docs,
+comments or PR text contradict the code or the live state. Each item was re-checked
+against `main` on 2026-12-09; items marked "reported by audit, re-verify" depend on
+live state that was not re-read for this list.
+
+Live-state drift and monitoring gaps:
+
+- [ ] NVMe wear at 91 % notifies nobody. Since #1392 only `NVMeWearCritical` (spare
+      < 90 % or wear >= 120 %) is routed to Discord; `NVMeWearWarning` fires but stays in
+      the Alertmanager UI and the weekly report. The "Done in this review" table above
+      still says "Drive-wear warnings reach Discord", the storage-wear section still says
+      80 % with 90 % around the end of December, and the header comment of
+      `ansible/roles/ssd_wear_check/templates/ssd-wear-check.sh.j2` still describes the
+      old ">= 90% used or spare < 10%" trigger. Decide how the current level reaches a
+      human and update all three. Wear figure reported by audit, re-verify.
+- [ ] NVMe writes on 2026-12-08 and 2026-12-09 ran at about 3x the level after #1027 and
+      the 2026-11-29 changes (334 GB on 2026-12-08, mostly k3s VM disks). Not investigated.
+      Reported by audit, re-verify.
+- [ ] `kubernetes/system/cert-manager/application.yml` has no `CreateNamespace=true`
+      (only `ServerSideApply=true`). The `cert-manager` Namespace comes from
+      `kubernetes/system/infrastructure/pod-security-standards.yml` in a different
+      Application with no sync-wave ordering, so a from-scratch bootstrap can fail if
+      cert-manager syncs first.
+- [ ] No role installs `nfs-common` on the k3s nodes (only `nfs_server` and
+      `home_assistant` do), while every `nfs-client` PVC and the static Garage PV mount
+      NFS. A rebuilt node from a minimal image would not mount them.
+- [ ] `terraform-routeros/routeros` is pinned to 1.99.1. Upstream has had no commit since
+      2026-03-16 and issue #1020 "Abandoned?" is open. Supply risk for every network stack
+      change; decide on a fork or a migration path.
+- [ ] IngressRoute `vault-main` (`kubernetes/system/other-ingressroute.yml`,
+      `secrets.woitzik.dev`) may be dead: `kubernetes/system/vault/network-policies.yml`
+      has default-deny ingress and allows only the `vault` and `external-secrets`
+      namespaces, not Traefik in `kube-system`. Untested; either allow Traefik or remove
+      the route.
+- [ ] The CrowdSec bouncer key Secrets (`crowdsec-bouncer-key` for Traefik,
+      `crowdsec-bouncer-key-traefik` for the LAPI) are referenced but not defined by any
+      ExternalSecret or manifest. Hand-made, so a rebuild loses them.
+- [ ] `pve-config-backup.service` (`ansible/roles/pve_host_backup`) has no `OnFailure=`.
+      The follow-up was tracked as REL-076, which no longer exists anywhere.
+- [ ] CoreDNS cache: e08960fe says the cache TTL went from 30 s to 300 s, but no file in
+      that commit changes CoreDNS (k3s rewrites its own manifest) and the live value is
+      back at 30. Untracked. Reported by audit, re-verify.
+- [ ] `onboot`: `docs/compute-nodes.md` and `docs/OPERATIONS.md` say every VM/LXC has
+      `onboot=1` (re-verified live), but `pve_onboot_status` shows `lxc/100` at 0.
+      Reported by audit, re-verify.
+- [ ] Vault runs with 2 of 3 key shares; no current doc records the key split (an old
+      comment said 3 of 5). Reported by audit, re-verify, then document it in
+      `DISASTER-RECOVERY.md`.
+
+Wrong docs and ADRs:
+
+- [ ] `docs/compute-nodes.md`: ZFS ARC row says `zfs_arc_max=16GB` (live-verified), but
+      `pve_power_zfs_arc_max_bytes` is 4 GiB; dirty data says "no longer overridden" (4 GB
+      default), but `pve_power` sets `zfs_dirty_data_max` to 256 MiB (and
+      `docs/OPERATIONS.md` still has the older 1 GB); `ct-srv-nfs-01` listed with 2 GB,
+      `lxc.tf` has 4096; `vm-srv-k3s-11` listed with 4 cores / 12 GB, `vm.tf` has 6 cores /
+      14336; line 37 calls k3s-11 "control-plane + etcd" although line 31 and ADR-015 say
+      SQLite/kine; both Raspberry Pis "128 GB SD card", but rpi-srv-02 boots from its USB
+      SSD; the guest table has no `ct-srv-rybbit-01`.
+- [ ] `docs/k3s-architecture.md`: k3s-11 at 4 vCPU / 12 GB; `vm.tf` has 6 cores / 14336.
+- [ ] `docs/HARDWARE.md`: the "Replacement trigger" still says replace at
+      `percentage_used >= 90`, although #1392 kept the drive and changed the alerts; "Still
+      open" says `node-exporter-pve` is down and blocked by `fwd_04a_srv_monitoring`
+      (same in `docs/STEADY-STATE.md` around lines 98-112, ADR-050 and ADR-053), but the
+      rule is imported and `NVMeWearWarning` fires; SABnzbd scratch is still "host tmpfs
+      (20 GB)", but it is a ZFS dataset since ADR-073.
+- [ ] `docs/backup-strategy.md`: Velero "Daily at 03:00", `schedule.yml` runs at
+      `0 5 * * *`; stage 3 says "neither offsite leg is currently active", the intro says
+      the R2 leg is active.
+- [ ] `docs/OPERATING-MODEL.md`: Kyverno "runs in Audit mode only", the policies use
+      `validationActions: [Deny]`; the Discord list still names `KubePodCrashLooping` and
+      `KubeJobFailed`, dropped in #575; "41 live Applications" (61 live, reported by
+      audit); one critical certificate alert named, there are four
+      (`CertManagerCertNotReady`, `CertManagerRenewalOverdue`, `TLSCertExpiringImminent`,
+      `K3sCertificateExpiringSoon`).
+- [ ] `docs/STEADY-STATE.md` (Quarterly): the DR game day is "not yet automated", but the
+      `dr-game-day` CronJob exists since #576.
+- [ ] ADR-004 is still "Accepted" and describes PBS as the LXC `ct-mgmt-pbs-01` with an
+      active Google Drive sync and a Healthchecks.io ping. PBS is host-native and the sync
+      cron is disabled (REL-051). Mark it superseded or add a status note.
+- [ ] ADR-005, ADR-016 and `kubernetes/system/nfs-provisioner/README.md` call `nfs-client`
+      the default StorageClass; the chart sets `defaultClass: false` and `local-path` is
+      the default.
+- [ ] ADR-016: `nfs-client` durability "depends entirely on `ct-srv-nfs-01`'s own ZFS
+      redundancy", but `/nfs-data` is on `local-lvm`, not ZFS (`docs/compute-nodes.md`
+      says so).
+- [ ] ADR-055: says the `npm` container "had never published the stream ports at all";
+      it published 25565/25566 from early April 2026 (6d9ef631) until #600 (ac38e6c9,
+      2026-08-28). The path diagram puts "CrowdSec in front" of the stream proxy, but
+      CrowdSec on the DMZ proxy only reads the HTTP fallback log and `auth.log`, so stream
+      traffic produces no detections (the nftables bouncer only applies existing
+      decisions). The Decision routes LAN players through the proxy, but AdGuard rewrites
+      `mc.woitzik.dev` straight to the game LXC (10.0.30.3).
+- [ ] `docs/garage-velero-design-2026-07-17.md`: lists `garage-data` as `nfs-client`, it is
+      a static PV (`storageClassName: ""`); it says the 07-12 corruption was in
+      `db.sqlite` (metadata on `local-path`) and later that it "was on NFS-backed data".
+- [ ] `docs/vault-terraform-plan-2026-07-17.md`: the proposal has no ROADMAP entry, and
+      the policy names in it do not match the live policies (reported by audit,
+      re-verify). Track or archive it.
+- [ ] ADR-014 step 0 (clear the `home.lan` search domain) has no record of being run;
+      059ba84f (2026-08-13) says the k3s pods inherited `woitzik.dev`. Add a note on what
+      happened to step 0.
+- [ ] ADR-024: the `vm-211-disk-1` follow-up (attach in `vm.tf`) is still open, and the ADR
+      still describes a hostPath mount; #1176 moved it to a local PV.
+- [ ] ADR-022 is "Accepted (decision only, migration not yet executed)"; ADR-029 chose a
+      warm standby instead. Mark it superseded by ADR-029.
+- [ ] ADR-040 says keys ending `.override`; `coredns-custom.yml` uses
+      `woitzik-dev-internal.server`.
+- [ ] ADR-034: the watchdog backoff "15/30/60/120/240 minutes" does not match
+      `pve-watchdog.sh.j2` (`MAX_BACKOFF_MIN=480`, initial 60, reset to 30, and the script
+      comments contradict each other). The RAPL section calls world-readable `energy_uj`
+      "not a security trade-off"; the kernel made it root-only for PLATYPUS
+      (CVE-2020-8694, AMD: CVE-2020-12912). Address it or record the accepted risk.
+- [ ] ADR-030: "MetalLB itself refuses connections from any other source IP";
+      `loadBalancerSourceRanges` is enforced by kube-proxy, not MetalLB.
+- [ ] ADR-036: Consequences still lists the `topologySpreadConstraints` manifest PRs as
+      pending, while the ADR's own correction chose `nodeAffinity` and no
+      `topologySpreadConstraints` exist in the repo.
+- [ ] ADR-069: content depot given as 8.16 GB in one place and 8.16 GiB in another; Steam
+      reports 8,049,323,351 bytes (reported by audit). Settle the number and the unit.
+- [ ] ADR-028: a "191MB leftover workspace" containing "~195MB of database dump
+      tarballs". Settle the sizes.
+- [ ] ADR-037: "16 GB more headroom than actually existed", but its own numbers (ARC
+      assumed 4 GB, actual 16 GB) give 12 GB.
+- [ ] ADR-071 and #964: "thirteen images across nine roles" carried a floating or no tag;
+      the diff has 13 such lines in 7 roles (adguard, mikrodash, minecraft,
+      monitoring_agent, nginx_proxy_manager, rybbit, unbound). The other changes in the PR
+      only added digests to already-tagged images.
+- [ ] ADR-082 and `ansible/roles/k3s_auto_upgrade/defaults/main.yml`: PBS backup "on odd
+      days at 03:00"; it runs daily since #1289 (`pbs_vzdump_schedule: "*-*-* 03:00:00"`).
+- [ ] Smart home list above: "Companion app access past Authelia" is done (ADR-092
+      amendment) but unchecked.
+
+Wrong code comments, PR and commit text:
+
+- [ ] `terraform/stacks/proxmox/vm.tf` (around line 43) and `lxc.tf` (around 720-729):
+      `cpuunits` 2048 is "2x the default 1024"; with cgroup v2 the Proxmox default is 100.
+- [ ] `terraform/stacks/network/ipv6_network.tf` (around line 55): `/ipv6/nd set ...
+      advertise=no` is not a valid RouterOS property, and the comment says ND is not
+      exposed in the provider; `routeros_ipv6_neighbor_discovery` exists in 1.99.1. The
+      ether1 RA suppression is not in Terraform. Model it there.
+- [ ] `scripts/check-host-memory-overcommit.py` header: VM `dedicated` "pre-allocated" as
+      a host reservation (the VMs balloon, ADR-037), and the history comments call k3s-13
+      an etcd member.
+- [ ] `kubernetes/apps/network-policies-egress.yml` (around line 413): the in-cluster
+      Service is "outside allow-egress-homepage-lan's 10.0.0.0/8"; the Service CIDR
+      10.43.0.0/16 is inside it.
+- [ ] `kubernetes/system/monitoring/application.yml` (around line 382): k3s-13 "4GB,
+      smallest node"; `vm.tf` gives it 8192, the same as k3s-12.
+- [ ] `kubernetes/system/postgres/postgres-monitoring.yml` header: `podMonitorRelabelings`
+      "only rewrites already-scraped samples"; they are target relabelings applied before
+      the scrape.
+- [ ] `kubernetes/system/argocd/argocd-cm.yml:13`: garbled comment "Default is 180s of
+      every 30s→3m polling loop".
+- [ ] `kubernetes/apps/homepage/homepage.yml:192`: Open WebUI described as
+      `gemma2:27b`; `ollama_models` has `qwen2.5:7b-instruct` and `minicpm-v`.
+- [ ] `kubernetes/apps/trivy-operator/trivy-operator.yml` (around line 179): calls
+      aquasecurity/trivy-operator#1696 and #744 open; both are closed.
+- [ ] `kubernetes/apps/renovate/renovate.yml` (around line 190) and #358: "~30-40Mi over
+      the 2Gi cap"; the quoted 2054-2064Mi is 6-16Mi over.
+- [ ] `kubernetes/system/monitoring/snmp-exporter.yml` header: community
+      "homelab-monitor", but the scrape uses the bundled default (`public_v2`); it works
+      only because `snmp.tf` also defines `public`.
+- [ ] Immich tunnel path: #716 describes photos traffic arriving at Traefik through the
+      tunnel, #1066 says the tunnel went straight to `immich-server:2283` and bypassed
+      Traefik. Settle which was true and when.
+- [ ] Commit bb67c039 (#96): the body says redis-authelia "failed admission outright", its
+      own diff comment in `kubernetes/system/redis/redis.yml` says the change never
+      rolled to that pod.
+- [ ] Commit 73bed066 (#553) says ESO "already runs on a separately scoped credential"; it
+      read a root token until #1306.
+- [ ] PR #1020: cert-manager#7549 "not backported"; it was (v1.17.1 via #7565, v1.16.4
+      via #7566).
+- [ ] Commit 50f17c86 says Service `external-atlantis` was "never defined anywhere in the
+      repo"; #288 (5fe0a826) added it.
+- [ ] Commit 298e8868 (#1332) says the old scrub "ran through" the Sunday verify; the PR
+      body says "close to" it (00:24 plus about 6 h ends before 06:30).
+
 ## Later
 
 - [x] Publication hygiene: provider IDs, WAN details, audit lists and investigation
