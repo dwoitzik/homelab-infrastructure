@@ -4,3 +4,11 @@
 # ansible/ha-standby-dns.yml during a failover, never in inventory.
 adguard_ha_standby_failover: false
 adguard_ha_standby_frontend: 10.0.20.3
+
+# Allowlist for SDKs that apps need to start, not just to track. The McDonald's
+# app hangs on launch while split.io (feature flags) and mParticle identity are
+# blocked; its trackers (Braze, Kochava, New Relic) stay blocked.
+adguard_user_rules:
+  - "@@||split.io^"
+  - "@@||identity.mparticle.com^"
+  - "@@||config2.mparticle.com^"
