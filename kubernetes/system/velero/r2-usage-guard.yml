@@ -119,7 +119,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: r2-usage-guard
-              image: amazon/aws-cli:2.42.5@sha256:4e569d37c0b93893f660946f9b00a442b1172b1c4ba86338a3a1af3937ed62b5
+              image: amazon/aws-cli:2.43.5@sha256:3919b7efc68a94246b3b602a2dfb80ebfe4335374bce8132ba2f5fea6892e184
               command: ["/bin/bash", "/scripts/r2-usage-guard.sh"]
               env:
                 # Same placeholder as r2-backuplocation.yml's s3Url -- filled
