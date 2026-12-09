@@ -239,6 +239,8 @@ so they get fixed in this repo.
       `mc.woitzik.dev` rewrite says NPM's published 25565/25566 ports "have no actual stream
       config behind them". That contradicts #903 and ADR-055, which add the stream proxy.
       Update the comment.
+- [ ] `terraform/stacks/network/qos.tf`: the comment says "68M of the 75 Mbit upload",
+      while #1068, #1075 and the commit message give 74 Mbit/s measured. Settle the number.
 
 ### Smart home (Home Assistant)
 
