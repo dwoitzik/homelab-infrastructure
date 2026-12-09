@@ -161,6 +161,9 @@ resource "cloudflare_dns_record" "mc_playit" {
 # SRV so clients that support Minecraft service discovery reach the server as
 # mc.woitzik.dev without an explicit port. Target tracks the same playit
 # hostname as the CNAME above, so a playit reassignment updates both.
+
+# Port = playit's public tunnel port (its own SRV record), not local 25565:
+# the relay accepts TCP on 25565 and then resets, so a port check passes.
 resource "cloudflare_dns_record" "mc_srv" {
   count    = var.mc_playit_hostname != "" ? 1 : 0
   zone_id  = var.zone_id
@@ -171,7 +174,7 @@ resource "cloudflare_dns_record" "mc_srv" {
   data = {
     priority = 0
     weight   = 5
-    port     = 25565
+    port     = var.mc_playit_port
     target   = var.mc_playit_hostname
   }
   comment = "SRV for mc.woitzik.dev -> playit.gg tunnel."
