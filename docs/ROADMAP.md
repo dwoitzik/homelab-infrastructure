@@ -224,14 +224,17 @@ posts already say the correct thing.
 Read-only checks while scripting the Woitzik Labs videos. Not fixed from there; listed here
 so they get fixed in this repo.
 
-- [ ] `mc.woitzik.dev` from outside is down. The CNAME and SRV records point at the playit
-      hostname, and a server-list ping to the playit relay connects over TCP, then gets
-      `ConnectionResetError: [Errno 104] Connection reset by peer` (4 of 4 tries, 2026-12-09
-      about 17:10 CET, from the LAN). The LAN route answers: 10.0.30.3:25565 and the stream
-      proxy 10.0.30.2:25565 both return `Paper 26.3`. playit-cloud/playit-agent#194 is still
-      open, and no release up to v2.1.0 (2026-11-30) mentions an IPv6-to-IPv4 fallback fix.
-      ADR-055 says the account setting "IPv4 only" "should still be applied"; check whether
-      it was, and check the agent's journal on dmz_games.
+- [ ] `mc.woitzik.dev` from outside is down, and the cause is our SRV record, not playit.
+      `terraform/stacks/cloudflare/main.tf` (`cloudflare_dns_record.mc_srv`) hard-codes
+      `port = 25565`, but the playit tunnel listens on 35252: playit's own record
+      `_minecraft._tcp.doing-sigma.gl.joinmc.link` is `1 1 35252 doing-sigma.gl.at.ply.gg`.
+      Checks on 2026-12-09 (server-list ping, read-only): the relay on 25565 accepts the TCP
+      connection and resets it (5 of 5); `doing-sigma.gl.at.ply.gg:35252` answers `Paper 26.3`,
+      0/20. The agent shows "connected for 5 days", IPv6 is off in the agent settings (the
+      setting moved from account settings to Agents → agent, so ADR-055's path is outdated).
+      Fix: SRV `port = 35252`, target `doing-sigma.gl.at.ply.gg` (as playit publishes it), or
+      make the port a variable next to `mc_playit_hostname`. Until then players can enter
+      `doing-sigma.gl.joinmc.link` without a port.
 - [ ] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
       outage paged nobody. A server-list ping (TCP connect plus status response) catches it;
       a plain TCP check would not, because the relay accepts the connection before resetting it.
