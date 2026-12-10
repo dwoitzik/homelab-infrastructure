@@ -1,0 +1,60 @@
+---
+- name: Install rsync
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+
+- name: Ensure the dedicated SSH key for the critical-state copies exists
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C "critical-state-backup@{{ inventory_hostname }}" -f {{ critical_state_backup_key }}
+    creates: "{{ critical_state_backup_key }}"
+
+- name: Read the key's public half
+  ansible.builtin.slurp:
+    src: "{{ critical_state_backup_key }}.pub"
+  register: critical_state_backup_pubkey
+
+# rrsync -wo: the key can only write into the target root, never read the
+# copies back or reach any other path.
+- name: Authorize the key on the target host, write-only rsync into the target root
+  ansible.posix.authorized_key:
+    user: "{{ critical_state_backup_target_user }}"
+    key: "{{ critical_state_backup_pubkey.content | b64decode | trim }}"
+    key_options: 'command="/usr/bin/rrsync -wo {{ critical_state_backup_target_root }}",restrict'
+    exclusive: true
+  delegate_to: "{{ critical_state_backup_target_inventory_host }}"
+  become: true
+
+# OpenSSH 10's ssh-keyscan prints a '# host:port banner' line on stdout.
+- name: Pin the target host's SSH host key
+  ansible.builtin.known_hosts:
+    name: "{{ critical_state_backup_target_address }}"
+    key: "{{ critical_state_backup_target_address }} {{ lookup('ansible.builtin.pipe', 'ssh-keyscan -t ed25519 ' + critical_state_backup_target_address + ' 2>/dev/null | grep -v \"^#\" | cut -d\" \" -f2-') }}"
+    path: /root/.ssh/known_hosts
+
+- name: Deploy the critical-state copy script
+  ansible.builtin.template:
+    src: critical-state-backup.sh.j2
+    dest: /usr/local/sbin/critical-state-backup.sh
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Deploy the critical-state copy service
+  ansible.builtin.template:
+    src: critical-state-backup.service.j2
+    dest: /etc/systemd/system/critical-state-backup.service
+    mode: '0644'
+
+- name: Deploy the critical-state copy timer
+  ansible.builtin.template:
+    src: critical-state-backup.timer.j2
+    dest: /etc/systemd/system/critical-state-backup.timer
+    mode: '0644'
+
+- name: Enable the critical-state copy timer
+  ansible.builtin.systemd:
+    name: critical-state-backup.timer
+    daemon_reload: true
+    enabled: true
+    state: started

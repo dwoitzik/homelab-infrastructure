@@ -1,0 +1,22 @@
+---
+# Second, physically separate copy of the small critical state that otherwise sits
+# on the Proxmox host and in R2 only: the Vault raft snapshot and the Postgres dumps.
+# Velero's pre-backup hooks write both into local-path volumes on this node.
+critical_state_backup_storage_dir: /var/lib/rancher/k3s/storage
+# <namespace>_<pvc> suffix of the local-path directory, and the files taken from it.
+critical_state_backup_sources:
+  - volume: vault_vault-snapshots
+    files: "vault.snap"
+  - volume: database_pg-dumps
+    files: "*.dump"
+  - volume: apps_pg-dumps
+    files: "*.dump"
+# The hooks run with Velero's daily-backup schedule at 05:00 UTC.
+critical_state_backup_schedule: "*-*-* 06:30:00 UTC"
+critical_state_backup_key: /root/.ssh/critical_state_backup_ed25519
+critical_state_backup_staging_dir: /dev/shm
+
+critical_state_backup_target_inventory_host: rpi-srv-02
+critical_state_backup_target_address: 10.0.20.3
+critical_state_backup_target_user: critical-state-backup
+critical_state_backup_target_root: /mnt/ssd/critical-state

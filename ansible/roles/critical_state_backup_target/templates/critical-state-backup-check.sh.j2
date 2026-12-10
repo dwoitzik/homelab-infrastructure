@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Prunes old critical-state runs and publishes, per file, the newest copy's age and size.
+set -euo pipefail
+dir="{{ critical_state_backup_target_root }}"
+prom="{{ critical_state_backup_target_textfile_dir }}/critical_state_backup.prom"
+
+# Run directories are named <UTC time>, so a reverse name sort is newest first.
+mapfile -t runs < <(find "$dir" -mindepth 1 -maxdepth 1 -type d -name '20*Z' -printf '%f\n' | sort -r)
+for r in "${runs[@]:{{ critical_state_backup_target_keep_min }}}"; do
+  if [ -n "$(find "$dir/$r" -maxdepth 0 -mtime +{{ critical_state_backup_target_retention_days }})" ]; then
+    rm -rf "${dir:?}/$r"
+  fi
+done
+
+# rsync -t keeps the source mtime, so the age is that of the dump itself, not of the copy.
+tmp="$prom.$$"
+{
+  echo "# HELP critical_state_backup_file_timestamp_seconds Source modification time of the newest copy of each file on this host."
+  echo "# TYPE critical_state_backup_file_timestamp_seconds gauge"
+  echo "# HELP critical_state_backup_file_bytes Size of the newest copy of each file."
+  echo "# TYPE critical_state_backup_file_bytes gauge"
+  find "$dir" -mindepth 3 -maxdepth 3 -type f -printf '%P %T@ %s\n' | awk '
+    { split($1, p, "/"); k = p[2] "\t" p[3]
+      if (!(k in ts) || $2 > ts[k]) { ts[k] = $2; sz[k] = $3 } }
+    END { for (k in ts) { split(k, q, "\t")
+      printf "critical_state_backup_file_timestamp_seconds{volume=\"%s\",file=\"%s\"} %d\n", q[1], q[2], ts[k]
+      printf "critical_state_backup_file_bytes{volume=\"%s\",file=\"%s\"} %d\n", q[1], q[2], sz[k] } }'
+  echo "# HELP critical_state_backup_runs Number of critical-state runs kept."
+  echo "# TYPE critical_state_backup_runs gauge"
+  echo "critical_state_backup_runs $(find "$dir" -mindepth 1 -maxdepth 1 -type d -name '20*Z' | wc -l)"
+} > "$tmp"
+chmod 0644 "$tmp"
+mv "$tmp" "$prom"

@@ -277,6 +277,26 @@ when only R2 is left.
 5. Scale the application back up and verify against content (row counts of a few key
    tables, the app's own UI), not just pod status.
 
+## 5c. Vault snapshot and Postgres dumps from rpi-srv-02
+
+The same dumps and Vault's raft snapshot also leave the host once a day without R2:
+`critical-state-backup.timer` on `vm-srv-k3s-13` (06:30 UTC, after Velero's 05:00 hooks)
+copies `vault.snap` and every `*.dump` to rpi-srv-02,
+`/mnt/ssd/critical-state/<UTC time>/<namespace>_<pvc>/`, kept 7 days with at least the
+3 newest runs (roles `critical_state_backup` and `critical_state_backup_target`).
+`CriticalStateCopyStale` fires when a file's newest copy is over 30 hours old. Headscale
+and Vaultwarden are not in it: litestream replicates them to the same SSD continuously
+(section 7b).
+
+1. Copy the run you need off the Pi as root (the directory is 0700, user
+   `critical-state-backup`), for example
+   `sudo tar -C /mnt/ssd/critical-state -cf - <run> | ssh <dest> tar -xf -`.
+2. Dumps: put them in place of `/dumps/<db>.dump` on the `pg-dump` pod
+   (`kubectl cp <file> database/<pg-dump pod>:/dumps/`) and load them as in 5b, step 4.
+3. Vault: `vault operator raft snapshot restore -force vault.snap` on a running, unsealed
+   Vault. The snapshot is sealed with the old cluster's keys, so it still needs the old
+   unseal keys (section 4).
+
 ## 6. Backup layer, then bulk workload rollout
 
 1. Confirm a PBS backup job actually exists (`pvesh get /cluster/backup`) — this
