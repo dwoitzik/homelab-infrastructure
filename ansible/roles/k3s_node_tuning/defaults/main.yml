@@ -14,3 +14,5 @@ k3s_node_tuning_data_disks: []
 # Kubelet eviction on the server node (kubelet default: hard <100Mi, no soft).
 k3s_node_tuning_eviction_hard: 1Gi
 k3s_node_tuning_eviction_soft: 1536Mi
+# k3s's default disk thresholds, still in force on the agents.
+k3s_node_tuning_eviction_hard_disk: "imagefs.available<5%,nodefs.available<5%"

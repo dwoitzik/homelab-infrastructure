@@ -180,6 +180,7 @@
 # The API server shares this node with workloads whose limits add up to more than
 # its RAM; without a threshold a burst thrashes the page cache and stalls kine
 # instead of evicting the pod. Takes effect at the next k3s restart.
+# eviction-hard replaces k3s's own value as a whole, so its disk thresholds are repeated.
 - name: Set kubelet eviction thresholds on the server node
   ansible.builtin.copy:
     dest: /etc/rancher/k3s/config.yaml.d/50-kubelet-eviction.yaml
@@ -188,7 +189,7 @@
     mode: "0644"
     content: |
       kubelet-arg+:
-        - "eviction-hard=memory.available<{{ k3s_node_tuning_eviction_hard }}"
+        - "eviction-hard=memory.available<{{ k3s_node_tuning_eviction_hard }},{{ k3s_node_tuning_eviction_hard_disk }}"
         - "eviction-soft=memory.available<{{ k3s_node_tuning_eviction_soft }}"
         - "eviction-soft-grace-period=memory.available=1m"
   when: k3s_node_tuning_state_db.stat.exists
