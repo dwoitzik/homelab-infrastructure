@@ -141,15 +141,8 @@ spec:
               value: "crowdsecurity/cri-logs"
             - name: GID
               value: "0"
-            # 2026-08-17 (Section C, secrets hygiene): was a hardcoded plaintext
-            # value committed to git -- gitleaks' ruleset doesn't pattern-match
-            # this specific string as a secret, so it went unnoticed by CI.
-            # Rotated (old value invalidated by this same change -- CrowdSec's
-            # entrypoint re-registers the "traefik" bouncer with whatever key
-            # this env var holds on every container start) and moved to a real
-            # k8s Secret. Not yet Vault/ESO-backed (this agent has no live
-            # Vault write token this session) -- that migration is a real,
-            # tracked follow-up, not silently dropped; see phase8/STATE.md.
+            # The entrypoint re-registers the "traefik" bouncer with this key on
+            # every start; Vault-backed via external-secret.yml.
             - name: BOUNCER_KEY_traefik
               valueFrom:
                 secretKeyRef:
