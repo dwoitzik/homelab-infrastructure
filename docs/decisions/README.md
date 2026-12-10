@@ -78,6 +78,7 @@ skipped by accident.
 | [092](ADR-092-home-assistant-on-rpi-srv-02.md)              | Home Assistant on rpi-srv-02 next to the Thread radio, reached through Traefik via a static EndpointSlice, backups ride Velero offsite                                                          | Accepted, applied                                                                               |
 | [093](ADR-093-schedulable-k3s-server-node.md)               | The k3s server node stays schedulable (apps do not fit the agents); kubelet eviction plus memory, load and pressure alerts                                                                      | Accepted, applied                                                                               |
 | [094](ADR-094-routeros-provider-stays-pinned.md)            | terraform-routeros/routeros stays pinned at 1.99.1 while upstream is silent; new releases never auto-merge; fork only on a named trigger                                                        | Accepted, applied                                                                               |
+| [095](ADR-095-prometheus-stays-in-cluster.md)               | Prometheus stays in the cluster on the archive HDD, not on rpi-srv-02: its writes already left the NVMe (ADR-089), the TSDB does not fit the SSD                                                | Accepted (nothing to apply)                                                                     |
 
 ## In review, not yet in this table
 
