@@ -143,6 +143,13 @@ repos:
         files: ^ansible/site\.yml$
         pass_filenames: false
 
+      - id: nested-gitignore-paths
+        name: Nested .gitignore patterns are relative to their directory
+        entry: python3 scripts/check-nested-gitignore.py
+        language: system
+        files: (^|/)\.gitignore$
+        pass_filenames: false
+
       - id: comment-narration-guard
         name: Comment narration guard
         description: >-
