@@ -1,7 +1,7 @@
 # ADR-021: Replace Atlantis's public webhook with a self-hosted GitHub Actions runner
 
 **Date:** 2026-08-15
-**Status:** Accepted; implemented, Atlantis server fully retired 2026-11-15
+**Status:** Accepted; implemented, Atlantis server retired 2026-11-05, cleanup finished 2026-11-15
 
 ## Context
 
@@ -131,7 +131,10 @@ port forward, Cloudflare Tunnel, or WAN-listening service is needed at all.
   delivery path — noted in `phase8/STATE.md` as an open item, not silently assumed
   fixed.
 
-## Retirement (2026-11-15)
+## Retirement (2026-11-05, cleanup 2026-11-15)
+
+The server container, its repo config and its ingress were removed on 2026-11-05
+(#1035). The leftover env file, credentials and docs followed on 2026-11-15 (#1147).
 
 What is left of Atlantis on purpose:
 
