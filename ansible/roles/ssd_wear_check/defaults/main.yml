@@ -1,6 +1,6 @@
 ---
 ssd_wear_check_device: /dev/nvme0n1
-# HARDWARE.md's own replacement trigger, not invented here.
+# Same thresholds as NVMeWearWarning/NVMeWearCritical (hardware-temp-alerts.yml).
 ssd_wear_check_warning_pct: 80
 ssd_wear_check_critical_pct: 120
 ssd_wear_check_warning_spare_below: 50
