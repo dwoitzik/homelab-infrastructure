@@ -4,6 +4,13 @@
 **Status**: Proposal only — no changes applied
 **Decision authority**: User
 
+> **Correction (2026-12-10).** `garage-data` was never an `nfs-client` volume: it is
+> the static NFS PV `garage-data-archive` (`storageClassName: ""`) on the archive HDD,
+> as the "current state" list below says. The 2026-07-12 `db.sqlite` corruption was in
+> `garage-meta`, which was on `local-path` at the time, not on NFS; the NFS-backed
+> metadata corruption was the earlier one that `f32a8c40` (2026-06-23) recovered by
+> moving metadata off NFS. Since ADR-024 the metadata is LMDB on a dedicated disk.
+
 ---
 
 ## Problem Statement
@@ -28,10 +35,10 @@ total host + USB HDD loss is unrecoverable at the VM layer.
 
 Two PVCs with different storage backends, different rollback fates:
 
-| PVC           | Storage            | Location         | Rollback fate                          |
-| ------------- | ------------------ | ---------------- | -------------------------------------- |
-| `garage-meta` | `local-path`       | k3s node (`.13`) | Node-pinned, survives if node survives |
-| `garage-data` | NFS (`nfs-client`) | `ct-srv-nfs-01`  | Survives if NFS LXC survives           |
+| PVC           | Storage        | Location         | Rollback fate                          |
+| ------------- | -------------- | ---------------- | -------------------------------------- |
+| `garage-meta` | `local-path`   | k3s node (`.13`) | Node-pinned, survives if node survives |
+| `garage-data` | NFS, static PV | `ct-srv-nfs-01`  | Survives if NFS LXC survives           |
 
 On 2026-07-12, an unclean Garage shutdown (OOM kill) left `db.sqlite`
 corrupted. The metadata (SQLite, bucket/key ownership, access grants) and
@@ -58,13 +65,14 @@ on the same storage class → same snapshot/restore fate.
 | Dimension                      | Assessment                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Resource cost**              | Zero — no new hardware or storage                                                                                                                                                                                                                                                                                          |
-| **Migration risk**             | Medium. Moving meta to NFS: Garage SQLite on NFS was accepted risk (documented in DR doc Tier 4), but the 07-12 corruption incident showed NFS locking is not harmless. Moving data to local-path: would require a new 150Gi+ disk on the k3s node — not feasible on current 512GB SSD without displacing other workloads. |
+| **Migration risk**             | Medium. Moving meta to NFS: Garage SQLite on NFS was accepted risk (documented in DR doc Tier 4), but the 06-23 corruption incident showed NFS locking is not harmless. Moving data to local-path: would require a new 150Gi+ disk on the k3s node — not feasible on current 512GB SSD without displacing other workloads. |
 | **Downtime**                   | ~5 min. Stop Garage deployment, `kubectl cp` meta data to new PVC, restart.                                                                                                                                                                                                                                                |
 | **New storage needed?**        | No (meta→NFS) or yes (data→local-path, needs ~150Gi free)                                                                                                                                                                                                                                                                  |
 | **Full-cluster-loss recovery** | Partial improvement. Both PVCs have the same restore path, but if both are in-cluster (NFS or local-path), the circularity of REL-003 remains.                                                                                                                                                                             |
 
 **Verdict**: Fixes REL-073 (torn-state) but not REL-003 (circularity). NFS
-for SQLite is proven fragile — the 07-12 corruption was on NFS-backed data.
+for SQLite is proven fragile — the June metadata corruption happened on NFS (the
+07-12 one was on `local-path`, see the correction above).
 Moving data to local-path requires hardware you don't have yet.
 
 ### Option B: External (off-cluster) target for Velero

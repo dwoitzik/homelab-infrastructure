@@ -10,7 +10,7 @@ The homelab follows the 3-2-1 rule: 3 copies of data, on 2 different media, with
   Kopia, not just k8s manifests. `nfs-client` storage class has no CSI snapshotter, so
   this filesystem-level backup is the *only* way PVC data gets captured.)
 - **Backend:** Garage S3 (`s3.woitzik.dev`, bucket: `velero`)
-- **Schedule:** Daily at 03:00, TTL 7 days (re-verified against `kubernetes/system/velero/schedule.yml`'s `ttl: 168h0m0s` 2026-07-06 -- this doc previously said 30 days)
+- **Schedule:** Daily at 05:00 UTC (`0 5 * * *` in `kubernetes/system/velero/schedule.yml`), TTL 7 days (`ttl: 168h0m0s`)
 - **Scope:** All namespaces except `kube-system`/`kube-public`/`kube-node-lease` (`includedNamespaces: ["*"]` with those 3 excluded) -- not just `apps`/`database`/`monitoring` as previously stated here
 - **Recovery:** `velero restore create --from-backup <name>`
 
@@ -29,7 +29,7 @@ pod annotations, emptyDirs skipped by a Velero volume policy, and Postgres carri
 `pg_dump` archives instead of raw data directories (ADR-075).
 
 - **Tool:** Velero, second `BackupStorageLocation` (`r2-offsite`)
-- **Schedule:** Daily at 04:00, TTL 3 days
+- **Schedule:** Daily at 04:00 UTC (`0 4 * * *` in `offsite-schedule.yml`), TTL 3 days
 - **Status:** Active. Credentials provisioned (`velero-r2-credentials`), `r2-offsite` BSL
   `Available`, `daily-offsite` completing. Retention is budget-bound: `r2-usage-guard`
   pauses the schedule near the R2 free-tier cap, so the window is deliberately short
@@ -42,7 +42,7 @@ pod annotations, emptyDirs skipped by a Velero volume policy, and Postgres carri
 - **Tool:** Proxmox Backup Server, host-native on `pve-mgmt-01` (10.0.10.10, `proxmox-backup-proxy.service`) -- it used to be the `ct-mgmt-pbs-01` LXC, which no longer exists
 - **Storage:** ZFS dataset `archive` on `/dev/sda` (1.82 TB disk, ZFS pool `archive`), mounted at `/mnt/pbs-storage`
 - **Retention:** 7 daily / 4 weekly snapshots. Pruning only reaches guests present in the Proxmox config, so snapshots for deleted guests — and for guests added to the job's `exclude` list — are never pruned and accumulate indefinitely. Tracked in `docs/STEADY-STATE.md`.
-- **Schedule:** Daily at 03:00 (block-level deduplication, only changed chunks stored)
+- **Schedule:** Daily at 03:00 host time, Europe/Berlin (`nightly-backup` in `/etc/pve/jobs.cfg`, `*-*-* 03:00:00`; block-level deduplication, only changed chunks stored)
 - **Recovery:** Restore directly from PBS in the Proxmox web UI
 
 ## Stage 3 — Offsite Cloud (rclone → Google Drive) · **deliberately disabled**
@@ -52,8 +52,9 @@ pod annotations, emptyDirs skipped by a Velero volume policy, and Postgres carri
 - **Status: intentionally off.** Disabled because the destination Google Drive account
   doesn't have enough free space for the PBS datastore. Config/script stay deployed
   (harmless), the schedule itself is deliberately `state: absent` in
-  `ansible/roles/pbs/tasks/main.yml` — see the note at the top of this file for what
-  that means for the overall 3-2-1 posture (neither offsite leg is currently active).
+  `ansible/roles/pbs/tasks/main.yml`. The R2 leg (Stage 1b) is the only active offsite
+  copy, and it covers the `apps`, `vault`, `database` and `argocd` namespaces, not the
+  PBS datastore, so VM and LXC backups have no offsite copy.
 - **Tool:** rclone
 - **Schedule (when re-enabled):** Daily at 04:00 (`rclone sync`)
 - **Destination:** `gdrive:Backup-Homelab/PBS`

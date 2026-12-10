@@ -98,21 +98,14 @@ that keeps it that way.
 - **`atlantis apply` comments** for any Terraform PR that's actually supposed to take
   effect — plan runs automatically, apply is a deliberate PR-comment trigger by design
   (never automatic, per `ADR-021`).
-- **Disk wear alerting has no live path until `fwd_04a_srv_monitoring` is
-  applied** — the host-side `smart_nvme_*` metrics and `NVMeWearWarning`/
-  `NVMeWearCritical` rules exist but are blocked from reaching Prometheus by the
-  same firewall gap below. The Scrutiny stack that used to sit in this role was
-  removed 2026-10-03 after being confirmed never to have collected anything: it
-  cannot open a guest VM's virtual disks, and the physical NVMe it needed to watch
-  is on the Proxmox host (`docs/decisions/ADR-050-scrutiny-collector-cannot-see-
-  virtual-disks.md`). So this is now the *only* disk-wear coverage the lab has, and
-  it is not firing yet — read the wear figure in `docs/HARDWARE.md` monthly until
-  the gap is closed.
-- **Fix the `fwd_04a_srv_monitoring` MikroTik/Terraform-state gap** — blocks
-  `node-exporter-pve` from reaching Prometheus, which means NVMe wear alerts and host
-  power/thermal metrics exist as code but don't actually fire yet. Needs real
-  MikroTik/Terraform state-import time, not urgent but real (`docs/ROADMAP.md` has the
-  full trigger condition).
+- **Disk wear is watched from the Proxmox host only.** The Scrutiny stack that used to
+  sit in this role was removed 2026-10-03 after being confirmed never to have collected
+  anything: it cannot open a guest VM's virtual disks, and the physical NVMe it needed
+  to watch is on the Proxmox host (`docs/decisions/ADR-050-scrutiny-collector-cannot-see-
+  virtual-disks.md`). The host's `smart_nvme_*` metrics reach Prometheus through
+  `node-exporter-pve` (the `fwd_04a_srv_monitoring` router rule is imported into
+  Terraform and the target is up), so `NVMeWearWarning`/`NVMeWearCritical` evaluate;
+  thresholds and the current reading are in `docs/HARDWARE.md`.
 - **CIS kubelet file-permission findings (4.1.3-4.1.8)** — plain `chmod`/`chown` on
   each k3s VM, no restart needed, just needs someone with real SSH access to those VMs
   (this agent's key was only ever deployed to `pve`/`rpi-srv-01`/`rpi-srv-02`/GitHub).
@@ -183,8 +176,8 @@ that keeps it that way.
   confirm the restored data was real and complete, not just "exit 0."
 - **Automated 2026-08-26**: SSD wear is now checked automatically — the
   `ssd_wear_check` Ansible role (`ansible/roles/ssd_wear_check/`) runs a systemd timer
-  on `pve-mgmt-01` on the 1st of the month, reads `smartctl` directly (bypassing the
-  still-blocked Prometheus pipeline below), checks against the replacement trigger,
+  on `pve-mgmt-01` on the 1st of the month, reads `smartctl` directly (independent of
+  the Prometheus pipeline), checks against the replacement trigger,
   and posts a summary with a rate-based projected-date estimate to Discord every run.
   Still worth a human glance at the Discord post, not a blind trust-and-ignore.
 - Clear the Renovate PR backlog — merge what's safe, investigate anything held back
@@ -196,8 +189,12 @@ that keeps it that way.
   restore something (a PVC, a VM from PBS, a CNPG cluster from WAL-G) to a scratch
   target and confirm the procedure still matches reality. The 2026-08-13 rebuild
   proved the full procedure once under real pressure; a quarterly partial exercise is
-  what keeps it trustworthy between real incidents. Not yet automated as a scheduled
-  job — see the Open item below.
+  what keeps it trustworthy between real incidents. Partly automated: the `dr-game-day`
+  CronJob (`kubernetes/system/monitoring/dr-game-day.yml`, #576) runs at 10:00 UTC on
+  the 1st of January, April, July and October, deletes the stateless `homepage` pod and
+  times its recovery, and `monthly-restore-test` restores a Velero backup into a scratch
+  namespace every month. Restoring a stateful service, a VM from PBS or a CNPG cluster
+  stays a manual exercise, because an unattended job must not take down real data.
 - **Automated 2026-08-26**: dependency/CVE review beyond Renovate's own PRs is now a
   scheduled quarterly job — `dependency-cve-review.timer`/`.service` on
   `ct-srv-claude-agent` (this agent's own host, deliberately not committed to this

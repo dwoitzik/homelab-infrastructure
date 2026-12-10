@@ -1,8 +1,11 @@
 # nfs-subdir-external-provisioner
 
 Backs the `nfs-client` StorageClass — dynamic PV provisioning against the NFS server
-LXC (`ct-srv-nfs-01`, `10.0.20.100:/nfs-data/k8s-general`). Default StorageClass for
-bulk/shared data without its own locking-sensitive embedded database.
+LXC (`ct-srv-nfs-01`, `10.0.20.100:/nfs-data/k8s-general`). Used for bulk/shared data
+without its own locking-sensitive embedded database. It is not the cluster default
+(`defaultClass: false` in `application.yml`; `local-path` is), so every PVC that wants
+it sets `storageClassName: nfs-client`. `/nfs-data` is an ext4 volume on `local-lvm`,
+not ZFS, and is excluded from PBS (`backup=0`); Velero is its only backup.
 
 ## Not safe for embedded databases
 
