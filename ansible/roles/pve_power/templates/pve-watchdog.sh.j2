@@ -7,12 +7,6 @@ LOAD1=$(awk '{print $1}' /proc/loadavg)
 LOAD1_INT=${LOAD1%.*}
 STATE=/tmp/pve-watchdog.state
 MAX_BACKOFF_MIN=480
-# 2026-08-22: threshold was 25, initial backoff 15min -- both too tight for
-# this host's real usage pattern (a legit ansible/kubectl bulk-apply session
-# routinely bursts load into the high-20s/low-30s for a few minutes, which
-# isn't the REL-012 crash precursor this watchdog exists to catch, just
-# normal IaC work). Raised threshold to 30 and initial backoff to 60min so a
-# single busy session doesn't generate a wall of alerts.
 ALERT=""
 [ "${POOL%.*}" -ge 92 ] 2>/dev/null && ALERT="${ALERT}Pool ${POOL}% (>=92). "
 [ "$TEMP" -ge 90 ] && ALERT="${ALERT}CPU temp ${TEMP}C (>=90). "
@@ -52,18 +46,9 @@ else
   MAINTENANCE_ACTIVE=0
 fi
 
-# 2026-08-21: escalating backoff instead of a flat 15min rate limit -- a
-# condition that stays true for hours (e.g. an overnight load spike) used to
-# re-alert every 15min all night (~4/hr), which is exactly what generated the
-# ntfy spam complaint. State now tracks <last_alert_epoch> <next_backoff_min>;
-# each repeat alert for the SAME ongoing condition doubles the wait (15 -> 30
-# -> 60 -> 120 -> 240, capped), so a long-sustained issue still gets you
-# notified promptly at first and periodically thereafter, but tapers off
-# instead of spamming. The backoff resets to 30min the moment the condition
-# actually clears, so a fresh/different problem right after a quiet period
-# still alerts promptly -- deliberately not a blanket "quiet hours" window,
-# which would also silence a genuinely new problem that happens to start
-# overnight.
+# A condition alerts at once, then repeats after 60, 120, 240 and 480 minutes and every
+# 480 after that, so an all-night condition does not spam. Clearing it deletes the
+# state, so a new problem alerts at once even overnight (no blanket quiet hours).
 # -f guard: the redirect fails before read's own 2>/dev/null is applied, printing
 # 'No such file or directory' on every run where the state file is absent.
 if [ -f "$STATE" ]; then
