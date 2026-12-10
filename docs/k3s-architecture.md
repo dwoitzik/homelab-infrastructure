@@ -18,7 +18,7 @@ failure either way.
 
 | Node            | Role                                                  | vCPU | RAM   |
 | --------------- | ----------------------------------------------------- | ---- | ----- |
-| `vm-srv-k3s-11` | Control plane (SQLite via kine) + worker, sole server | 4    | 12 GB |
+| `vm-srv-k3s-11` | Control plane (SQLite via kine) + worker, sole server | 6    | 14 GB |
 | `vm-srv-k3s-12` | Worker (agent only)                                   | 4    | 8 GB  |
 | `vm-srv-k3s-13` | Worker (agent only)                                   | 4    | 8 GB  |
 
@@ -31,10 +31,11 @@ server) without adding availability. If k3s-11 is down, rebuild it (see
 
 ## 2. Storage (NFS + local-path)
 
-Longhorn was removed (2026-06 migration, see ROADMAP.md). Most PVCs use the `nfs-client`
-storage class, backed by `ct-srv-nfs-01` (ZFS-backed export). There is no
-in-cluster replication for PV data — durability relies entirely on the NFS server's ZFS
-redundancy plus Velero backups (see `docs/backup-strategy.md`).
+Longhorn was removed (2026-06 migration, see ROADMAP.md). Bulk and shared data use the
+`nfs-client` storage class, backed by `ct-srv-nfs-01`, whose `/nfs-data` export is an
+ext4 volume on `local-lvm` (the single boot NVMe), not ZFS. There is no replication for PV
+data at any layer, and PBS skips that volume (`backup=0`), so durability relies on Velero
+backups alone (see `docs/backup-strategy.md`).
 
 **`nfs-client` is NOT safe for embedded databases** (SQLite, BoltDB, etc.) — NFS's
 locking/WAL model is incompatible with how these engines manage concurrent access.
@@ -47,11 +48,16 @@ back onto the node it first bound to; if that node is lost, the data is gone unl
 restored from a Velero backup. New apps with an embedded DB should default to
 `local-path`, not `nfs-client`.
 
-- Default storage class: `nfs-client` (bulk/shared data, blob storage, anything without
-  its own locking-sensitive embedded DB)
-- `local-path` (k3s built-in, node-local): embedded-DB apps listed above, plus uptime-kuma
-- NFS server: `ct-srv-nfs-01` — only 2GB RAM as of 2026-06-23 (was 512MB,
-  OOM-killed once already); see `docs/compute-nodes.md`
+- Default storage class: `local-path` (k3s built-in, node-local), the k3s default; the
+  `nfs-client` chart sets `defaultClass: false`. Embedded-DB apps, CNPG instances and
+  Vault use it.
+- `nfs-client`: bulk/shared data, blob storage, anything without its own
+  locking-sensitive embedded DB. Every such PVC names the class explicitly.
+- Static PVs without a provisioner: Garage data on the archive HDD over NFS, Garage
+  metadata on a dedicated disk (ADR-024), and `nfs-hdd` plus Uptime Kuma's zvol for
+  monitoring state (ADR-089)
+- NFS server: `ct-srv-nfs-01`, 4 cores / 4 GB (was 512 MB and OOM-killed once); see
+  `docs/compute-nodes.md`
 - Exception: `media` PVC (Jellyfin) is a direct NFS mount to the Proxmox host, not
   provisioned via the nfs-client provisioner
 

@@ -1,7 +1,18 @@
 # Vault Configuration Under Terraform — Staged Plan
 
 **Date**: 2026-07-17
-**Status**: Proposal only — each stage requires explicit authorization
+**Status**: Archived 2026-12-10, never started. Not tracked in `docs/ROADMAP.md`;
+kept as a record of the proposal, not as a plan of record.
+
+> **Out of date.** The names below are examples from July and do not match the Vault
+> configuration this repo documents now. External Secrets authenticates as Kubernetes
+> auth role `external-secrets` with policy `external-secrets` (read on `secret/data/*`,
+> `DISASTER-RECOVERY.md` §4), not an `eso` role and policy, and there are no per-app
+> policies. Other documented policies are `raft-snapshot`
+> (`kubernetes/system/vault/README.md`) and `agent-garage-homepage` (ADR-025). The
+> Helm chart is 0.34.1, not 0.28.1, and `docs/secrets-inventory.md` no longer exists.
+> The live `vault policy list` was not read for this note. Anyone picking this up
+> starts from the live configuration, not from this file.
 **Prerequisite**: REL-065 (break-glass restore) proven working
 **Context**: Vault is the trust root for every other secret. This plan
 brings configuration (not secret values) under Terraform in a staged,

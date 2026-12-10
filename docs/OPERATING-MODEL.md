@@ -40,14 +40,19 @@ cluster, so this separate path was necessary.
 Routed to Discord today:
 
 - Everything `severity: critical` (Proxmox/RPi host temp, control-plane down, storage
-  >93% full, Postgres-alert critical tier, `CertManagerCertNotReady`,
-  `VeleroBackupFailed`).
-- Explicitly named `severity: warning` alerts that matter at steady-state:
-  `KubePodCrashLooping`, `KubeJobFailed` (covers Renovate's own CronJob failing),
-  `KubeNodeNotReady`, `CertManagerCertExpirySoon`, `VeleroBackupPartialFailure`.
-- ArgoCD `on-health-degraded`, `on-sync-failed`, `on-sync-status-unknown` — for every
-  Application, via ArgoCD's own default-subscription mechanism, no per-app annotation
-  needed.
+  >93% full, Postgres-alert critical tier, the four certificate alerts
+  `CertManagerCertNotReady`, `CertManagerRenewalOverdue`, `TLSCertExpiringImminent` and
+  `K3sCertificateExpiringSoon`, `VeleroBackupFailed`, `NVMeWearCritical`).
+- Explicitly named warnings that matter at steady state, listed in
+  `kubernetes/system/monitoring/alertmanager-config.yml`: `KubeNodeNotReady`,
+  `CertManagerCertExpirySoon`, `VeleroBackupPartialFailure`, the Proxmox
+  storage-capacity alerts, failed Velero CronJobs, failed systemd units, and the
+  stale-metric alerts (ZFS, PBS verify, SMART, LXC memory and others).
+  `KubePodCrashLooping` and `KubeJobFailed` were dropped from Discord in #575; they
+  stay visible in Alertmanager.
+- ArgoCD `on-health-degraded` and `on-sync-failed` for every Application, via ArgoCD's
+  own default subscription, no per-app annotation needed. `on-sync-status-unknown`
+  was dropped in #575 (transient refresh state, fired for dozens of apps at once).
 
 Deliberately **not** routed: routine `severity: warning` noise
 (`KubeMemoryQuotaOvercommit` and similar) that would make Discord noisy without being
@@ -57,19 +62,24 @@ See `docs/STEADY-STATE-RUNBOOK.md` for what to actually do when each of these fi
 
 ## What self-heals
 
-- **ArgoCD**: `syncPolicy.automated.selfHeal: true` on all 41 live Applications — a
-  merged manifest change deploys itself, and manual `kubectl` drift on anything ArgoCD
-  tracks gets reverted automatically. Treat every merge to `main` as a deploy.
+- **ArgoCD**: `syncPolicy.automated.selfHeal: true` on every Application (61 live on
+  2026-12-10) — a merged manifest change deploys itself, and manual `kubectl` drift on
+  anything ArgoCD tracks gets reverted automatically. Treat every merge to `main` as a deploy.
 - **Docker containers** (media stack, Minecraft, AdGuard/unbound, etc.):
   `restart: unless-stopped` — crashes and host reboots self-recover the process, not
   the data.
 - **Media acquisition** (`ansible/roles/media_acquisition/`): Docker healthchecks + an
   `autoheal` sidecar force-restart anything Docker marks unhealthy; a queue watchdog
   cron clears stuck Sonarr/Radarr queue items every 10 minutes.
-- **Kyverno** runs in Audit mode only — it reports policy violations, it does not
-  block or auto-remediate. This is deliberate, not a gap: enforcement mode on a
-  single-operator homelab risks a bad policy silently blocking a legitimate deploy with
-  no one around to notice quickly.
+- **Kyverno** enforces: its three `ValidatingPolicy` resources
+  (`kubernetes/system/kyverno/policies.yml`: resource limits, no `latest` tag, no
+  privileged containers) use `validationActions: [Deny]` and reject non-compliant
+  admissions in the namespaces they select (`apps`, `database`, `security`, and for
+  privileged containers also `monitoring` and `external-secrets`). They fail open
+  (`failurePolicy: Ignore`), so a Kyverno outage does not block deploys, and they do
+  not auto-remediate; the CronJob in
+  `kubernetes/system/monitoring/kyverno-policy-drift-check.yml` checks pods that were
+  already running.
 
 ## What stays manual, on purpose
 

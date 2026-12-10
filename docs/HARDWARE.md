@@ -5,16 +5,16 @@ for a problem this hardware doesn't have, or a regression for one it does.
 
 ## Inventory
 
-| Node                             | Role                                                     | Spec                                                                                                                                                                            |
-| -------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pve-mgmt-01`                    | Proxmox host, sole physical compute node                 | Single box — everything else (VMs, LXCs) runs on it                                                                                                                             |
-| `vm-srv-k3s-11`                  | k3s control-plane (sole server)                          | VM, boot disk on `local-lvm`                                                                                                                                                    |
-| `vm-srv-k3s-12`, `vm-srv-k3s-13` | k3s workers                                              | VMs, same storage                                                                                                                                                               |
-| `rpi-srv-01`, `rpi-srv-02`       | DNS/edge (AdGuard + Unbound, VRRP-paired via keepalived) | RPi 4B; `rpi-srv-01` boots from SD, `rpi-srv-02` from its USB SSD with the SD card as fallback                                                                                  |
-| Boot/VM-image storage            | `local-lvm` (LVM-thin, VG `pve`)                         | **DRAM-less consumer NVMe.** No onboard write cache — every sustained write burst hits raw flash directly.                                                                      |
-| Bulk/archive storage             | `media`/`archive` ZFS pool                               | HDD-backed, ample capacity, slow — used deliberately for anything that doesn't need low latency (PBS backups, staging large restores)                                           |
-| Immich photo library             | USB-attached storage, NFS-exported                       | Untouched by k3s cluster lifecycle — physically independent                                                                                                                     |
-| SABnzbd scratch                  | host tmpfs `/mnt/sab-incomplete` (20 GB)                 | Transient incomplete-download space, bind-mounted into the media LXC; RAM-backed, lost on reboot by design — see `docs/decisions/ADR-066-tmpfs-for-sab-incomplete-downloads.md` |
+| Node                             | Role                                                                                      | Spec                                                                                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pve-mgmt-01`                    | Proxmox host, sole physical compute node                                                  | Single box — everything else (VMs, LXCs) runs on it                                                                                                                          |
+| `vm-srv-k3s-11`                  | k3s control-plane (sole server)                                                           | VM, boot disk on `local-lvm`                                                                                                                                                 |
+| `vm-srv-k3s-12`, `vm-srv-k3s-13` | k3s workers                                                                               | VMs, same storage                                                                                                                                                            |
+| `rpi-srv-01`, `rpi-srv-02`       | DNS/edge (AdGuard + Unbound, VRRP-paired via keepalived)                                  | RPi 4B; `rpi-srv-01` boots from SD, `rpi-srv-02` from its USB SSD with the SD card as fallback                                                                               |
+| Boot/VM-image storage            | `local-lvm` (LVM-thin, VG `pve`)                                                          | **DRAM-less consumer NVMe.** No onboard write cache — every sustained write burst hits raw flash directly.                                                                   |
+| Bulk/archive storage             | `media`/`archive` ZFS pool                                                                | HDD-backed, ample capacity, slow — used deliberately for anything that doesn't need low latency (PBS backups, staging large restores)                                        |
+| Immich photo library             | USB-attached storage, NFS-exported                                                        | Untouched by k3s cluster lifecycle — physically independent                                                                                                                  |
+| SABnzbd scratch                  | ZFS dataset `archive/sab-incomplete` on the archive HDD, mounted at `/mnt/sab-incomplete` | Transient incomplete-download space, bind-mounted into the media LXC; off the boot NVMe and off RAM. Was a 20 GB host tmpfs (ADR-066) until ADR-073 moved it back to the HDD |
 
 ### USB topology on `pve-mgmt-01`
 
@@ -136,23 +136,23 @@ weeks out); at the recent 9-day rate, around **2026-09-19** (~4 weeks out). Real
 is most likely somewhere between these once the recovery work itself tapers off, but
 neither bound is "someday" — even the slower one is under three months.
 
-**Replacement trigger** (the concrete, actionable rule Section G asked for, not a
-predicted date to just wait for):
+**Replacement trigger.** The original rule was "replace now at `percentage_used >= 90`
+or `available_spare < 10` or any media error". In #1392 the owner kept the drive past
+90 % instead: `percentage_used` is the controller's endurance estimate, and the real
+wear-out signals are spare blocks being consumed and media errors. The thresholds now
+in code:
 
-- **Warning** at `percentage_used >= 80` OR `available_spare < 50` — start sourcing a
-  replacement drive, not urgent same-week but don't defer past this point.
-- **Replace now** at `percentage_used >= 90` OR `available_spare < 10` OR any
-  `media_errors > 0` — the drive backs literally everything (all 3 k3s VMs, every
-  LXC, `local-lvm`) with no separate physical fallback (see Topology reality below);
-  waiting for an actual failure here is not an acceptable risk on a single-disk host.
-- PrometheusRule alerts for both thresholds exist in
-  `kubernetes/system/monitoring/hardware-temp-alerts.yml` (name predates this addition,
-  covers more than temperature now) as `NVMeWearWarning`/`NVMeWearCritical`, using the
-  `smart_nvme_percentage_used` and
-  `smart_nvme_available_spare_percent` metrics built in Section E — currently blocked
-  from reaching Prometheus by the same unapplied `fwd_04a_srv_monitoring` Terraform
-  firewall rule as the rest of the host-level metrics pipeline (see
-  `phase8/LEDGER.md`), so they exist as code but aren't live-firing yet.
+- **Warning** (`NVMeWearWarning`): `percentage_used >= 80` OR `available_spare < 50`.
+- **Replace now** (`NVMeWearCritical`): `available_spare < 90` OR
+  `percentage_used >= 120`; `NVMeUnhealthy` covers a failed SMART self-assessment other
+  than the accepted wear bit. The monthly `ssd_wear_check` uses the same numbers
+  (`ansible/roles/ssd_wear_check/defaults/main.yml`, any media error is critical there).
+  The drive backs every k3s VM and every LXC with no separate physical fallback (see
+  Topology reality below).
+- The rules live in `kubernetes/system/monitoring/hardware-temp-alerts.yml` and read
+  `smart_nvme_percentage_used`/`smart_nvme_available_spare_percent` from
+  `node-exporter-pve`. That target is up and `NVMeWearWarning` fires (on 2026-12-10:
+  91 % used, 100 % spare).
 
 As of this writing (2026-08-22, re-measured same night after a host hang and hard
 power-cycle -- see below): 56% used, 0 media errors, 100% available spare -- not in
@@ -187,19 +187,10 @@ post-reboot reconciliation-storm pattern REL-012c already exists to dampen for
 trivy-operator specifically; this instance resolved on its own within ~5 minutes
 with zero resulting errors, not chased further.
 
-**Still open**: `smart_nvme_percentage_used`/`smart_nvme_available_spare_percent`
-still aren't reaching Prometheus -- `node-exporter-pve` (`10.0.10.10:9100`) still
-shows `down` in Prometheus's own target list, so `NVMeWearWarning`/`NVMeWearCritical`
-exist as code but still don't actually fire. Checked one layer further than the
-original finding: the `fwd_04a_srv_monitoring` MikroTik rule that's supposed to
-allow this has been in git since long before this session (commit `65a65de`), which
-means the live router likely never actually has it -- consistent with this repo's
-known Terraform-state loss (state was wiped and needs re-import for dozens of
-MikroTik/Proxmox resources, see `phase1/LEDGER.md`/`phase8/LEDGER.md` history) rather
-than a rule nobody wrote. Not fixed directly -- MikroTik changes are PR-comment-apply-only by
-this repo's own hard rule (`CLAUDE.md`), and this needs a real Terraform state
-audit, not a manual router edit. Folded into the maintenance-window runbook's
-pre-check list below.
+**Metrics path (resolved)**: `node-exporter-pve` (`10.0.10.10:9100`) was long shown as
+`down`, blamed on the `fwd_04a_srv_monitoring` MikroTik rule missing from Terraform
+state. That rule is now imported (`terraform/stacks/network/imports.tf`) and the target
+is up, so the `smart_nvme_*` metrics reach Prometheus and the wear alerts evaluate.
 
 ### Write-rate reduction (operator decision: not replacing the drive)
 
