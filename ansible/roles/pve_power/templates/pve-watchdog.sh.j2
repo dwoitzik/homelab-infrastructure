@@ -11,8 +11,8 @@ ALERT=""
 [ "${POOL%.*}" -ge 92 ] 2>/dev/null && ALERT="${ALERT}Pool ${POOL}% (>=92). "
 [ "$TEMP" -ge 90 ] && ALERT="${ALERT}CPU temp ${TEMP}C (>=90). "
 
-# Nightly PBS backup (jobs.cfg `*-*-01/2 03:00`) drives load1 to 38-56 on this
-# 16-core host, so >=30 false-positives every other night. Evidence in ADR-053.
+# Nightly PBS backup (jobs.cfg `*-*-* 03:00`) drives load1 to 38-56 on this
+# 16-core host, so >=30 would false-positive every night. Evidence in ADR-053.
 VZDUMP_RUNNING=0
 # -x matches the process name only: pgrep -f also matches any shell whose
 # command line merely mentions vzdump, including the SSH session deploying this.
@@ -89,10 +89,10 @@ TMP_MODE=$(stat -c %a /tmp 2>/dev/null)
 if [ -n "$ALERT" ] && [ "$MAINTENANCE_ACTIVE" -eq 0 ]; then
   ELAPSED_MIN=$(((NOW - LAST) / 60))
   if [ "$ELAPSED_MIN" -ge "$BACKOFF" ]; then
-    curl -s -d "pve host: ${ALERT}Check before it crashes again. (next repeat in ${BACKOFF}m if still ongoing)" \
-      -H "Title: pve watchdog" -H "Priority: urgent" -H "Tags: warning" "$NTFY" >/dev/null
     NEXT_BACKOFF=$((BACKOFF * 2))
     [ "$NEXT_BACKOFF" -gt "$MAX_BACKOFF_MIN" ] && NEXT_BACKOFF=$MAX_BACKOFF_MIN
+    curl -s -d "pve host: ${ALERT}Check before it crashes again. (next repeat in ${NEXT_BACKOFF}m if still ongoing)" \
+      -H "Title: pve watchdog" -H "Priority: urgent" -H "Tags: warning" "$NTFY" >/dev/null
     echo "$NOW $NEXT_BACKOFF" >"$STATE"
   fi
 elif [ -z "$ALERT" ]; then

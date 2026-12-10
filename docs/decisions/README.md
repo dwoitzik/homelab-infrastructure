@@ -1,9 +1,7 @@
 # Architecture Decision Records
 
 Every non-obvious infrastructure decision in this repo, in one place. See
-`ADR-000-template.md` for the format. Numbers below aren't fully
-sequential — 030 and 034 are reserved for decisions in review, not
-skipped by accident.
+`ADR-000-template.md` for the format.
 
 | ADR                                                         | Decision                                                                                                                                                                                        | Status                                                                                          |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -36,9 +34,11 @@ skipped by accident.
 | [027](ADR-027-declared-vs-live-drift-guard.md)              | Declared-vs-live drift guard for non-ArgoCD-managed manifests                                                                                                                                   | Accepted                                                                                        |
 | [028](ADR-028-mechanical-secret-exposure-prevention.md)     | Make secret exposure mechanically impossible, not just against the rules                                                                                                                        | Accepted                                                                                        |
 | [029](ADR-029-warm-standby-ha-headscale-vaultwarden.md)     | Warm-standby HA for Headscale + Vaultwarden on rpi-srv-02                                                                                                                                       | Accepted, applied (failover rehearsed; TLS front end in 088)                                    |
+| [030](ADR-030-authelia-postgres-warm-standby.md)            | Physical streaming-replication warm standby for Authelia's Postgres on rpi-srv-02                                                                                                               | Accepted, live since 2026-11-23                                                                 |
 | [031](ADR-031-jellyfin-stays-lxc-not-k8s.md)                | Jellyfin stays on a dedicated LXC, not migrated into k3s                                                                                                                                        | Accepted                                                                                        |
 | [032](ADR-032-claude-agent-dedicated-tunnel.md)             | claude.woitzik.dev gets its own Cloudflare Tunnel, not a firewall hole                                                                                                                          | Superseded 2026-08-27                                                                           |
 | [033](ADR-033-public-exposure-allowlist.md)                 | Public exposure is an explicit allowlist of two hostnames, not a wildcard                                                                                                                       | Accepted                                                                                        |
+| [034](ADR-034-pve-host-power-and-reliability-tuning.md)     | Proxmox host power and reliability tuning (CPU governor, ZFS, backup throttling, watchdog backoff, RAPL metrics, swappiness)                                                                    | Accepted, implemented                                                                           |
 | [035](ADR-035-scanopy-topology-mapping.md)                  | Scanopy for network topology mapping                                                                                                                                                            | Accepted (MGMT/DMZ daemons retired)                                                             |
 | [041](ADR-041-searxng-egress-fingerprint-blocking.md)       | SearXNG general-web engines blocked by request-fingerprint detection                                                                                                                            | Accepted                                                                                        |
 | [054](ADR-054-media-acq-gitops-converge.md)                 | Media-acq stack converges to git main with automatic broken-release rollback                                                                                                                    | Accepted                                                                                        |
@@ -79,12 +79,3 @@ skipped by accident.
 | [093](ADR-093-schedulable-k3s-server-node.md)               | The k3s server node stays schedulable (apps do not fit the agents); kubelet eviction plus memory, load and pressure alerts                                                                      | Accepted, applied                                                                               |
 | [094](ADR-094-routeros-provider-stays-pinned.md)            | terraform-routeros/routeros stays pinned at 1.99.1 while upstream is silent; new releases never auto-merge; fork only on a named trigger                                                        | Accepted, applied                                                                               |
 | [095](ADR-095-prometheus-stays-in-cluster.md)               | Prometheus stays in the cluster on the archive HDD, not on rpi-srv-02: its writes already left the NVMe (ADR-089), the TSDB does not fit the SSD                                                | Accepted (nothing to apply)                                                                     |
-
-## In review, not yet in this table
-
-- **ADR-030** — Physical streaming-replication warm standby for Authelia's
-  Postgres. Code-complete, unapplied, pending review of a new
-  externally-reachable database endpoint before it's load-bearing.
-- **ADR-034** — Proxmox host power and reliability tuning (CPU governor,
-  ZFS tuning, backup throttling/health-check, watchdog backoff, RAPL
-  metrics, swappiness).
