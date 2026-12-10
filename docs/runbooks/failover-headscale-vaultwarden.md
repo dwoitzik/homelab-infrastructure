@@ -206,8 +206,8 @@ Mirror image, done deliberately:
 
 ## Known gaps, disclosed not hidden
 
-- The certificate on the Pi lives 30 to 60 days without the cluster (cert-manager renews
-  30 days before expiry, the push runs daily). An outage longer than that needs a
+- The certificate on the Pi lives 30 to 90 days without the cluster (90-day Let's Encrypt
+  certificate, cert-manager renews 30 days before expiry, the push runs daily). An outage longer than that needs a
   certificate issued another way.
 - Internet clients reach Caddy on `rpi-srv-02` (server VLAN) without CrowdSec while the
   standby runs; only headscale is served there and the router's per-source flood guard

@@ -20,11 +20,10 @@ AppID 2278520 config changed : removed depots 1004,2278521
 
 Before that change the app mounted two depots: `1004` (Windows redist) and
 `2278521` (the game content). After it, a Linux client mounts exactly one:
-`1006` — the 111 MB Linux Steamworks redistributable. The 8.16 GB content depot
-still exists on Steam and is still listed for the app, but it is now Windows
+`1006` — the 111 MB Linux Steamworks redistributable. The content depot (about 8 GB,
+see the amendments for the exact figure) still exists on Steam and is still listed for the app, but it is now Windows
 only; there is no Linux content depot at all. SteamDB confirms the app's
-supported system is Windows and the content depot is 8.16 GiB with a Windows
-manifest.
+supported system is Windows and the content depot has only a Windows manifest.
 
 The visible effect of a plain `steamcmd +app_update 2278520 validate` was a
 success message. The commit log tells what actually happened:
@@ -97,6 +96,10 @@ binary may no longer exist.
 
 ## Amendments
 
+- **Depot size (2026-12-10).** This ADR gave the content depot as 8.16 GB in one place
+  and 8.16 GiB in another. The appmanifest on `ct-dmz-games-01` for build 27235125
+  lists depot `2278521` at 8,049,323,351 bytes: 8.05 GB, or 7.50 GiB. The figure moves
+  with each build; the body now says "about 8 GB".
 - **Remote buildid as source of truth.** The first version compared the
   appmanifest against `/var/lib/enshrouded/current_buildid`. Both only change
   when SteamCMD runs, so the check never detected a new build and the server

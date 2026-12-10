@@ -37,4 +37,10 @@ Client → AdGuard Home (filtering) → Unbound (recursive) → Root DNS servers
 
 ## Consequences
 
-Unbound is managed via Ansible and runs as a systemd service on both Raspberry Pi edge nodes. AdGuard Home is configured to use `127.0.0.1:5335` (Unbound) as its sole upstream.
+Unbound is managed via Ansible (`ansible/roles/unbound`) and runs as a Docker container (`klutchell/unbound`) on both Raspberry Pi edge nodes. AdGuard Home is configured to use `127.0.0.1:5335` (Unbound) as its sole upstream.
+
+## Amendment (2026-12-10)
+
+Consequences said Unbound runs as a systemd service. The `unbound` role runs it as a
+Docker container (`klutchell/unbound`, published on port 5335); the `unbound` systemd
+unit is inactive on both Pis. Corrected in place.

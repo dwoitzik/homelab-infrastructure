@@ -1,7 +1,8 @@
 # ADR-036: Pod Topology Spread to Prevent Single-Node Workload Concentration
 
 **Date:** 2026-08-29
-**Status:** Accepted (rebalance procedure below) — implementation in progress.
+**Status:** Accepted; the soft `nodeAffinity` prevention is applied (see the
+2026-12-10 amendment at the end).
 
 **2026-08-29 correction (found during implementation, before any edit was
 made to Garage's manifest):** this ADR originally listed Garage among the
@@ -192,7 +193,7 @@ to:
   `postgres-paperless` (`kubernetes/apps/paperless/stack.yml`) — added
   directly to each StatefulSet's `spec.template.spec`. **Garage is
   excluded** — see the 2026-08-29 correction above.
-- Still pending: `kube-state-metrics`, the `kube-prometheus-stack`
+- Added later (see the 2026-12-10 amendment): `kube-state-metrics`, the `kube-prometheus-stack`
   operator pod, Velero's own Deployment, the blackbox/SNMP exporters.
 - **ArgoCD's own components are out of scope for a git-only fix**:
   discovered during implementation that `kubernetes/system/argocd/` only
@@ -313,15 +314,24 @@ node. Moved to `-11` (see `kubernetes/apps/onlyoffice/onlyoffice.yml`).
 
 ## Consequences
 
-- Implementation PR(s), not yet written: the actual
-  `topologySpreadConstraints` manifest changes, and a runbook-style
-  checklist for executing the pod-by-pod reschedule (this ADR has the
-  list and the verification bar; a dedicated runbook under
-  `docs/runbooks/` should carry the actual step-by-step commands once
-  this is scheduled for real execution).
-- `daily-offsite`'s R2 tagging bug needs its own fix, tracked separately
-  from this ADR (it's unrelated to the topology problem, just discovered
-  alongside it).
+- Prevention landed as soft `nodeAffinity`, not `topologySpreadConstraints`
+  (see the mechanism correction at the top); no `topologySpreadConstraints`
+  exist in this repo. No dedicated runbook for the pod-by-pod reschedule was
+  written; the procedure above is the only record of it.
+- `daily-offsite`'s R2 tagging bug was fixed separately in ADR-038.
 - No live changes were made by this ADR itself — the one live action
   taken during its investigation (the verification backup) was
   deliberately reverted, not left in place.
+
+## Amendment (2026-12-10): what actually shipped
+
+The Consequences section still listed `topologySpreadConstraints` manifest PRs as
+pending, and Prevention listed `kube-state-metrics`, the operator, Velero and the
+blackbox/SNMP exporters as still to do. The repo has no `topologySpreadConstraints`
+anywhere. The soft `NotIn [vm-srv-k3s-11]` preference is on every workload named in
+Prevention, including the formerly pending ones
+(`kubernetes/system/monitoring/application.yml` for the operator, kube-state-metrics,
+Grafana, Alertmanager and Prometheus, `loki.yml`, `tempo/application.yml`,
+`velero/application.yml`, `blackbox-exporter.yml`, `snmp-exporter.yml`,
+`immich/immich.yml`, `paperless/stack.yml`). ArgoCD's own components are still
+outside it, as Prevention explains. Consequences is updated to match.

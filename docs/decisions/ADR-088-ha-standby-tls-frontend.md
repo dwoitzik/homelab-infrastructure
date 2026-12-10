@@ -52,8 +52,12 @@ An hourly systemd timer on the Pi (`ha-standby-tls-install`) installs it only if
 verifies against the system CA bundle, both names match, the key matches the certificate
 and it does not expire before the installed one, then restarts Caddy.
 
-cert-manager renews 30 days before expiry, so the copy on the Pi stays valid for 30 to
-60 days after the cluster dies.
+The Let's Encrypt certificate lives 90 days and cert-manager renews it 30 days before
+expiry, so the copy on the Pi stays valid for 30 to 90 days after the cluster dies,
+depending on where in the cycle the outage starts.
+
+Amendment (2026-12-10): this paragraph said 30 to 60 days. The copy served by the Pi on
+2026-12-10 expires 2027-02-25, 77 days out, which the old range could not cover.
 
 Options considered:
 

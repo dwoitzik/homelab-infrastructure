@@ -20,7 +20,8 @@ Constraints found on the way:
   three run the QEMU guest agent, so `qm guest exec` gives the host a command channel
   that does not depend on the cluster network or SSH.
 - Proxmox snapshots are instant and roll back in under a minute; a PBS restore takes far
-  longer. The PBS backup runs on odd days at 03:00 and Velero's daily backup at 05:00.
+  longer. The PBS backup runs daily at 03:00 (since #1289) and Velero's daily backup at
+  05:00 UTC (06:00 CET).
 - A node must not be drained while its pinned local-path pods would become unavailable
   for longer than the kubelet restart, and two nodes must never be down together.
 
@@ -64,7 +65,8 @@ them a priority class that lets the scheduler preempt movable pods instead.
 
 ## Consequences
 
-- Upgrades happen at most every other night and never during a backup.
+- Upgrades happen at most once a night, only after a successful PBS backup, and never
+  during a backup.
 - A rollback restores the VMs to the moment before the upgrade, so writes made inside the
   VMs during the window (minutes, at 07:00) are lost. Application data on NFS and on the
   archive pool is outside these disks and unaffected.
@@ -72,3 +74,10 @@ them a priority class that lets the scheduler preempt movable pods instead.
   at night.
 - The orchestrator depends on the guest agent; if it stops answering, the run fails
   before changing anything, or the rollback reports that it needs attention.
+
+## Amendment (2026-12-10)
+
+Context said the PBS backup runs on odd days at 03:00, and Consequences that upgrades
+happen at most every other night. Since #1289 the PBS job runs daily
+(`pbs_vzdump_schedule: "*-*-* 03:00:00"`, matching `/etc/pve/jobs.cfg` on the host), so
+any night with a successful backup qualifies. Both corrected in place.

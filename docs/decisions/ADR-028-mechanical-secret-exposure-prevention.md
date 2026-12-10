@@ -53,10 +53,10 @@ ever be opened for inspection -- there's nothing else in it to look at.
 
 Found, beyond `hosts.yml`:
 
-- **`/root/vault-recovery-scratch2/`** -- a 191MB leftover workspace from
+- **`/root/vault-recovery-scratch2/`** -- a leftover workspace (roughly 190 MB, see the amendment at the end) from
   the original 2026-08-13 disaster recovery, containing `.unseal-key1`/
   `.unseal-key2` in plain 644-permission files (world-readable on this
-  host, not just root), a `generate-root.sh` script, and ~195MB of
+  host, not just root), a `generate-root.sh` script, and
   database dump tarballs (`n8n-pgdata.tar.gz`, `synapse-pgdata.tar.gz`,
   an Immich SQL dump) that could contain application-level credentials
   and personal data inside the dumps themselves. Verified safe to delete
@@ -208,3 +208,9 @@ Bash-level hook from inside a Bash-level tool, not a bug in the hook.
   loose file in a general-purpose location.
 - `docs/STEADY-STATE.md` and `phase8/QUESTIONS.md` updated with the three
   flagged-for-review credentials awaiting the operator's disposal call.
+
+## Amendment (2026-12-10): scratch directory size
+
+The original text gave the directory as 191MB and the dump tarballs inside it as ~195MB,
+which cannot both be right. The directory was deleted the same day and no listing was
+kept, so neither figure can be checked now. Both are kept only as "roughly 190 MB".

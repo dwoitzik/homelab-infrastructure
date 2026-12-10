@@ -8,7 +8,10 @@ Accepted and applied, 2026-10-21.
 
 The Kubernetes manifests were mostly digest-pinned already, and Renovate keeps
 them pinned. The Ansible-managed Docker Compose stacks were not: thirteen
-images across nine roles carried either a floating tag or no tag at all.
+image references across seven roles (adguard, mikrodash, minecraft,
+monitoring_agent, nginx_proxy_manager, rybbit, unbound) carried either a floating
+tag or no tag at all. The other roles touched by the change already had a version
+tag and only gained a digest.
 
 The exposed ones were the reason this was not just tidying:
 
@@ -88,3 +91,10 @@ same image in the media-acquisition compose file was.
 - Historical: this listed `ct-mgmt-scanopy-01` as unreachable, so the scanopy
   daemon role's pin was not verified live. That container was never created; the
   MGMT/DMZ Scanopy daemons and their role were retired in #1305.
+
+## Amendment (2026-12-10)
+
+Context originally said "thirteen images across nine roles". The diff of #964 has 13
+floating or untagged image lines in 7 roles; the remaining changes (atlantis, jellyfin,
+rpi_ha_standby, scanopy_daemon, rybbit's tagged images) added digests to images that
+already carried a version tag. Corrected in place.
