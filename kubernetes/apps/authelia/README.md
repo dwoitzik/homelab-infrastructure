@@ -1,12 +1,19 @@
 # Authelia
 
 Forward-auth SSO in front of most internal services via Traefik middleware
-(`Remote-User`/`Remote-Email`/`Remote-Name` headers). Backed by CloudNativePG Postgres
-(`kubernetes/system/postgres/cluster.yml`) and Redis (session store).
+(`Remote-User`/`Remote-Email`/`Remote-Name` headers). Users come from the file
+backend, state lives in CloudNativePG Postgres (`kubernetes/system/postgres/cluster.yml`),
+sessions in Redis.
 
 ## Storage / secrets
 
-- Postgres: user database, authentication logs, OAuth2/WebAuthn/TOTP state.
+- Users: file backend (`authentication_backend.file`), not Postgres.
+  `users_database.yml` is mounted read-only from the `authelia-users-db` Secret, which
+  `users_database_secret.yml` syncs from Vault (`secret/authelia`,
+  `users-database-yml`). Adding a user or changing a password means updating that Vault
+  value; nothing in the database holds accounts.
+- Postgres: authentication logs, OAuth2/OIDC sessions, WebAuthn/TOTP registrations
+  and other runtime state.
 - `storage-key`: the actual data-encryption key for secrets Authelia stores encrypted at
   rest (TOTP secrets, WebAuthn credentials). This is the one value that must survive a
   restore intact — if it's lost, existing 2FA registrations become unusable even if the
@@ -17,8 +24,9 @@ Forward-auth SSO in front of most internal services via Traefik middleware
 - `storage-password`: the Postgres role's own login password — separate from
   `storage-key`, regenerable via `ALTER USER authelia WITH PASSWORD ...` without any data
   loss, unlike `storage-key`.
-- Redis has no persistence (`--save "" --appendonly no`) — it's a pure session cache,
-  losing it just logs everyone out, not a data-loss event.
+- Redis (`kubernetes/system/redis/redis.yml`) runs with `--appendonly yes` on an
+  `nfs-client` PVC, so sessions survive a Redis restart. Losing the volume only logs
+  everyone out; no account or 2FA data lives there.
 
 ## How to restore
 

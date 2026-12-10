@@ -289,8 +289,8 @@ spec:
 # Nextcloud's user_oidc app needs to reach Authelia's public issuer
 # (auth.woitzik.dev, routed via Traefik) for discovery and token exchange --
 # same gap class as allow-egress-tailscale-headscale-control (host-agents)
-# (10.0.20.200 sits inside the 10.0.0.0/8 carve-out allow-egress-web
-# excludes).
+# (in-cluster, auth.woitzik.dev resolves to Traefik's ClusterIP 10.43.26.11,
+# inside the 10.0.0.0/8 carve-out allow-egress-web excludes).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
