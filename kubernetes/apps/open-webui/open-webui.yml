@@ -54,7 +54,7 @@ spec:
       # existing files while making the directory writable.
       initContainers:
       - name: copy-static
-        image: ghcr.io/open-webui/open-webui:v0.10.2@sha256:9fcea9c6e32ab60b0498f3986c6cdf651ddbe61db48d2213a3d28048ddd673d4
+        image: ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
         command: ["sh", "-c", "cp -a /app/backend/open_webui/static/. /static-init/"]
         securityContext:
           allowPrivilegeEscalation: false
@@ -79,7 +79,7 @@ spec:
             value: "1"
       containers:
       - name: open-webui
-        image: ghcr.io/open-webui/open-webui:v0.10.2@sha256:9fcea9c6e32ab60b0498f3986c6cdf651ddbe61db48d2213a3d28048ddd673d4
+        image: ghcr.io/open-webui/open-webui:v0.14.0@sha256:91698f9fdb11b70a07db780f95a1d4dd06ffdfa36a0830424bb0ff4312e12c10
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
