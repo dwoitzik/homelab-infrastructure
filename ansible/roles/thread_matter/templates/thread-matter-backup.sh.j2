@@ -19,8 +19,9 @@ unpause() {
 }
 trap unpause EXIT
 
-# The store is a snapshot plus a write-ahead log; pausing for the copy keeps the
-# two consistent without dropping Home Assistant's websocket.
+# Pausing keeps the store's snapshot and write-ahead log consistent without dropping
+# Home Assistant's websocket. Docker then reports matter-server unhealthy until its next
+# check (about a minute), so it must not get the autoheal label.
 if [ "$(docker inspect --format '{{ '{{' }}.State.Status{{ '}}' }}' matter-server 2>/dev/null)" = "running" ]; then
   docker pause matter-server >/dev/null
   paused=1
