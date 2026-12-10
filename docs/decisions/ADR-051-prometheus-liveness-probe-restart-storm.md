@@ -1,6 +1,6 @@
 # ADR-051: Prometheus restart storm was the liveness probe killing it, not Prometheus crashing
 
-**Status:** Accepted and applied, 2026-10-03
+**Status:** Accepted and applied, 2026-10-03. Amended 2026-12-10 (Grafana CRD claim).
 
 ## Context
 
@@ -108,9 +108,9 @@ spec:
 
 A flat `spec.livenessProbe` is a valid YAML key that the structural schema prunes
 away on apply. ArgoCD then compares rendered-against-applied, both sides equally
-pruned, and reports no difference. Grafana is unaffected by this: the `Grafana` CRD
-*does* expose `spec.livenessProbe`, which is why its 2026-08-14 values are live on
-the pod while the equivalent Prometheus keys never were.
+pruned, and reports no difference. Grafana is unaffected by this, but not for the
+reason first given here (a `Grafana` CRD exposing `spec.livenessProbe`): there is no
+Grafana CRD, see the amendment below.
 
 Two things this makes worth remembering:
 
@@ -130,3 +130,20 @@ part of this ADR. `VMID 110` at 1262h (~52 days) and `VMID 9211` at 1034h (~43
 days) are not backups missed because of tonight's load spike — those guests have
 not been backed up in over a month. That needs its own investigation into the
 `/etc/pve/jobs.cfg` exclude list and the nightly job itself.
+
+## Amendment 2026-12-10: there is no Grafana CRD
+
+This ADR and commit 8f95c9a7 said the `Grafana` CRD exposes `spec.livenessProbe` and
+that this is why Grafana's probe values reached the pod. That is wrong. The cluster has
+no Grafana CRD (`kubectl get crd` lists only `podlogs.monitoring.grafana.com` and the
+external-secrets `grafanas.generators.external-secrets.io` generator), and no Grafana
+operator runs. Grafana is a plain Deployment rendered by the `grafana` subchart of
+kube-prometheus-stack; `grafana.livenessProbe` is a chart value that the subchart
+templates straight into the container spec, so no CRD schema is involved and nothing
+can prune it.
+
+The Prometheus finding is unaffected: `prometheus.prometheusSpec` values become fields
+of the `Prometheus` custom resource, and that CRD only takes probe overrides under
+`spec.containers[]`. Live state matches: the Grafana container's liveness probe is
+initialDelay 60s, period 10s, timeout 30s, failureThreshold 90 (the chart values); the
+Prometheus container's is period 15s, timeout 10s, failureThreshold 12 (`containers[]`).
