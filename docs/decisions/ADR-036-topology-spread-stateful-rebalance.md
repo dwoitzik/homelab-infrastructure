@@ -335,3 +335,40 @@ Grafana, Alertmanager and Prometheus, `loki.yml`, `tempo/application.yml`,
 `velero/application.yml`, `blackbox-exporter.yml`, `snmp-exporter.yml`,
 `immich/immich.yml`, `paperless/stack.yml`). ArgoCD's own components are still
 outside it, as Prevention explains. Consequences is updated to match.
+
+## Amendment 2026-12-10: why loki-0 and prometheus-0 sit on vm-srv-k3s-11
+
+Both `loki-0` and `prometheus-0` were found running on `vm-srv-k3s-11` despite the
+soft preference above. The preference itself is specified correctly: the live pods
+carry `preferredDuringSchedulingIgnoredDuringExecution`, weight 100,
+`kubernetes.io/hostname NotIn [vm-srv-k3s-11]` (Prometheus: `[vm-srv-k3s-11,
+vm-srv-k3s-13]`), exactly as in the Helm values. Both pods use static NFS PVs
+(`nfs-hdd`), so nothing pins them to a node.
+
+They got there through the nightly k3s upgrade (ADR-082). It drains the agents one at
+a time with `scripts/k3s/drain-movable.py`; the server is never drained. The
+`k3s-auto-upgrade` journal on `pve-mgmt-01` shows both moves:
+
+- `prometheus-0` was evicted from `vm-srv-k3s-12` when that node was drained for the
+  v1.35 upgrade. The remaining nodes were `-11` and `-13`, and Prometheus disfavours
+  both, so the preference gave the scheduler no reason to pick `-13` over `-11`.
+- `loki-0` was evicted from `vm-srv-k3s-13` when that node was drained for the v1.36
+  upgrade, a minute after `-12` had been uncordoned. `-12` was the preferred node, but
+  everything evicted from `-13` was scheduled in the same burst, onto two nodes whose
+  allocatable memory (about 20 GiB) barely covers the cluster's total memory requests
+  (about 19.5 GiB). The most likely reason is that `-12` failed the resource fit
+  check at that moment; the scheduler events had expired, so this is inferred, not
+  shown.
+
+In both cases the rule is "IgnoredDuringExecution": once a pod has landed on `-11`,
+nothing moves it back after the drained node returns. The preference only works at
+scheduling time, and this cluster's only regular rescheduling event is a drain.
+
+Decision: no manifest change, since nothing is mis-specified. A hard
+`requiredDuringScheduling` rule would leave these pods `Pending` during every agent
+drain, which is worse than running on `-11` for a while. The pods are not moved by
+hand either: the next drain would undo it. If the concentration on `-11` becomes a
+problem again, the fix belongs in the upgrade itself: after the last uncordon, evict
+the pods whose node violates their preferred node affinity (the descheduler's
+`RemovePodsViolatingNodeAffinity` with `preferredDuringSchedulingIgnoredDuringExecution`
+does the same thing as a standing job).
