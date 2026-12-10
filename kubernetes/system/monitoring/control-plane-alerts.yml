@@ -51,6 +51,61 @@ spec:
               long-lived streams that naturally reach 60s and would otherwise cause
               constant false positives.
 
+    # The server node also runs workloads (ADR-093); these catch the build-up before
+    # kine stalls. Selected by role, so they follow the server if it moves.
+    - name: control-plane.node
+      rules:
+        - alert: K3sServerNodeMemoryLow
+          expr: |
+            node_memory_MemAvailable_bytes{job="node-exporter"}
+              * on (namespace, pod) group_left (node) node_namespace_pod:kube_pod_info:
+              * on (node) group_left () kube_node_role{role="control-plane"}
+            < 2 * 1024 * 1024 * 1024
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "k3s server node {{ $labels.node }} has {{ $value | humanize1024 }}B memory available"
+            description: >
+              Below 2 GiB on the node that runs the API server and kine. Kubelet starts
+              evicting at 1.5 GiB (soft, 1m) and 1 GiB (hard); below that the page cache
+              thrashes and the API server stalls (ADR-093). Find the pod far over
+              its request: kubectl top pods -A --sort-by=memory | head
+        - alert: K3sServerNodeOverloaded
+          expr: |
+            node_load5{job="node-exporter"}
+              / on (namespace, pod) count by (namespace, pod) (node_cpu_seconds_total{job="node-exporter", mode="idle"})
+              * on (namespace, pod) group_left (node) node_namespace_pod:kube_pod_info:
+              * on (node) group_left () kube_node_role{role="control-plane"}
+            > 3
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "k3s server node {{ $labels.node }} load is {{ $value | printf \"%.1f\" }} per CPU"
+            description: >
+              load5 above three per CPU for 5 minutes on the node that runs the API server
+              and kine (normal is under 0.5 per CPU). Usually memory pressure (major page
+              faults) or an I/O stall rather than CPU work; check K3sServerNodeMemoryLow and
+              kubectl top pods -A --sort-by=cpu.
+        - alert: K3sServerNodePressure
+          expr: |
+            (
+              kube_node_status_condition{condition=~"MemoryPressure|DiskPressure|PIDPressure", status="true"} == 1
+              or on (node) sum by (node) (increase(kubelet_evictions{job="kubelet"}[30m])) > 0
+            )
+              * on (node) group_left () kube_node_role{role="control-plane"}
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubelet on k3s server node {{ $labels.node }} reports pressure or evicted pods"
+            description: >
+              The server node's eviction guard (ADR-093) has engaged: either a pressure
+              condition is set or kubelet evicted a pod in the last 30 minutes. The API
+              server is protected, but something on the node is far over its request:
+              kubectl get events -A --field-selector reason=Evicted
+
     # Replaces the chart's KubeMemoryOvercommit, which assumes the cluster survives losing
     # its largest node. That node is the only k3s server, so losing it stops the cluster
     # anyway; what is worth alerting on is whether a worker loss still fits.
