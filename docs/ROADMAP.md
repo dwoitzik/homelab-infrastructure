@@ -69,7 +69,7 @@ rate it reaches 90 % around the end of December.
 - [x] Vault backed up as a consistent raft snapshot instead of a raw copy of its data directory
 - [x] PBS: daily schedule and weekly verify job; GC failures, verify failures and stale
       verify runs page (GC had been failing since 2026-11-22 on a cache inside the datastore)
-- [ ] PBS offsite sync of the datastore (~238 GiB, about $3.40/month on R2): owner decision
+- [ ] PBS offsite sync of the datastore (~238 GiB = ~256 GB, about $3.70/month on R2 after the 10 GB free tier; an earlier $3.40 counted GiB as GB): owner decision
 - [x] kine datastore copied off-host every 6 h (`VACUUM INTO`, integrity-checked, rpi-srv-02 SSD), restore tested
 - [x] Monthly restore test extended from Vault to a Postgres database (CNPG recovery into a scratch cluster); Vault half fixed to check the raft snapshot
 
@@ -427,6 +427,43 @@ Wrong code comments, PR and commit text:
       repo"; #288 (5fe0a826) added it.
 - [ ] Commit 298e8868 (#1332) says the old scrub "ran through" the Sunday verify; the PR
       body says "close to" it (00:24 plus about 6 h ends before 06:30).
+
+### Found while scripting videos V6, V8 and V9 (2026-12-10)
+
+Same method as the list above: docs, comments or ADRs that contradict the code or a
+read-only live check. Nothing here is fixed yet.
+
+- [ ] Traefik and `Upgrade: tailscale-control-protocol`: the `headscale.yml` comment on
+      `headscale-dmz-lb`, `nginx_proxy_manager/templates/headscale.conf.j2:5-9` and
+      `terraform/stacks/cloudflare/main.tf:77-78` say Traefik drops the header. Read-only
+      check 2026-12-10 against the LAN route (10.0.20.200): over HTTP/1.1 Headscale answers
+      400 `missing Tailscale handshake header` (header arrived); over HTTP/2, and without the
+      header, 500. So it is lost only over HTTP/2 (traefik#12609). Rehearsal 1 of ADR-088
+      also moved both Pis through Traefik. Reword the comments; the DMZ path is still needed
+      because the Cloudflare Tunnel cannot carry TS2021.
+- [ ] ADR-088 Decision 2 and the failover runbook's "Known gaps" say the Pi's certificate
+      copy stays valid "30 to 60 days" after the cluster dies. With a 90-day Let's Encrypt
+      certificate renewed 30 days before expiry it is 30 to 90 days (77 days left on
+      2026-12-10).
+- [ ] `docs/decisions/README.md` still lists ADR-029 as "standby not usable yet" and ADR-022
+      as "decision only". ADR-022 was never executed and is not marked superseded.
+- [ ] ADR-059 "Relates to ADR-022 (headscale runs off-cluster)": Headscale runs in k3s.
+- [ ] Headscale `config.yml:12` still sets `private_key_path` (`private.key`), which 0.29 no
+      longer has.
+- [ ] ADR-001 says Unbound "runs as a systemd service"; the `unbound` role runs it in Docker
+      (`klutchell/unbound`).
+- [ ] ADR-002 says Keepalived "performs active health checking via VRRP"; there was no DNS
+      check until #1042 (`chk_dns`). It also calls AdGuard sync "continuous"; adguardhome-sync
+      runs every 15 minutes.
+- [ ] `ansible/roles/unbound/templates/unbound.conf.j2` comment (2026-07-07) says DHCP handed
+      out `home.lan`; the corrected `terraform/stacks/network/dhcp.tf` comment (2026-07-10)
+      says DHCP was never the source (Proxmox cloud-init search domain).
+- [ ] Unbound `mem_limit: 256m`, but the configured caches add up to about 416 MB. Live use
+      was 63 MiB on 2026-12-10, so this is latent.
+- [ ] Commit 94c17777 calls the Unbound container's `dig` "busybox"; it is ldns 1.9.2 (rejects
+      `+short`, ignores `-p` after the server).
+- [ ] ADR-004 still describes the rclone-to-Google-Drive offsite job as the plan of record;
+      the cron task in `ansible/roles/pbs/tasks/main.yml` is `state: absent`.
 
 ## Later
 
