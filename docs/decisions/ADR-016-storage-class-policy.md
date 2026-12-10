@@ -109,3 +109,20 @@ ADR with fresh incident evidence, matching the bar ADR-005 itself was held to.
 - [Volumes and Storage | K3s](https://docs.k3s.io/add-ons/storage) — local-path vs NFS/distributed storage use cases
 - [How to Configure K3s Storage Classes](https://oneuptime.com/blog/post/2026-01-27-k3s-storage-classes/view) — local-path vs Longhorn guidance
 - Internal: `docs/decisions/ADR-005-nfs-over-longhorn.md`, `docs/k3s-architecture.md` §2, `/root/phase1/LEDGER.md` Entry 10 (this recovery's own confirmation of the local-path app inventory)
+
+## Correction (2026-12-10): `local-path` is the default, and NFS has no ZFS underneath
+
+- **Default StorageClass.** `nfs-client` is not and never was the cluster default: the
+  chart sets `defaultClass: false`, and `kubectl get sc` shows `local-path (default)`.
+  The policy above holds as a rule for choosing a class, but a PVC that omits
+  `storageClassName` lands on `local-path`, so `nfs-client` PVCs must name it.
+- **`nfs-client` durability.** The trade-off that `nfs-client` "depends entirely on
+  `ct-srv-nfs-01`'s own ZFS redundancy" is wrong. Since the 2026-08-13 move off `rpool`
+  (1106383b), `/nfs-data` is an ext4 volume on `local-lvm` on the single boot NVMe,
+  and the earlier `rpool` was a single disk with no redundancy either. PBS excludes the
+  volume (`backup=0`), so durability is Velero's daily backup (and the R2 offsite copy
+  for the namespaces it covers) and nothing else.
+- **The `local-path` list has moved on.** Home Assistant runs on `rpi-srv-02` (ADR-092),
+  Garage metadata is on a dedicated disk (ADR-024), and Uptime Kuma is on an HDD zvol
+  (ADR-089). Gitea, Headscale, Mealie, Open WebUI, Vaultwarden, the CNPG instances and
+  Vault are on `local-path`.

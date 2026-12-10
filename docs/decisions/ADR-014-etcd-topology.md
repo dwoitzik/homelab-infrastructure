@@ -213,3 +213,21 @@ VM snapshots of `.11`/`.13` → DNS fix (steps 1-2 above) → verify cluster sti
 etcd single-server revert (Option A, full mechanic already documented earlier in this
 ADR) → verify → done. One window, one set of snapshots, one rollback plan if either part
 goes wrong.
+
+## Note (2026-12-10): what happened to step 0
+
+Step 0 was never run as written. The checks below are from 2026-12-10:
+
+- The 2026-08-13 rebuild replaced the VMs, and the `home.lan` drift did not come back
+  as such. The PVE node's own search domain is now `woitzik.dev`
+  (`pvesh get /nodes/pve-mgmt-01/dns`), not empty, so `pvesh set ... -search ""` was
+  never applied either.
+- With that fallback, the rebuilt pods inherited `woitzik.dev` as a search domain,
+  which together with the `*.woitzik.dev` AdGuard rewrite broke in-cluster lookups.
+  059ba84f fixed the pod side without touching cloud-init: `k3s_node_tuning` writes
+  `/etc/rancher/k3s/resolv.conf` with no search domain and k3s uses it, so pod
+  `resolv.conf` files carry only the cluster search domains.
+- On the nodes themselves, `vm-srv-k3s-11` and `-13` have an explicit empty
+  `searchdomain` in their Proxmox config and resolve with no search domain;
+  `vm-srv-k3s-12` has none set and its host resolver still lists `woitzik.dev`. That
+  affects only host-level lookups on that node, not pods.

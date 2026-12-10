@@ -76,3 +76,19 @@ clients.
   the tunnel in favour of the FritzBox-side forward is the fallback.
 
 [#194]: https://github.com/playit-cloud/playit-agent/issues/194
+
+## Correction (2026-12-10)
+
+- **Stream ports.** Context says the `npm` container "had never published the stream
+  ports at all". It published `25565` from 6d9ef631 (2026-04-02) and `25566` from
+  319aa6fb (2026-06-21) until #600 (ac38e6c9, 2026-08-28) dropped both; #903 restored
+  them through `npm_stream_ports`. Both are published now (`docker port`).
+- **CrowdSec.** The path "client → 10.0.30.2 (NPM stream proxy, CrowdSec in front)"
+  overstates it. CrowdSec on the DMZ proxy reads only NPM's
+  `fallback_http_access.log` and `auth.log` (`acquis.yaml`), so stream traffic on
+  25565/25566 produces no detections. The nftables bouncer only applies decisions that
+  already exist, from those logs or the community blocklist.
+- **LAN path.** The Decision names the proxy as the single entry point, but AdGuard
+  rewrites `mc.woitzik.dev` to the game LXC `10.0.30.3`, so LAN players connect
+  directly; only `cobblemon.woitzik.dev` resolves to the proxy (`10.0.30.2`). Rule 20/21
+  cover both destinations, so both paths work.
