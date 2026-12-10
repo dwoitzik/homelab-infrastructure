@@ -51,6 +51,9 @@ that keeps it that way.
   against the live cluster and alerting if something merged to git was never actually
   applied — built after this exact gap took down the dead man's switch itself for
   days undetected.
+- The Terraform drift check (`.github/workflows/terraform-drift.yml`) runs daily: a
+  read-only `terraform plan -detailed-exitcode` of `main` for the network and proxmox
+  stacks, plus a list of router firewall rules that are not in Terraform state.
 - Blackbox external probing checks the 2 hostnames on ADR-033's public allowlist
   (`photos.woitzik.dev`, `headscale.woitzik.dev`) for real external reachability and
   TLS expiry. `mc.woitzik.dev` (Minecraft, via the playit.gg tunnel — a separate,
@@ -162,6 +165,7 @@ that keeps it that way.
 | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | healthchecks.io silence (dead man's switch)                   | The *entire* monitoring stack, or the cluster itself, is down — nothing else could page | Immediate — this is the last line of defense                                                                 |
 | `drift-check` workflow failure (GitHub Actions, every 30 min) | Something declared in `kubernetes/system/` isn't actually live                          | Same day — re-run `kubectl apply` on the named file, or investigate why it won't apply                       |
+| `terraform-drift` workflow failure (ntfy, daily)              | Live network/proxmox differs from `main` or a router firewall rule is outside Terraform | Same day: fix in code via PR (import or remove the rule), never on the router                                |
 | `ExternalProbeFailed` (blackbox)                              | One of the 2 allowlisted public hostnames is unreachable from outside                   | Same day — check Cloudflare Tunnel + the backing service                                                     |
 | `TLSCertExpiringImminent`                                     | A cert is under 3 days from expiry and cert-manager hasn't renewed it                   | Immediate — renewal should be automatic; if this fires, automatic renewal already failed                     |
 | `NVMeWearWarning`/`Critical`                                  | SSD wear crossed 80%/90% (not live yet — see the firewall gap above)                    | Warning: plan a replacement. Critical: replace now                                                           |

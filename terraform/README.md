@@ -36,6 +36,15 @@ git push && gh pr create
 # on the terraform-apply Environment approval
 ```
 
+## Drift check
+
+`.github/workflows/terraform-drift.yml` runs daily on the self-hosted runner. It plans
+`main` for `network` and `proxmox` with `-detailed-exitcode` and runs
+`scripts/check-routeros-unmanaged-rules.py`, which lists router firewall rules (filter,
+nat, mangle, raw, IPv4 and IPv6) whose ID is not in the network state. A plain plan
+cannot see those. Read-only, never applies; ntfy alert only on drift or an error. Fix
+drift through a PR: import a foreign rule or remove it in code, never on the router.
+
 ## Variables
 
 Each stack needs its own `terraform.tfvars` (not committed — copy from `terraform.tfvars.example`).
