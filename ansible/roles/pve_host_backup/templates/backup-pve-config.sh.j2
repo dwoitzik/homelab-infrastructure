@@ -30,6 +30,15 @@ if rclone copyto "$ARCHIVE" "garage:{{ pve_host_backup_bucket }}/pve-host-config
   # successful upload, so a failed run never deletes older good backups.
   rclone delete --min-age {{ pve_host_backup_retention_days }}d "garage:{{ pve_host_backup_bucket }}/"
   echo "pve-host-config backup OK: pve-host-config-${TS}.tar.gz"
+  # PveConfigBackupStale fires when this stops advancing, whether the run
+  # failed or never started.
+  PROM="{{ pve_host_backup_textfile_dir }}/pve_config_backup.prom"
+  {
+    echo "# HELP pve_config_backup_last_success_timestamp_seconds When the host config backup last uploaded."
+    echo "# TYPE pve_config_backup_last_success_timestamp_seconds gauge"
+    echo "pve_config_backup_last_success_timestamp_seconds $(date +%s)"
+  } > "$PROM.$$"
+  mv "$PROM.$$" "$PROM"
 else
   RESULT=$?
   rm -f "$ARCHIVE"

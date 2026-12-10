@@ -273,6 +273,21 @@ spec:
               (/mnt/ssd/k3s-kine); this is the only copy of the cluster's datastore
               outside the Proxmox host. Check on vm-srv-k3s-11:
               systemctl status k3s-kine-backup.service; journalctl -u k3s-kine-backup.service
+    - name: pve-config-backup
+      rules:
+        - alert: PveConfigBackupStale
+          expr: |
+            (time() - pve_config_backup_last_success_timestamp_seconds > 36 * 3600)
+            or absent(pve_config_backup_last_success_timestamp_seconds)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Proxmox host config has not been backed up to Garage for 36h+"
+            description: >
+              pve-config-backup.timer on the Proxmox host uploads /etc/pve and the host's
+              network config to the pve-host-config bucket daily; PBS does not cover them.
+              Check: systemctl status pve-config-backup.service; journalctl -u pve-config-backup.service
     - name: immich-library-backup
       rules:
         - alert: ImmichLibraryBackupStale

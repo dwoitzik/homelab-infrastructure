@@ -154,7 +154,8 @@ spec:
           - matchType: "="
             name: namespace
             value: velero
-      # A failed unit is worth fixing but never urgent: one ping a day.
+      # A failed unit or a stale host-config backup is worth fixing but never
+      # urgent: one ping a day.
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
@@ -162,7 +163,7 @@ spec:
         matchers:
           - matchType: "=~"
             name: alertname
-            value: "SystemdUnitFailed|SystemdFailedUnitsMetricStale"
+            value: "SystemdUnitFailed|SystemdFailedUnitsMetricStale|PveConfigBackupStale"
       # Staleness guards: each one means a critical alert can no longer fire.
       - receiver: discord
         groupWait: 30s

@@ -25,3 +25,6 @@ pve_host_backup_paths:
   - /etc/fstab
 
 pve_host_backup_retention_days: 30
+
+# node_exporter textfile collector on the host (node_exporter_native).
+pve_host_backup_textfile_dir: /var/lib/node_exporter/textfile_collector
