@@ -23,8 +23,8 @@ On `rpi-srv-02` the role deploys, from Ansible Vault:
    `rsa_key.pem` (vaultwarden) in `/mnt/ssd/ha-standby/vaultwarden/data/`, byte copies of
    the primary's files. Without them a started standby mints fresh identity material:
    every tailnet device loses trust in the control server, every vaultwarden session
-   token becomes invalid. headscale 0.29 uses only the Noise key; `private.key` is a
-   leftover path in the config and does not exist on the primary either.
+   token becomes invalid. headscale 0.29 uses only the Noise key; there is no
+   `private.key` on either side.
 2. `HEADSCALE_OIDC_CLIENT_SECRET` in `/opt/ha-standby/headscale/.env`.
 
 Check they match the primary before relying on them (hashes only, nothing printed):
@@ -106,7 +106,7 @@ If headscale logs show it generated new key files instead of reading the
 ones you copied in step 0, **stop** — that means step 0.1 wasn't actually
 done, or the files ended up in the wrong path
 (`/mnt/ssd/ha-standby/headscale/data/`, matching `config.yaml`'s
-`private_key_path`/`noise.private_key_path`). Fix that before continuing;
+`noise.private_key_path`). Fix that before continuing;
 proceeding on freshly-minted keys means every device needs re-registration
 regardless of whether you fix it later.
 
