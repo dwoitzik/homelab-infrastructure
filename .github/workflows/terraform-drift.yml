@@ -1,0 +1,111 @@
+name: Terraform drift check
+
+# Read-only: plans main against live state and lists router firewall rules
+# that are not in Terraform state. Never applies. Alerts via ntfy only on
+# drift or on an error, same topic as drift-check.yml.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-drift
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: self-hosted
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [network, proxmox]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Same toolbox image and env file as terraform-plan.yml. Exit code 2
+      # from -detailed-exitcode means the plan has changes.
+      - name: Plan against live state
+        id: plan
+        env:
+          STACK: ${{ matrix.stack }}
+        run: |
+          out="$RUNNER_TEMP/drift-$STACK.txt"
+          set +e
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w "/workspace/terraform/stacks/$STACK" \
+            --env-file /opt/atlantis/terraform-runner.env \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            --entrypoint sh \
+            atlantis-custom:v0.46.0 \
+            -c "terraform init -input=false -no-color && terraform plan -input=false -no-color -detailed-exitcode" \
+            > "$out" 2>&1
+          rc=$?
+          set -e
+          # Only addresses and the summary go to the (public) log; run
+          # `atlantis plan` on a PR for the full diff.
+          grep -E '^  # |^Plan:|^No changes' "$out" || true
+          if [ "$rc" -eq 1 ]; then grep -A8 'Error:' "$out" || tail -20 "$out"; fi
+          rm -f "$out"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          case "$rc" in
+            0) echo "No drift." ;;
+            2) echo "::error::$STACK: live state differs from main"; exit 1 ;;
+            *) echo "::error::$STACK: plan failed (exit $rc)"; exit 1 ;;
+          esac
+
+      - name: Alert
+        if: failure()
+        env:
+          STACK: ${{ matrix.stack }}
+          RC: ${{ steps.plan.outputs.rc }}
+        run: |
+          if [ "$RC" = "2" ]; then
+            title="Terraform drift: $STACK"
+            msg="Live $STACK differs from main (plan has changes)."
+          else
+            title="Terraform drift check failed: $STACK"
+            msg="The scheduled plan for $STACK did not complete."
+          fi
+          TOPIC=$(cat /opt/actions-runner/drift-check-ntfy-topic.txt)
+          wget -q -O- \
+            --header="Title: $title" \
+            --header="Priority: high" \
+            --post-data="$msg See ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            "https://ntfy.sh/$TOPIC" > /dev/null
+
+  unmanaged-router-rules:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # State is streamed straight into the check so it never lands on disk.
+      - name: List firewall rules not in Terraform state
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace/terraform/stacks/network \
+            --env-file /opt/atlantis/terraform-runner.env \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            --entrypoint sh \
+            atlantis-custom:v0.46.0 \
+            -c "terraform init -input=false -no-color >&2 && terraform state pull" \
+            | python3 scripts/check-routeros-unmanaged-rules.py \
+                --env-file /opt/atlantis/terraform-runner.env
+
+      - name: Alert
+        if: failure()
+        run: |
+          TOPIC=$(cat /opt/actions-runner/drift-check-ntfy-topic.txt)
+          wget -q -O- \
+            --header="Title: Router firewall rules outside Terraform" \
+            --header="Priority: high" \
+            --post-data="The router has firewall rules Terraform does not manage, or the check failed. See ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
+            "https://ntfy.sh/$TOPIC" > /dev/null
