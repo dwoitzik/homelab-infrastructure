@@ -6,8 +6,8 @@
 # (`kubectl get prometheus -o jsonpath='{.spec.podMonitorSelector}'`) -- so the
 # operator-generated one was never actually selected despite CNPG reporting it
 # as created. No CNPG CRD field (checked the installed 1.25.0 schema) adds
-# metadata labels to the generated PodMonitor -- podMonitorRelabelings only
-# rewrites already-scraped samples, it can't make Prometheus notice the object
+# metadata labels to the generated PodMonitor -- podMonitorRelabelings are target
+# relabelings inside it, so they can't make Prometheus notice the object
 # in the first place. Git-managed replacement instead, both labels present.
 #
 # 2026-08-23: named `postgres-authelia-metrics`, NOT `postgres-authelia` --

@@ -175,9 +175,9 @@ spec:
             # whether trivy-operator supports batched/periodic scanning
             # instead of its default event-triggered model (rescans on
             # every resource create/update) -- it doesn't; scheduled
-            # rescanning is an open, unimplemented upstream feature request
-            # (aquasecurity/trivy-operator#1696, #744), not a config option
-            # in this version. Concurrency is the lever actually available:
+            # rescans upstream come from the report TTL (closed issues #1696,
+            # #744 in aquasecurity/trivy-operator), which adds scans rather
+            # than batching the event-triggered ones. Concurrency is the lever:
             # lowered from 3 to 1 so scan jobs run serially instead of
             # racing for I/O bandwidth simultaneously -- doesn't reduce
             # total bytes written, but spreads the same work over more

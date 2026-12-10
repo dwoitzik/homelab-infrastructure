@@ -187,7 +187,7 @@ spec:
                 # Real dmesg oom-kill records pulled from the node (not just
                 # Prometheus scrape samples) showed every one of the 20 kills
                 # landing at MainThread anon-rss ~2054-2064Mi -- consistently
-                # only ~30-40Mi over the 2Gi cap. That's censored data: the
+                # only ~6-16Mi over the 2Gi (2048Mi) cap. That's censored data: the
                 # kernel kills the instant the cgroup limit is crossed, so it
                 # proved 2Gi was insufficient, not what the true uncapped
                 # peak was. Raised to 4Gi -- ALSO OOMKilled (anon-rss

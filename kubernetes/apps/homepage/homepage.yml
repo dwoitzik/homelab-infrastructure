@@ -189,7 +189,7 @@ data:
         - Open WebUI:
             icon: open-webui.png
             href: https://ai.woitzik.dev
-            description: Local LLM · gemma2:27b
+            description: Local LLM · qwen2.5 7B, minicpm-v
         - SearXNG:
             icon: searxng.png
             href: https://search.woitzik.dev

@@ -52,5 +52,6 @@ resource "routeros_ipv6_settings" "global" {
 # on the FritzBox LAN. FritzBox WiFi clients then use MikroTik as their IPv6
 # gateway, but the FORWARD chain only allows fd00::/8 sources → GUA clients
 # are dropped → IPv6 broken on FritzBox WiFi.
-# RA on ether1 is disabled in RouterOS: /ipv6/nd set [find interface=ether1] advertise=no
-# routeros_ipv6_nd is not exposed in terraform-routeros/routeros ≤ 1.99.1 (latest as of 2026-06).
+# RA suppression on ether1 is configured on the router outside Terraform. `advertise`
+# is not an /ipv6/nd property; routeros_ipv6_neighbor_discovery (provider 1.99.1) can
+# model it once the live entry is read and imported.
