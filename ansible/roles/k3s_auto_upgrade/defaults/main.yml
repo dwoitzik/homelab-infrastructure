@@ -8,7 +8,8 @@ k3s_auto_upgrade_agents:
   - {vmid: 213, name: vm-srv-k3s-13, service: k3s-agent}
 # Source of truth for the wanted version: the k3s-ansible inventory on main.
 k3s_auto_upgrade_pin_url: https://raw.githubusercontent.com/dwoitzik/homelab-infrastructure/main/ansible/k3s-cluster/inventory.yml
-# Runs after the daily 03:00 PBS backup and Velero's 05:00 UTC backup.
-k3s_auto_upgrade_on_calendar: "*-*-* 07:00:00"
+# Pinned to UTC like Velero's 05:00 UTC daily-backup: a local 07:00 would land
+# on the backup's start during CEST. 06:00 UTC is 07:00 CET / 08:00 CEST.
+k3s_auto_upgrade_on_calendar: "*-*-* 06:00:00 UTC"
 k3s_auto_upgrade_ingress_lb: 10.0.20.200
 k3s_auto_upgrade_ntfy_topic: "{{ vault_ntfy_topic }}"

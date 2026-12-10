@@ -28,7 +28,7 @@ Constraints found on the way:
 ## Decision
 
 An Ansible role, `k3s_auto_upgrade`, installs `/usr/local/sbin/k3s-auto-upgrade` and a
-systemd timer (07:00, after the 03:00 PBS backup and the 06:00 Velero daily-backup, which takes about 20 minutes since Velero 1.17) on the Proxmox host. Each run:
+systemd timer (06:00 UTC, after the 03:00 PBS backup and the 05:00 UTC Velero daily-backup, which takes about 20 minutes since Velero 1.17; see the amendment below) on the Proxmox host. Each run:
 
 1. Reads the wanted version from `ansible/k3s-cluster/inventory.yml` on `main` and the
    running version through the guest agent. Nothing to do: exit.
@@ -81,3 +81,9 @@ Context said the PBS backup runs on odd days at 03:00, and Consequences that upg
 happen at most every other night. Since #1289 the PBS job runs daily
 (`pbs_vzdump_schedule: "*-*-* 03:00:00"`, matching `/etc/pve/jobs.cfg` on the host), so
 any night with a successful backup qualifies. Both corrected in place.
+
+The timer was set to a local 07:00 while Velero's daily-backup runs at 05:00 UTC,
+which is 06:00 CET but 07:00 CEST. In summer the upgrade's "no Velero backup in
+progress" check would race the backup's start, and a k3s restart could cut into
+the backup. The timer now runs at `06:00 UTC`: 07:00 CET as before, 08:00 CEST in
+summer, always one hour after the backup starts (it takes about 25 minutes).
