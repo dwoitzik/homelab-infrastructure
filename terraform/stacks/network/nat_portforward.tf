@@ -103,7 +103,7 @@ resource "routeros_ip_firewall_filter" "fwd_wan_headscale_dmz" {
 # headscale standby failover (ADR-088): while headscale-standby on rpi-srv-02 answers,
 # netwatch lists the WAN address and new WAN 443 connections go to its front end.
 # Lives on the router because Terraform cannot run in the pve-mgmt-01 outage.
-# http-get counts 1xx-2xx as up (RouterOS default; 7.19 has no http-code-min/max).
+# http-get counts 1xx-2xx as up (RouterOS default; 7.24.1 has no http-code-min/max).
 resource "routeros_tool_netwatch" "ha_headscale_standby" {
   name        = "ha_headscale_standby"
   type        = "http-get"
