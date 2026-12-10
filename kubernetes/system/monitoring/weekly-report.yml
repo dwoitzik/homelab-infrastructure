@@ -75,6 +75,7 @@ data:
 
     # --- SSD wear ---
     WEAR=$(prom 'smart_nvme_percentage_used' | jq -r '.data.result[0].value[1] // "unknown"')
+    SPARE=$(prom 'smart_nvme_available_spare_percent' | jq -r '.data.result[0].value[1] // "unknown"')
 
     # --- Latest Velero backup ---
     LATEST_BACKUP=$(kapi "/apis/velero.io/v1/namespaces/velero/backups" \
@@ -100,7 +101,7 @@ data:
     Alerts firing: ${FIRING}
     External probes: ${PROBE_FAIL}/${PROBE_TOTAL} failing (public DNS, genuine outside-the-cluster check)
     Certs expiring <14d: ${CERTS_SOON}
-    NVMe wear: ${WEAR}%
+    NVMe wear: ${WEAR}% used, spare ${SPARE}% (replace at spare < 90% or 120% used)
     Latest Velero backup: ${LATEST_BACKUP}
     Restore test: ${RESTORE_TEST}
     Open PRs: ${OPEN_PRS} (${RENOVATE_PRS} from Renovate)

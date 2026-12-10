@@ -39,6 +39,8 @@ spec:
     # on this single-disk host -- no separate physical fallback exists.
     - name: hardware.ssd_wear
       rules:
+        # Not routed: it stays firing for months. The weekly report and the monthly
+        # ssd-wear-check post carry the level to Discord instead.
         - alert: NVMeWearWarning
           expr: smart_nvme_percentage_used >= 80 or smart_nvme_available_spare_percent < 50
           for: 15m

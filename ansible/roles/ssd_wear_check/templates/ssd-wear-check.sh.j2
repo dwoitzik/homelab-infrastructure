@@ -1,22 +1,7 @@
 #!/bin/sh
-# Item 5 of the 2026-08-23 steady-state consolidation goal: docs/HARDWARE.md
-# defines a real replacement trigger (warning >= 80% used or spare < 50%;
-# replace now >= 90% used or spare < 10% or any media error) and a projected
-# date range for reaching it, but as of this writing the Prometheus-based
-# NVMeWearWarning/NVMeWearCritical alerts (kubernetes/system/monitoring/
-# hardware-temp-alerts.yml) exist as code and don't actually fire --
-# node-exporter-pve can't reach Prometheus yet (fwd_04a_srv_monitoring, a
-# known unapplied MikroTik/Terraform-state gap, ansible-only can't fix it).
-# This runs directly on the host that owns the drive instead, with no
-# dependency on that pipeline, and posts to the same Discord channel as the
-# rest of cluster alerting.
-#
-# Tracks its own previous reading in STATE_FILE to compute a rate estimate
-# and a projected 90%-used date each run, the same two-bound approach
-# HARDWARE.md itself uses (lifetime-average vs recent-rate) rather than
-# false-precision from a single delta -- but only once a real previous
-# reading exists; the first run after deploy has nothing to diff against
-# and says so rather than fabricating a rate from zero data.
+# Monthly boot-NVMe wear report to Discord, straight from the host so it does not
+# depend on Prometheus. WARNING (@here) at >= {{ ssd_wear_check_warning_pct }}% used or spare < {{ ssd_wear_check_warning_spare_below }}%;
+# CRITICAL at >= {{ ssd_wear_check_critical_pct }}% used, spare < {{ ssd_wear_check_critical_spare_below }}% or any media error.
 
 set -eu
 
