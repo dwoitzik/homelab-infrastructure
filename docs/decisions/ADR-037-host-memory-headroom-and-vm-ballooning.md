@@ -31,7 +31,8 @@ placement.** Live investigation found:
   `/proc/spl/kstat/zfs/arcstats` showed `c_max=16 GiB`, matching
   `pve_power_zfs_arc_max_bytes` (set 2026-07-04, REL-037) — that value had
   since actually taken effect on the host, and the guard was never updated
-  to match. It was reporting 16 GB more headroom than actually existed.
+  to match. It was reporting 12 GB more headroom than actually existed (16 GB actual
+  minus 4 GB assumed).
 
 Once `vm-srv-k3s-11`'s kubelet was starved enough, its PLEG (Pod Lifecycle
 Event Generator) stalled (`pleg was last seen active 14m ago`), which is
@@ -137,3 +138,9 @@ failover (`docs/HARDWARE.md`). Sequencing matters: free real headroom first
 - If a future measured workload profile shows 8 GiB ARC is too small
   (sub-80% hit rate sustained, per the cited sizing guidance), revisit with
   the same evidence bar this ADR was held to, not preemptively.
+
+## Amendment (2026-12-10)
+
+Context said the guard reported "16 GB more headroom than actually existed". With ARC
+assumed at 4 GB and actually at 16 GB the overstatement was 12 GB, which also matches the
+42 GB versus 54 GB readings under Verification. Corrected in place.

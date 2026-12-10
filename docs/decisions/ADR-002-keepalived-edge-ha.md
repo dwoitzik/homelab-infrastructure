@@ -21,9 +21,9 @@ Deploy Keepalived in Active/Passive mode across both Raspberry Pi nodes, exposin
 
 **Transparent failover:** Clients point to the VIP. If the primary node fails, Keepalived promotes the replica within seconds — no client reconfiguration, no DNS TTL wait.
 
-**Simpler than DNS round-robin:** Round-robin DNS doesn't detect node health. Clients can continue sending traffic to a dead node until TTL expires. Keepalived performs active health checking via VRRP.
+**Simpler than DNS round-robin:** Round-robin DNS doesn't detect node health. Clients can continue sending traffic to a dead node until TTL expires. Keepalived moves the VIP when a node stops sending VRRP adverts, and since #1042 a `chk_dns` `vrrp_script` (every 3 seconds) also moves it off a node whose local resolver stops answering.
 
-**State synchronisation:** `adguardhome-sync` replicates filter lists and configuration from primary to replica continuously, so the replica is always ready to serve without manual intervention.
+**State synchronisation:** `adguardhome-sync` replicates filter lists and configuration from primary to replica every 15 minutes (`CRON=*/15 * * * *`), so the replica is always ready to serve without manual intervention.
 
 **Low resource overhead:** Keepalived runs as a lightweight systemd service with negligible CPU/memory impact on the Pi.
 
@@ -36,3 +36,11 @@ Deploy Keepalived in Active/Passive mode across both Raspberry Pi nodes, exposin
 ## Consequences
 
 Both Pis are provisioned identically via Ansible. The Keepalived config is templated with `priority` as the only differentiator between primary and replica. The VIP is statically assigned and reserved in the MikroTik DHCP server to prevent conflicts.
+
+## Amendment (2026-12-10)
+
+Reasons said Keepalived "performs active health checking via VRRP" and that
+adguardhome-sync runs "continuously". VRRP on its own only notices a node or keepalived
+going away; a node with a dead resolver kept the VIP until #1042 added the `chk_dns`
+check. adguardhome-sync runs on a 15-minute cron, so the replica can lag the primary by
+up to that long. Both corrected in place.

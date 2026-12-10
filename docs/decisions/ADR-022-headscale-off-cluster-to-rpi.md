@@ -1,7 +1,7 @@
 # ADR-022: Move Headscale off the k3s cluster to rpi-srv-02
 
 **Date:** 2026-08-14
-**Status:** Accepted (decision only — migration not yet executed, see Consequences)
+**Status:** Superseded by ADR-029 (never executed; see the amendment at the end)
 
 ## Context
 
@@ -94,3 +94,11 @@ than being bundled into an already-large session.
 Until executed: `docs/HARDWARE.md`'s SSD status line reflects "attached, unpartitioned,
 nothing built on it" — accurate as of this writing. Revisit this ADR's status once the
 migration actually happens.
+
+## Amendment (2026-12-10): superseded, never executed
+
+The migration described here was never carried out. Headscale still runs in k3s
+(`kubernetes/apps/headscale/`, Deployment `apps/headscale`). ADR-029 took a different
+route to the same goal: the cluster stays primary and `rpi-srv-02` holds a warm standby
+fed by Litestream, with the TLS front end from ADR-088. This ADR is kept as the record of
+the earlier decision only.

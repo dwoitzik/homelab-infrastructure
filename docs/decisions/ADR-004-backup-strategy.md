@@ -1,7 +1,7 @@
 # ADR-004: 3-2-1 Backup strategy with PBS and rclone
 
 **Date:** 2026-04
-**Status:** Accepted
+**Status:** Accepted; Stage 2 (Google Drive) is not in operation, see the amendment at the end
 
 ## Context
 
@@ -60,3 +60,16 @@ In the event of total local hardware failure:
 ## Consequences
 
 The PBS role is managed by Ansible (`roles/pbs`). The rclone token is stored in Ansible Vault and deployed as `/root/.config/rclone/rclone.conf` on `ct-mgmt-pbs-01`. The sync script is templated and managed — no manual edits on the container.
+
+## Amendment (2026-12-10): the Google Drive stage is off
+
+Stage 2 is no longer the plan of record. The account owner disabled the rclone sync to
+Google Drive because the Drive quota is too small for the PBS datastore (REL-051): the
+cron task in `ansible/roles/pbs/tasks/main.yml` is `state: absent`, and the Proxmox host
+has no rclone cron or timer. The rclone config and script stay deployed in case a
+destination with enough space is added. Until then the PBS datastore has no offsite copy,
+and the Stage 3 recovery steps that start from Google Drive do not work.
+
+What leaves the host today is listed in `DISASTER-RECOVERY.md`: chiefly Velero's
+`daily-offsite` backup of the cluster to Cloudflare R2 (ADR-062, ADR-075). PBS itself now
+runs on the Proxmox host, not in the `ct-mgmt-pbs-01` LXC that Stage 1 describes.

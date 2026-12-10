@@ -4,7 +4,8 @@
   a DNS-only A record (TTL 300) on Cloudflare's nameservers with the current WAN address,
   the `cloudflare-ddns` CronJob runs every 5 minutes without failures, and the
   `blackbox-http` probe over 7 days shows p95 DNS lookup 0.03s and 99.98% success.
-- **Relates to**: ADR-033 (public-exposure allowlist), ADR-022 (headscale runs off-cluster),
+- **Relates to**: ADR-033 (public-exposure allowlist), ADR-022 (proposed moving headscale off-cluster, never executed: headscale
+  runs in k3s with a warm standby on `rpi-srv-02`, ADR-029/ADR-088; corrected 2026-12-10),
   `kubernetes/system/monitoring/application.yml` (the `blackbox-http` probe),
   `kubernetes/system/monitoring/slo-rules.yml`, `terraform/stacks/cloudflare/main.tf`,
   `terraform/stacks/network/wan.tf` (`routeros_ip_cloud.ddns`)
