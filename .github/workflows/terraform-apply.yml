@@ -26,15 +26,17 @@ permissions:
   issues: write
 
 jobs:
-  apply:
+  # Hosted pre-job so the stack is known for the apply job's concurrency group
+  # (job-level concurrency cannot read step outputs), see terraform-plan.yml.
+  resolve:
     if: |
       github.event.issue.pull_request != null &&
       github.event.comment.author_association == 'OWNER' &&
       startsWith(github.event.comment.body, 'atlantis apply')
-    runs-on: self-hosted
-    # Room for the capacity retries below plus a normal apply.
-    timeout-minutes: 330
-    environment: terraform-apply
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+      stack: ${{ steps.parse.outputs.stack }}
     steps:
       - name: Acknowledge the comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -81,15 +83,28 @@ jobs:
           fi
           echo "stack=$STACK" >> "$GITHUB_OUTPUT"
 
+  apply:
+    needs: resolve
+    runs-on: self-hosted
+    # Room for the capacity retries below plus a normal apply.
+    timeout-minutes: 330
+    environment: terraform-apply
+    # The Garage state backend has no working lock (ADR-003), so this group is
+    # what keeps two applies on one stack from running at once. Never cancel
+    # a running apply: that can leave state half-written.
+    concurrency:
+      group: terraform-apply-${{ needs.resolve.outputs.stack }}
+      cancel-in-progress: false
+    steps:
       - name: Checkout PR head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ steps.pr.outputs.sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
 
       # Checked against the PR head, so a stack added by the PR itself is found.
       - name: Check the stack exists
         env:
-          STACK: ${{ steps.parse.outputs.stack }}
+          STACK: ${{ needs.resolve.outputs.stack }}
         run: |
           if [ ! -d "terraform/stacks/$STACK" ]; then
             echo "terraform/stacks/$STACK does not exist" >&2
@@ -108,7 +123,7 @@ jobs:
             # owned by the actions-runner account -- see terraform-plan.yml.
             docker run --rm \
               -v "$GITHUB_WORKSPACE:/workspace" \
-              -w "/workspace/terraform/stacks/${{ steps.parse.outputs.stack }}" \
+              -w "/workspace/terraform/stacks/${{ needs.resolve.outputs.stack }}" \
               --env-file /opt/atlantis/terraform-runner.env \
               --user "$(id -u):$(id -g)" \
               -e HOME=/tmp \
@@ -137,7 +152,7 @@ jobs:
             if (output.length > 25000) {
               output = '... (truncated, showing last 25000 chars) ...\n' + output.slice(-25000);
             }
-            const stack = '${{ steps.parse.outputs.stack }}';
+            const stack = '${{ needs.resolve.outputs.stack }}';
             const outcome = '${{ steps.tfapply.outcome }}';
             const icon = outcome === 'success' ? '✅' : '❌';
             // Output goes into a marked section of the PR description, edited in

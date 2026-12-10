@@ -19,12 +19,17 @@ permissions:
   issues: write
 
 jobs:
-  plan:
+  # Runs first on a hosted runner so the stack name is known before the
+  # self-hosted job starts: job-level concurrency cannot read step outputs.
+  resolve:
     if: |
       github.event.issue.pull_request != null &&
       github.event.comment.author_association == 'OWNER' &&
       startsWith(github.event.comment.body, 'atlantis plan')
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+      stack: ${{ steps.parse.outputs.stack }}
     steps:
       - name: Acknowledge the comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -76,15 +81,24 @@ jobs:
           fi
           echo "stack=$STACK" >> "$GITHUB_OUTPUT"
 
+  plan:
+    needs: resolve
+    runs-on: self-hosted
+    # A newer plan comment for the same PR and stack supersedes a running one;
+    # plans never write state, so cancelling one is safe.
+    concurrency:
+      group: terraform-plan-${{ needs.resolve.outputs.stack }}-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    steps:
       - name: Checkout PR head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ steps.pr.outputs.sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
 
       # Checked against the PR head, so a stack added by the PR itself is found.
       - name: Check the stack exists
         env:
-          STACK: ${{ steps.parse.outputs.stack }}
+          STACK: ${{ needs.resolve.outputs.stack }}
         run: |
           if [ ! -d "terraform/stacks/$STACK" ]; then
             echo "terraform/stacks/$STACK does not exist" >&2
@@ -104,7 +118,7 @@ jobs:
           set -o pipefail
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/workspace" \
-            -w "/workspace/terraform/stacks/${{ steps.parse.outputs.stack }}" \
+            -w "/workspace/terraform/stacks/${{ needs.resolve.outputs.stack }}" \
             --env-file /opt/atlantis/terraform-runner.env \
             --user "$(id -u):$(id -g)" \
             -e HOME=/tmp \
@@ -127,7 +141,7 @@ jobs:
             if (output.length > 25000) {
               output = '... (truncated, showing last 25000 chars) ...\n' + output.slice(-25000);
             }
-            const stack = '${{ steps.parse.outputs.stack }}';
+            const stack = '${{ needs.resolve.outputs.stack }}';
             const outcome = '${{ steps.tfplan.outcome }}';
             const icon = outcome === 'success' ? '✅' : '❌';
             // Output goes into a marked section of the PR description, edited in
