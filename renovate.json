@@ -144,10 +144,11 @@
       "groupName": "github-actions pins"
     },
     {
-      "description": "Digest and first-time-pin updates carry no release timestamp at Renovate's branch stage (renovatebot/renovate#45236). With the global minimumReleaseAge set, the renovate/stability-days check then stays pending indefinitely and automerge silently never fires -- freezing every :latest@sha256: image (media-acq stack, k8s digests, GitHub Actions). timestamp-optional lifts the branch-stage block; the age gate still applies wherever the registry exposes a push timestamp (Docker Hub tag_last_pushed).",
+      "description": "Digest and first-time-pin updates carry no release timestamp at Renovate's branch stage (renovatebot/renovate#45236). With the global minimumReleaseAge set, the renovate/stability-days check then stays pending indefinitely and automerge silently never fires -- freezing every :latest@sha256: image (media-acq stack, k8s digests, GitHub Actions). pinDigest (adding a digest to a tag-only ref, e.g. a new GitHub Action under helpers:pinGitHubActionDigests) takes the same missing-timestamp path and is named in that issue. timestamp-optional lifts the branch-stage block; the age gate still applies wherever the registry exposes a push timestamp (Docker Hub tag_last_pushed).",
       "matchUpdateTypes": [
         "digest",
-        "pin"
+        "pin",
+        "pinDigest"
       ],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
