@@ -49,3 +49,16 @@ into.
 removed from the repo — an orphaned copy of both (with `selfHeal: true`) was found and
 deleted on 2026-06-21, well after the migration itself, which is a reminder to actually
 delete things when migrating off them rather than just stopping use of them.
+
+## Correction (2026-12-10): default StorageClass and backing storage
+
+- `nfs-client` was never the cluster's default StorageClass. The chart has set
+  `storageClass.defaultClass: false` since the migration commit (7251d37f), and k3s's
+  `local-path` is the default. "Default" above means the class the migrated PVCs were
+  pointed at; every `nfs-client` PVC names it explicitly.
+- `/nfs-data` stopped being ZFS-backed on 2026-08-13, when the host moved off `rpool`
+  (1106383b). It is now an ext4 volume on `local-lvm` (`vm-220-disk-1`) on the single
+  boot NVMe, with no redundancy at any layer, and PBS skips it (`backup=0`). Velero is the
+  only backup of the data on this class.
+- The `media` PVC exception no longer applies: Jellyfin runs on its own LXC (ADR-031) and
+  no `media` PVC exists.

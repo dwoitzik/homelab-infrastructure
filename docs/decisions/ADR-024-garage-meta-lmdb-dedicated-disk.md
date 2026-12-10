@@ -120,3 +120,21 @@ no data loss — this is a destructive step, do it deliberately). The old
 `local-path` PVC's data is stale as of the migration timestamp, not a live
 fallback — don't treat it as one without re-running `convert-db` against it
 first.
+
+## Amendment (2026-12-10): local PV instead of hostPath; disk still not in Terraform
+
+- **No hostPath any more.** #1176 replaced the `hostPath` mount with a static local
+  PersistentVolume, `garage-meta-dedicated` (8Gi, `local.path:
+  /mnt/garage-meta-dedicated`, `nodeAffinity` pinned to `vm-srv-k3s-11`), bound by a PVC
+  of the same name in `apps`. The pod is pinned through the PV's node affinity. The
+  consequence above still holds in that form: a rebuilt `vm-srv-k3s-11` needs the disk
+  and mount back before the pod can start.
+- **The old `garage-meta` `local-path` PVC is gone**, so the rollback point named in
+  Consequences no longer exists.
+- **`vm-211-disk-1` is still not in `terraform/stacks/proxmox/vm.tf`.** Live it is
+  `scsi1: local-lvm:vm-211-disk-1,discard=on,size=8G,ssd=1`; `vm.tf` declares only
+  `scsi0` for this VM, and `disk` is in its `lifecycle.ignore_changes`, so adding the
+  block would document the disk without Terraform managing it. The follow-up stays open.
+- **Correction:** the Options section says the 2026-07-12 corruption was "on
+  NFS-backed storage". At that time `garage-meta` was on `local-path`; the metadata
+  corruption on NFS was the earlier one fixed in f32a8c40 (2026-06-23).

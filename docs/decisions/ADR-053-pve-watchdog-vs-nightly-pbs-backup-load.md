@@ -139,3 +139,11 @@ Installing Ansible on the workstation would remove the hand-deploy drift noted a
 The `fwd_04a_srv_monitoring` gap remains the single blocker for host-level CPU/I/O
 visibility, which is what would let the backup's actual cost be measured instead of
 inferred.
+
+## Update (2026-12-10): host metrics are available
+
+The `fwd_04a_srv_monitoring` gap named in Context and Follow-up as the blocker for
+host CPU/I/O metrics no longer exists: the rule has an `import` block in
+`terraform/stacks/network/imports.tf` and the `node-exporter-pve` target is up, so the
+backup's load and I/O can now be measured from Prometheus instead of inferred. The
+nightly backup also runs daily now (`*-*-* 03:00:00`, #1289), not every other day.

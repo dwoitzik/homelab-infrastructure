@@ -66,3 +66,18 @@ resolve to.
   (30s) once kubelet syncs the ConfigMap to the pod's mounted volume -- no
   CoreDNS restart required, but one was done here to force it immediately
   during incident recovery.
+
+## Correction (2026-12-10): `.server` block, and the hairpin was not the cause
+
+- **Key name.** The Decision says keys ending `.override`. #671 shipped a
+  `woitzik-dev-internal.override` with a `hosts` block, which crash-looped CoreDNS
+  because the main server block already runs `hosts` for NodeHosts. #673 replaced it
+  with `woitzik-dev-internal.server`, a dedicated `auth.woitzik.dev:53` server block,
+  which is what `coredns-custom.yml` carries now. In-cluster lookups of
+  `auth.woitzik.dev` return `10.43.26.11`; other `*.woitzik.dev` names still return the
+  Traefik VIP.
+- **Root cause.** #673 found that the `connection refused` in Context came from a
+  missing egress NetworkPolicy for headscale, reproduced on the ClusterIP path too, not
+  from the VIP hairpin. The DNS override was kept as harmless; the fix was the egress
+  rule. New in-cluster callers of a `*.woitzik.dev` name need an egress rule first; an
+  entry here is optional.

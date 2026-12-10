@@ -366,3 +366,13 @@ The rehearsal found that the Pi's host firewall dropped 5432, so Authelia could 
 reached a promoted standby. `rpi_optimize_hostfw_extra_rules` now admits 5432 from the
 three k3s node IPs only. A live switch of Authelia was judged not worth its failback
 (dump, CNPG rebuild, reseed) and was not done.
+
+## Correction (2026-12-10): kube-proxy enforces the source range, not MetalLB
+
+Implementation step 3 says "MetalLB itself refuses connections from any other source
+IP". MetalLB in L2 mode only answers ARP for the address; it does not filter traffic.
+`loadBalancerSourceRanges` is enforced by kube-proxy on every node: `iptables-save` on
+`vm-srv-k3s-11` shows a `KUBE-FW-...` chain for `10.0.20.203:5432` and a
+`KUBE-PROXY-FIREWALL` rule that drops traffic "not accepted by" it. The three layers are
+therefore `pg_hba`, the kube-proxy source-range filter and the NetworkPolicy `ipBlock`;
+the restriction itself is unchanged.

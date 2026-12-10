@@ -109,3 +109,26 @@ constraint here.
   duplicated in this role, since a `lineinfile` edit against a file
   another role fully templates would just get overwritten on that role's
   next run.
+
+## Correction (2026-12-10): watchdog backoff and the RAPL permission
+
+- **Backoff.** The numbers above (15/30/60/120/240 minutes) are not what
+  `ansible/roles/pve_power/templates/pve-watchdog.sh.j2` does. The first alert for a
+  condition goes out at once. The script then stores a doubled backoff before the next
+  check, starting from 30 and capped at `MAX_BACKOFF_MIN=480`, so repeats come after
+  60, 120, 240 and 480 minutes and then every 480 minutes. When the condition clears the
+  state file is deleted, so the next occurrence alerts at once again. The alert text
+  ("next repeat in N m") prints the value before doubling and so announces half the
+  real wait.
+- **RAPL is a security trade-off.** The kernel made `energy_uj` root-only on purpose:
+  unprivileged access to fine-grained energy counters is the PLATYPUS side channel
+  (CVE-2020-8694 for Intel; CVE-2020-12912 for AMD's energy reporting). On this host the
+  udev rule makes `/sys/class/powercap/intel-rapl:0/energy_uj` readable by everyone, and
+  the counter is visible from inside every LXC, including the internet-facing
+  `ct-dmz-proxy-01` and `ct-dmz-games-01`, even to an unprivileged user there. Code
+  running in any guest can therefore sample the package energy of the whole host. The
+  exploit needs code execution in a guest and a lot of samples, but the "not a security
+  trade-off" sentence above is wrong. The narrower fix is to make the counters readable
+  by the `node_exporter` group only (`chgrp` plus `g+r` in the udev rule instead of
+  `a+r`), which LXC guests do not map to. Not changed here; the permission is still
+  world-readable.

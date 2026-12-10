@@ -124,3 +124,12 @@ line that was true about the manifest and false about the system.
 requires the `terraform-apply` required-reviewer gate — a human click, not something
 an agent can route around. That single unblock restores NVMe wear alerts, host
 power and thermal metrics, and the I/O data needed to close ADR-047.
+
+## Update (2026-12-10): the host metrics path works
+
+The `fwd_04a_srv_monitoring` blocker named above and in Follow-up is gone. The rule has
+an `import` block in `terraform/stacks/network/imports.tf`, the `node-exporter-pve`
+target (`10.0.10.10:9100`) is up in Prometheus, the `smart_nvme_*` series are present,
+and `NVMeWearWarning` fires (91 % used, 100 % spare). The host-side role is therefore
+live disk-wear coverage, not code waiting on an apply. The thresholds changed in #1392;
+`docs/HARDWARE.md` has the current ones.
