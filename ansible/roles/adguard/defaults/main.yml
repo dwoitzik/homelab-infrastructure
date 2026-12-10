@@ -12,3 +12,7 @@ adguard_user_rules:
   - "@@||split.io^"
   - "@@||identity.mparticle.com^"
   - "@@||config2.mparticle.com^"
+  # VG WORT's author portal (T.O.M.) sits on a tracker list because of the
+  # VG WORT counting pixels. Only the portal host is allowed; the pixel hosts
+  # (*.met.vgwort.de) stay blocked.
+  - "@@||tom.vgwort.de^"
