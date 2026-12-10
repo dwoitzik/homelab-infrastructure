@@ -1,6 +1,8 @@
 ---
-- name: Restart promtail
-  ansible.builtin.command:
-    cmd: docker compose up -d --force-recreate
-    chdir: /opt/docker/promtail
-  changed_when: true
+# Recreate, not restart: the template module replaces the config file's inode,
+# which a single-file bind mount only picks up on a fresh container.
+- name: Restart alloy
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_agent_alloy_dir }}"
+    state: present
+    recreate: always

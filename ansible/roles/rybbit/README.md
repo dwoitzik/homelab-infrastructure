@@ -59,7 +59,7 @@ that starts with `{{`.
   `rybbit_last_event_timestamp_seconds` into node_exporter's textfile directory.
 - Alerts: `kubernetes/system/monitoring/rybbit-alerts.yml` (host down, container
   down or unhealthy, no event in 36h, rootfs over 85%) and `ExternalProbeFailed`.
-- Container logs go to Loki through promtail (`monitoring_agent` role).
+- Container logs go to Loki through Alloy (`monitoring_agent` role).
 
 ## Data and backups
 

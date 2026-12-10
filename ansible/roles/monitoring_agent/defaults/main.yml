@@ -1,0 +1,5 @@
+---
+monitoring_agent_alloy_dir: /opt/docker/alloy
+# Former Promtail location: its positions file is handed to Alloy once, then the
+# directory is removed.
+monitoring_agent_promtail_dir: /opt/docker/promtail

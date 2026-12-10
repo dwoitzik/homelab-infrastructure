@@ -22,34 +22,92 @@
     project_src: /opt/docker/node_exporter
     state: present
 
-- name: Ensure directory for promtail exists
+- name: Ensure Alloy directories exist
   ansible.builtin.file:
-    path: /opt/docker/promtail
+    path: "{{ item }}"
     state: directory
     mode: "0755"
+  loop:
+    - "{{ monitoring_agent_alloy_dir }}"
+    - "{{ monitoring_agent_alloy_dir }}/data"
 
-- name: Ensure promtail positions directory exists
-  ansible.builtin.file:
-    path: /opt/docker/promtail/positions
-    state: directory
-    mode: "0755"
-
-- name: Deploy promtail configuration
+- name: Deploy Alloy docker-compose
   ansible.builtin.template:
-    src: promtail.yml.j2
-    dest: /opt/docker/promtail/promtail.yml
+    src: alloy-compose.yml.j2
+    dest: "{{ monitoring_agent_alloy_dir }}/docker-compose.yml"
     mode: "0644"
-  notify: Restart promtail
 
-- name: Deploy promtail docker-compose
+- name: Pull the Alloy image
+  community.docker.docker_compose_v2_pull:
+    project_src: "{{ monitoring_agent_alloy_dir }}"
+  when: not ansible_check_mode
+
+- name: Check for a leftover Promtail deployment
+  ansible.builtin.stat:
+    path: "{{ monitoring_agent_promtail_dir }}/docker-compose.yml"
+  register: monitoring_agent_promtail
+
+- name: Switch from Promtail to Alloy
+  when: monitoring_agent_promtail.stat.exists and not ansible_check_mode
+  block:
+    # Drops replayed container lines older than a few minutes; see README.
+    - name: Deploy the cutover Alloy configuration
+      ansible.builtin.template:
+        src: config.alloy.j2
+        dest: "{{ monitoring_agent_alloy_dir }}/config.alloy"
+        mode: "0644"
+      vars:
+        monitoring_agent_alloy_cutover: true
+
+    # Stopped first so its positions file is final for the conversion.
+    - name: Stop Promtail
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_agent_promtail_dir }}"
+        state: absent
+
+    - name: Check for Promtail's positions file
+      ansible.builtin.stat:
+        path: "{{ monitoring_agent_promtail_dir }}/positions/positions.yaml"
+      register: monitoring_agent_promtail_positions
+
+    - name: Hand Promtail's positions file to Alloy
+      ansible.builtin.copy:
+        src: "{{ monitoring_agent_promtail_dir }}/positions/positions.yaml"
+        dest: "{{ monitoring_agent_alloy_dir }}/data/promtail-positions.yaml"
+        remote_src: true
+        force: false
+        mode: "0644"
+      when: monitoring_agent_promtail_positions.stat.exists
+
+    - name: Start Alloy with the cutover configuration
+      community.docker.docker_compose_v2:
+        project_src: "{{ monitoring_agent_alloy_dir }}"
+        state: present
+        recreate: always
+
+    - name: Wait for Alloy to record container positions
+      ansible.builtin.wait_for:
+        path: "{{ monitoring_agent_alloy_dir }}/data/loki.source.docker.containers/positions.yml"
+        timeout: 180
+
+    # Positions are flushed every 10s; give the replay time to finish and flush.
+    - name: Let the container log replay finish
+      ansible.builtin.pause:
+        seconds: 60
+
+    - name: Remove the Promtail directory
+      ansible.builtin.file:
+        path: "{{ monitoring_agent_promtail_dir }}"
+        state: absent
+
+- name: Deploy Alloy configuration
   ansible.builtin.template:
-    src: promtail-compose.yml.j2
-    dest: /opt/docker/promtail/docker-compose.yml
+    src: config.alloy.j2
+    dest: "{{ monitoring_agent_alloy_dir }}/config.alloy"
     mode: "0644"
-  notify: Restart promtail
+  notify: Restart alloy
 
-- name: Start promtail container
-  ansible.builtin.command:
-    cmd: docker compose up -d
-    chdir: /opt/docker/promtail
-  changed_when: false
+- name: Ensure Alloy is running
+  community.docker.docker_compose_v2:
+    project_src: "{{ monitoring_agent_alloy_dir }}"
+    state: present

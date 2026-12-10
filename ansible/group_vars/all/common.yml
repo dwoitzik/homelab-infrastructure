@@ -18,7 +18,7 @@ common_packages:
 # line; the docker role's weekly prune keeps those images.
 docker_image_prune_keep_dir: /etc/docker-image-prune/keep.d
 
-monitoring_core_host: "loki.woitzik.dev"  # Was 10.0.20.252, but Loki is now in k3s. Requires an Ingress or LoadBalancer to be set up.
+# Push endpoint for the monitoring_agent role (Alloy); DMZ hosts override it.
 loki_push_url: "https://loki.woitzik.dev/loki/api/v1/push"
 
 tailscale_authkey: "{{ vault_tailscale_authkey }}"

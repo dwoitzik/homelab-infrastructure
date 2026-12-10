@@ -387,7 +387,7 @@ rate held all day (it will not, daytime has Hydra searches and backups). Re-chec
 - **Journals of the Proxmox host and the LXCs.** journald `write_bytes` per day: host
   0.11, CT 302 0.33 (mostly Enshrouded's stdout, which duplicates its own log file),
   CT 201 0.21, the other LXCs 0.01 to 0.1 each, about 1 GB/day in total. Only CT 200,
-  205, 301 and 302 run a log shipper (Promtail, `monitoring_agent`, shared with the
+  205, 301 and 302 run a log shipper (Alloy, `monitoring_agent`, shared with the
   Raspberry Pis); the host and five LXCs have none. Not cheap for about 1 GB/day.
 - **Enshrouded update check every 15 minutes.** One run writes about 86 KB (SteamCMD
   logs and app info), about 8 MB/day. Left alone.
