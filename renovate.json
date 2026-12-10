@@ -112,6 +112,13 @@
   "prHourlyLimit": 4,
   "packageRules": [
     {
+      "description": "Renovate's own image publishes several releases a day, so a major-version PR spans hundreds of release notes. Rendering them kept a run CPU-bound for about 45 minutes, past the one-hour GitHub App token, and every later API call in that run failed with 401. The notes are truncated in the PR body anyway; link to the releases instead.",
+      "matchPackageNames": [
+        "ghcr.io/renovatebot/renovate"
+      ],
+      "fetchChangeLogs": "off"
+    },
+    {
       "description": "Thread/Matter stack on rpi-srv-02 (ADR-090): one PR, never auto-merged, applied by running the thread_matter role. Before merging an OTBR bump, check that the staged RCP firmware's Spinel API is still accepted; before merging a Matter server bump, check that its min_supported_schema_version does not exceed the schema of Home Assistant's matter-python-client (docs/runbooks/thread-matter-setup.md).",
       "matchFileNames": [
         "ansible/roles/thread_matter/defaults/main.yml"

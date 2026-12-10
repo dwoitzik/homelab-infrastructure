@@ -50,6 +50,12 @@ None — clones the repo fresh into a `/tmp` emptyDir on every run.
   keeps them out of the owner's participation notifications. If runs stop, read the
   `app-token` container log first: a 401 there means the key or app ID is wrong, a
   404 means the installation ID is.
+- **A run must finish within an hour.** The App installation token expires after
+  one hour and is minted once per run, so anything still running after that fails
+  with `401 unauthorized` and the Job errors. Release notes for Renovate's own image
+  (hundreds per major) kept runs CPU-bound past that mark at a 500m CPU limit;
+  `fetchChangeLogs` is off for that package and the limit is one core. A normal run
+  takes 10 to 20 minutes; check the Job durations if 401s show up again.
 - **`RENOVATE_GIT_AUTHOR` is the App's bot identity**
   (`homelab-renovate-dwoitzik[bot] <357019668+...@users.noreply.github.com>`). Renovate
   commits through the API, so GitHub records the bot as author; Renovate compares that
