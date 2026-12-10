@@ -93,6 +93,13 @@ Example: `{job="node/journal", host="vm-srv-k3s-11", unit="k3s.service"}`. Hosts
 the Docker Promtail from the Ansible `monitoring_agent` role. `loki-dashboard.yml`
 provisions the Grafana dashboard as code.
 
+Pipeline health alerts live in `silent-failure-alerts.yml` (groups `loki`, `alloy`), all
+critical: `LokiNotReady` (kube-state-metrics, Loki itself is not scraped),
+`LokiIngestionStopped` (no successful Alloy push cluster-wide while Loki is ready),
+`AlloyTargetDown` (a DaemonSet pod not ready or not scraped) and `AlloyNodeLogsStopped`
+(one node sends nothing while the others do). The `for:` windows (15 to 45 minutes in
+total) are long enough that a Loki or Alloy restart does not page.
+
 ## Dependencies
 
 Vault + ExternalSecrets (Discord webhook, `external-secret.yml`), CloudNativePG (for

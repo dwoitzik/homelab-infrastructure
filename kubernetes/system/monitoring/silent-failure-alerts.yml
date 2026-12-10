@@ -541,3 +541,96 @@ spec:
               expiry, so this means renewal did not happen. Restart k3s on that node and
               check the value again. The upstream kubelet certificate rules read metrics
               k3s does not export.
+
+    # Loki itself is not scraped, so readiness comes from kube-state-metrics and
+    # ingestion from the senders: Alloy counts only successful pushes in
+    # loki_write_sent_entries_total.
+    - name: loki
+      rules:
+        - alert: LokiNotReady
+          expr: |
+            (kube_statefulset_status_replicas_ready{namespace="monitoring", statefulset="loki"} < 1)
+            or
+            (absent(kube_statefulset_status_replicas_ready{namespace="monitoring", statefulset="loki"}))
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Loki has had no ready replica for 15 minutes"
+            description: >
+              loki-0 (monitoring) is not ready, or the StatefulSet is missing. A restart
+              with WAL replay takes about a minute, so this is not a rollout. Senders buffer
+              and retry, but Alloy drops a batch after its retries and journal lines older
+              than 12h are never read. Check: kubectl -n monitoring describe pod loki-0,
+              kubectl -n monitoring logs loki-0 --previous, PVC storage-loki-0, and whether
+              Secret loki-s3-secrets exists (Garage credentials via ExternalSecret).
+
+        - alert: LokiIngestionStopped
+          expr: |
+            ((sum(rate(loki_write_sent_entries_total{job="alloy"}[10m])) or vector(0)) == 0)
+            unless on ()
+            (kube_statefulset_status_replicas_ready{namespace="monitoring", statefulset="loki"} < 1)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No Alloy pod has pushed a log line to Loki for 25 minutes"
+            description: >
+              Loki is ready but no node's Alloy got a single successful push through, so
+              cluster logs are not being stored. Usually Loki rejecting pushes (Garage
+              unreachable, ingester errors, rate limits) or Alloy unable to reach
+              loki.monitoring.svc:3100. Check loki_write_request_duration_seconds_count by
+              status_code and loki_write_dropped_entries_total by reason on job="alloy",
+              and the loki-0 log for flush or push errors.
+
+    - name: alloy
+      rules:
+        - alert: AlloyTargetDown
+          expr: |
+            (up{job="alloy", namespace="monitoring"} == 0)
+            or
+            (kube_daemonset_status_number_ready{namespace="monitoring", daemonset="alloy"}
+              < kube_daemonset_status_desired_number_scheduled{namespace="monitoring", daemonset="alloy"})
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "An Alloy log shipper is down or not ready"
+            description: >
+              The Alloy DaemonSet has a pod that is not ready or not answering its metrics
+              scrape for 15 minutes, so that node's pod logs and journal are not shipped.
+              Read positions survive on the node, so lines are caught up after recovery as
+              long as the files still exist. Check: kubectl -n monitoring get pods
+              -l app.kubernetes.io/name=alloy -o wide, and the pod's events and log.
+
+        # Per node, and only while another node still gets through: a cluster-wide
+        # stop is LokiIngestionStopped, a NotReady node is KubeNodeNotReady.
+        - alert: AlloyNodeLogsStopped
+          expr: |
+            (
+              (
+                sum by (node) (
+                  rate(loki_write_sent_entries_total{job="alloy"}[30m])
+                  * on (namespace, pod) group_left (node)
+                  kube_pod_info{namespace="monitoring", created_by_name="alloy"}
+                )
+                or on (node)
+                (sum by (node) (kube_node_info) * 0)
+              ) == 0
+            )
+            and on ()
+            (sum(rate(loki_write_sent_entries_total{job="alloy"}[30m])) > 0)
+            unless on (node)
+            (kube_node_status_condition{condition="Ready", status="true"} == 0)
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No logs from {{ $labels.node }} reached Loki for 45 minutes"
+            description: >
+              The other nodes still push, but the Alloy pod on {{ $labels.node }} has sent
+              no line to Loki for 30 minutes (the quietest node never went below about 100
+              lines per 30 minutes). Alloy may be stuck, have lost its /var/log/pods or
+              journal mounts, or fail to push from that node only. Check the Alloy pod on
+              that node: its log, loki_source_file_files_active_total and
+              loki_write_request_duration_seconds_count by status_code.
