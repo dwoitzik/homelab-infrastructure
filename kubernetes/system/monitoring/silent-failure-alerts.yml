@@ -396,6 +396,20 @@ spec:
               systemd-failed-units.timer has not written its file for an hour, so
               SystemdUnitFailed cannot fire for this host. Check
               systemctl status systemd-failed-units.timer.
+    - name: pve-guests
+      rules:
+        # onboot is set by hand (bpg/proxmox can't enforce it), so a recreated guest
+        # loses it silently. Stopped guests are excluded: those are off on purpose.
+        - alert: PveGuestOnbootDisabled
+          expr: pve_onboot_status == 0 and on(id) pve_up == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.id }} is running but will not start after a host reboot"
+            description: >
+              onboot is 0 for a running guest, so the next Proxmox reboot leaves it down.
+              Set it on the host: pct set <vmid> -onboot 1 (LXC) or qm set <vmid> -onboot 1 (VM).
     - name: pbs-backup
       rules:
         - alert: PBSBackupUnhealthy
