@@ -9,7 +9,7 @@ spec:
     # The OSS chart moved here after 6.55.0; grafana/helm-charts now only
     # carries the Enterprise Logs chart (7.x) under the same name.
     repoURL: https://grafana-community.github.io/helm-charts
-    targetRevision: 6.55.0
+    targetRevision: 22.0.0
     chart: loki
     helm:
       values: |
@@ -62,6 +62,10 @@ spec:
           memberlist:
             join_members:
               - loki-memberlist.monitoring.svc.cluster.local
+          # Single replica: the memberlist Service lists this pod only once it is
+          # ready, so a slow WAL replay must not turn a failed join into a crashloop.
+          extraMemberlistConfig:
+            abort_if_cluster_join_fails: false
           storage:
             type: s3
             bucketNames:
@@ -82,7 +86,7 @@ spec:
                 index:
                   prefix: index_
                   period: 24h
-        deploymentMode: SingleBinary
+        deploymentMode: Monolithic
         singleBinary:
           replicas: 1
           # ADR-036: soft preference off vm-srv-k3s-11, which had
@@ -190,25 +194,10 @@ spec:
             enabled: false
         rbac:
           namespaced: true
-        # ADR-036: same soft preference off vm-srv-k3s-11 as the rest of
-        # this stack, for the nginx gateway frontend.
+        # Alloy, the DMZ push route and Grafana all talk to loki:3100 directly;
+        # nothing uses the nginx gateway.
         gateway:
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              memory: 128Mi
-          affinity:
-            nodeAffinity:
-              preferredDuringSchedulingIgnoredDuringExecution:
-                - weight: 100
-                  preference:
-                    matchExpressions:
-                      - key: kubernetes.io/hostname
-                        operator: NotIn
-                        values:
-                          - vm-srv-k3s-11
+          enabled: false
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
