@@ -35,5 +35,9 @@ spec:
         - key: app
           operator: NotIn
           values: [immich-postgres, postgres-paperless, postgres-nextcloud]
+        # Unseal shares stay out of R2: next to the raft snapshot they would
+        # open the whole secret store. Recovery uses the Ansible Vault copy.
+        - key: backup.woitzik.dev/offsite
+          operator: DoesNotExist
     volumeSnapshotLocations:
       - default

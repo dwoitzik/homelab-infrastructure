@@ -104,17 +104,16 @@ Vault uses Shamir unseal keys: **3 shares, threshold 2** (`vault status` reports
 
 | Copy                                              | Shares                                                                   | Notes                                                                                                                                                                                 |
 | ------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Ansible Vault, `ansible/group_vars/all/vault.yml` | all 3 (`vault_unseal_key_1`, `vault_unseal_key_2`, `vault_unseal_key_3`) | Encrypted per value, in Git. Needs `ansible/.ansible_vault_pass`. Not compared against the running Vault for this document.                                                           |
+| Ansible Vault, `ansible/group_vars/all/vault.yml` | all 3 (`vault_unseal_key_1`, `vault_unseal_key_2`, `vault_unseal_key_3`) | Encrypted per value, in Git. Needs `ansible/.ansible_vault_pass`. Checked against the running Vault on 2026-12-10.                                                                    |
 | Kubernetes Secret `vault/vault-unseal-keys`       | 2 (`key1`, `key2`), exactly the threshold                                | Read by the `vault-unseal` Deployment (ADR-009). Rebuilt from shares 1 and 2 by `ansible-playbook ansible/vault-unseal-secret.yml`. Encrypted at rest in the k3s datastore (ADR-077). |
-| Velero backups of the `vault` namespace           | 2, as part of that Secret                                                | Both `daily-backup` (Garage) and `daily-offsite` (R2) include the namespace with no resource filter; the backup's resource list names `vault/vault-unseal-keys`.                      |
+| Velero `daily-backup` (Garage, same host)         | 2, as part of that Secret                                                | `daily-offsite` (R2) skips the Secret through the label `backup.woitzik.dev/offsite: exclude`, set by `ansible/vault-unseal-secret.yml`.                                              |
 
 Consequences:
 
 - The Ansible Vault copy is the normal recovery path. It survives the loss of the whole
   cluster as long as Git and the vault password file do.
-- Anyone who can read the R2 bucket gets two shares together with Vault's raft snapshot
-  (the `vault-snapshots` PVC is in the same backup), which is enough to open every
-  secret in it. The R2 credentials therefore guard the whole secret store.
+- The R2 bucket holds Vault's raft snapshot but no unseal shares, so restoring Vault
+  from R2 needs two shares from Ansible Vault.
 
 The two paths below cover a lost Ansible Vault password or keys that turn out not to
 match the running Vault. (An old comment said "3 of 5"; that is not the current split.)
