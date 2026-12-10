@@ -97,9 +97,32 @@ not run against the live server.
 
 ## 4. Vault — the circular dependency
 
-A fresh Vault instance can't unseal itself. If the old cluster is truly gone, its
-unseal keys are gone with it, *unless* something preserved the old cluster's own
-datastore (a PBS restore of the old control-plane VM's disk counts). If so:
+### Where the unseal keys are
+
+Vault uses Shamir unseal keys: **3 shares, threshold 2** (`vault status` reports
+`Total Shares 3`, `Threshold 2`). Any two shares unseal it. The copies, by location:
+
+| Copy                                              | Shares                                                                   | Notes                                                                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ansible Vault, `ansible/group_vars/all/vault.yml` | all 3 (`vault_unseal_key_1`, `vault_unseal_key_2`, `vault_unseal_key_3`) | Encrypted per value, in Git. Needs `ansible/.ansible_vault_pass`. Not compared against the running Vault for this document.                                                           |
+| Kubernetes Secret `vault/vault-unseal-keys`       | 2 (`key1`, `key2`), exactly the threshold                                | Read by the `vault-unseal` Deployment (ADR-009). Rebuilt from shares 1 and 2 by `ansible-playbook ansible/vault-unseal-secret.yml`. Encrypted at rest in the k3s datastore (ADR-077). |
+| Velero backups of the `vault` namespace           | 2, as part of that Secret                                                | Both `daily-backup` (Garage) and `daily-offsite` (R2) include the namespace with no resource filter; the backup's resource list names `vault/vault-unseal-keys`.                      |
+
+Consequences:
+
+- The Ansible Vault copy is the normal recovery path. It survives the loss of the whole
+  cluster as long as Git and the vault password file do.
+- Anyone who can read the R2 bucket gets two shares together with Vault's raft snapshot
+  (the `vault-snapshots` PVC is in the same backup), which is enough to open every
+  secret in it. The R2 credentials therefore guard the whole secret store.
+
+The two paths below cover a lost Ansible Vault password or keys that turn out not to
+match the running Vault. (An old comment said "3 of 5"; that is not the current split.)
+
+### Recovering the keys from the old cluster's datastore
+
+If the old cluster's datastore survived (a PBS restore of the old control-plane VM's disk
+counts):
 
 1. Spin up a disposable, network-isolated temporary k3s server instance pointed at the
    old cluster's preserved SQLite/kine datastore, with `secrets-encryption: true` and the
@@ -130,10 +153,11 @@ vault write auth/kubernetes/role/external-secrets \
   token_policies=external-secrets token_ttl=1h
 ```
 
-If the old cluster's datastore is *also* gone, there is currently no tested recovery
-path for Vault — see the honest gap noted in `kubernetes/system/vault/README.md`. Build
-and test a `vault operator raft snapshot`-based backup before this becomes a real
-problem, not after.
+If the old cluster's datastore is *also* gone, restore the raft snapshot from the
+`vault-snapshots` PVC (Velero, local or R2) onto a fresh Vault and unseal it with two of
+the Ansible Vault shares (`kubernetes/system/vault/README.md`, "Backup: raft
+snapshots"). The monthly restore test proves the snapshot comes back intact (checksums);
+loading it into a fresh Vault and unsealing it has not been rehearsed.
 
 ## 5. Restore stateful data — the general pattern
 
