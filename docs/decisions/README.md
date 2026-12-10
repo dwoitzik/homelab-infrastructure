@@ -77,6 +77,7 @@ skipped by accident.
 | [090](ADR-090-thread-border-router-on-rpi-srv-02.md)        | Thread border router and Matter server on rpi-srv-02, commissioning over the Pi's Bluetooth, OTBR gated on a flashed radio                                                                      | Accepted, partly applied                                                                        |
 | [092](ADR-092-home-assistant-on-rpi-srv-02.md)              | Home Assistant on rpi-srv-02 next to the Thread radio, reached through Traefik via a static EndpointSlice, backups ride Velero offsite                                                          | Accepted, applied                                                                               |
 | [093](ADR-093-schedulable-k3s-server-node.md)               | The k3s server node stays schedulable (apps do not fit the agents); kubelet eviction plus memory, load and pressure alerts                                                                      | Accepted, applied                                                                               |
+| [094](ADR-094-routeros-provider-stays-pinned.md)            | terraform-routeros/routeros stays pinned at 1.99.1 while upstream is silent; new releases never auto-merge; fork only on a named trigger                                                        | Accepted, applied                                                                               |
 
 ## In review, not yet in this table
 
