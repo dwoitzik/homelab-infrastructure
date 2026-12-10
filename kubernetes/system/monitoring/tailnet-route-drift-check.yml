@@ -80,6 +80,36 @@ roleRef:
   name: tailnet-route-drift-checker
   apiGroup: rbac.authorization.k8s.io
 ---
+# State for de-duplicating notifications. `create` cannot be limited to a
+# resourceName, so the read/update verbs are scoped separately.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: tailnet-route-drift-checker
+  namespace: monitoring
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["tailnet-route-drift-state"]
+    verbs: ["get", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tailnet-route-drift-checker
+  namespace: monitoring
+subjects:
+  - kind: ServiceAccount
+    name: tailnet-route-drift-checker
+    namespace: monitoring
+roleRef:
+  kind: Role
+  name: tailnet-route-drift-checker
+  apiGroup: rbac.authorization.k8s.io
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -107,17 +137,58 @@ data:
         -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" >/dev/null
     }
 
+    # A finding is posted once it shows up on two runs in a row, then again
+    # only after REPEAT_SECONDS, and a single "resolved" follows when it clears.
+    STATE_CM=tailnet-route-drift-state
+    REPEAT_SECONDS=21600
+    state_key() { kubectl get configmap -n monitoring "$STATE_CM" -o jsonpath="{.data.$1}" 2>/dev/null; }
+    state_set() {
+      kubectl create configmap "$STATE_CM" -n monitoring --from-literal=reported="$1" --from-literal=pending="$2" \
+        --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    }
+
+    report() {
+      MSG="$1"
+      H=$(printf '%s' "$MSG" | sha256sum | cut -c1-16)
+      NOW=$(date +%s)
+      REPORTED=$(state_key reported); PENDING=$(state_key pending)
+      R_HASH=${REPORTED%%|*}; R_TIME=${REPORTED#*|}
+      case "$R_TIME" in ''|*[!0-9]*) R_TIME=0 ;; esac
+      if [ "$H" = "$R_HASH" ] && [ $((NOW - R_TIME)) -lt "$REPEAT_SECONDS" ]; then
+        log "finding unchanged, already reported"
+      elif [ "$H" = "$R_HASH" ] || [ "$H" = "$PENDING" ]; then
+        post_discord "$MSG" && state_set "$H|$NOW" ""
+      else
+        log "first sighting, reporting if it is still there on the next run"
+        state_set "$REPORTED" "$H"
+      fi
+    }
+
+    resolve() {
+      REPORTED=$(state_key reported); PENDING=$(state_key pending)
+      if [ -n "$REPORTED" ]; then
+        post_discord "**Tailnet drift resolved**: both subnet routers online, approved routes and control server DNS as expected." && state_set "" ""
+      elif [ -n "$PENDING" ]; then
+        state_set "" ""
+      fi
+    }
+
     HEADSCALE_POD=$(kubectl get pods -n "$NAMESPACE" -l app=headscale -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
     if [ -z "$HEADSCALE_POD" ]; then
       log "FAIL: no headscale pod found in $NAMESPACE"
-      post_discord "@here **Tailnet route drift check**: no headscale pod found in \`$NAMESPACE\` -- headscale itself may be down. Check \`kubectl get pods -n apps -l app=headscale\`."
+      report "@here **Tailnet route drift check**: no headscale pod found in \`$NAMESPACE\` -- headscale itself may be down. Check \`kubectl get pods -n apps -l app=headscale\`."
       exit 1
     fi
 
-    ROUTES_JSON=$(kubectl exec -n "$NAMESPACE" "$HEADSCALE_POD" -c headscale -- headscale nodes list-routes --output json 2>/dev/null)
+    # Retried because a headscale rollout briefly leaves the CLI without a server.
+    for TRY in 1 2 3; do
+      ROUTES_JSON=$(kubectl exec -n "$NAMESPACE" "$HEADSCALE_POD" -c headscale -- headscale nodes list-routes --output json 2>/dev/null)
+      [ -n "$ROUTES_JSON" ] && break
+      sleep 20
+    done
     if [ -z "$ROUTES_JSON" ]; then
       log "FAIL: could not read route state from headscale"
-      post_discord "@here **Tailnet route drift check**: could not read route state from the headscale pod (\`headscale nodes list-routes\` returned nothing). Check headscale's own health first."
+      report "@here **Tailnet route drift check**: could not read route state from the headscale pod (\`headscale nodes list-routes\` returned nothing). Check headscale's own health first."
       exit 1
     fi
 
@@ -170,12 +241,13 @@ data:
 
     if [ -n "$DRIFT" ]; then
       log "DRIFT DETECTED:$DRIFT"
-      post_discord "@here **Tailnet drift detected** (route approvals per ADR-043, control server DNS per headscale extra_records):$DRIFT
+      report "@here **Tailnet drift detected** (route approvals per ADR-043, control server DNS per headscale extra_records):$DRIFT
 
     Routes: \`headscale nodes list-routes --output json\` (exec into the headscale pod). Fix with \`headscale nodes approve-routes --identifier <id> --routes \"<csv>\" --force\` to restore the expected set."
       exit 1
     fi
 
+    resolve
     log "OK: both nodes online, approved_routes match the baseline, control server answer is public"
 ---
 apiVersion: batch/v1
@@ -194,7 +266,7 @@ spec:
       # 240, not the original 60: `apk add` below measured 54s wall clock, so
       # the old budget left ~6s for the check itself and every minor network
       # hiccup produced DeadlineExceeded with no logs (4 failures in 15h).
-      activeDeadlineSeconds: 300
+      activeDeadlineSeconds: 360
       backoffLimit: 0
       template:
         spec:
