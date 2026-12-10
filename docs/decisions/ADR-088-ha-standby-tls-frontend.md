@@ -160,7 +160,7 @@ cluster is up; during the outage itself nothing alerts, as before.
 
 ## Implementation notes
 
-- RouterOS 7.19 rejects `http-code-min`/`http-code-max` on netwatch; its `http-get` default
+- RouterOS 7.24.1 rejects `http-code-min`/`http-code-max` on netwatch; its `http-get` default
   already treats only 1xx-2xx as up, and Caddy returns 502 while the standby is stopped.
 - The push pins all three of the Pi's host keys. With only ed25519 listed, Go's SSH client
   negotiated another key type and failed with `knownhosts: key mismatch`, the same failure
