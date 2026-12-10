@@ -28,12 +28,18 @@ claim deleted so the template claim binds to the new PV.
 
 ## k3s-specific tuning (don't "correct" these back to kubeadm defaults)
 
-`kubeControllerManager`/`kubeScheduler` are disabled in `application.yml`. k3s bundles
-these into the single server binary — they're never separately-scrapable the way a
-kubeadm cluster exposes them, so the chart's default ServiceMonitors for them can never
-succeed and their paired critical alerts fire permanently. Found firing continuously
-since 2026-06-22 in a full alert sweep; disabling is the correct fix here, not a
-workaround — there's no real target to scrape on this platform.
+`kubeControllerManager`/`kubeScheduler`/`kubeProxy` (and `kubeEtcd`, see ADR-015) are
+disabled in `application.yml`. k3s runs these components inside the k3s server/agent
+process. Their own metrics ports do exist (10257, 10259, 10249), but k3s binds them to
+`127.0.0.1`, so the chart's ServiceMonitors, which scrape the node IP, can never reach
+them and the paired critical `Kube*Down` alerts fire permanently.
+
+They could be exposed with `kube-controller-manager-arg: bind-address=0.0.0.0` (and the
+scheduler/kube-proxy equivalents) in the k3s config, but that would add nothing: all
+components in the process share one metrics registry, and their series (`scheduler_*`,
+controller workqueues, `kubeproxy_*`) already arrive through the `apiserver` and
+`kubelet` jobs. Disabling the chart targets avoids scraping the same registry again and
+opening three more ports on the nodes.
 
 ## Blackbox exporter — standalone, not the chart's subchart
 
