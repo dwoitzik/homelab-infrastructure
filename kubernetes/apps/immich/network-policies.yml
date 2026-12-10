@@ -22,6 +22,8 @@ spec:
       ports:
         - protocol: TCP
           port: 2283
+    # Since #1066 the tunnel goes through Traefik, so this rule is no longer
+    # exercised; the note below describes the earlier direct tunnel path.
     # 2026-08-17: photos.woitzik.dev's Cloudflare Tunnel ingress rule (terraform/
     # stacks/cloudflare/main.tf) routes directly to this Service, bypassing
     # Traefik entirely (Immich has no external auth in front of it, so a Traefik

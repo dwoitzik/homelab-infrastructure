@@ -5,9 +5,9 @@
 # backup/pull schedules, only live snapshots taken during the investigation
 # itself. This closes that gap going forward.
 #
-# No router-side change needed: SNMP is already enabled
-# (terraform/stacks/network/snmp.tf, community "homelab-monitor", already
-# scoped to 10.0.20.0/24 -- the server VLAN this pod runs in). This PR is
+# SNMP is enabled in terraform/stacks/network/snmp.tf. The scrape uses the bundled
+# public_v2 auth (community "public", prometheus_default there, scoped to
+# 10.0.20.0/24); "homelab-monitor" is a separate community this does not use. This PR is
 # purely the k8s-side scrape target, mirroring blackbox-exporter.yml's
 # standalone-Deployment pattern (kube-prometheus-stack's Helm subchart for
 # this doesn't render under ArgoCD for the same reason blackbox's doesn't).

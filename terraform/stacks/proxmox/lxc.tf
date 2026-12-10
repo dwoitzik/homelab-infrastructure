@@ -721,8 +721,8 @@ resource "proxmox_virtual_environment_container" "ct_dmz_games_01" {
   # now that the host is no longer ~2.5x vCPU overcommitted. This is the
   # Minecraft server -- player-relevant latency under tick pressure, so it
   # gets the same scheduling priority weight as the k3s VMs (units=2048,
-  # equal to vm-srv-k3s-*) instead of competing on equal footing with idle
-  # LXCs. CFS quota still caps it at 4 threads; units only wins the contention
+  # equal to vm-srv-k3s-*), about 20x a default LXC (cgroup v2 default 100).
+  # CFS quota still caps it at 4 threads; units only wins the contention
   # when the host is genuinely saturated.
   cpu {
     cores = 6

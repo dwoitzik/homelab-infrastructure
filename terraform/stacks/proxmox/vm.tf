@@ -40,9 +40,9 @@ resource "proxmox_virtual_environment_vm" "vm_srv_k3s_11_master" {
     enabled = true
   }
 
-  # REL-035: units=2048 (default is 1024) gives this VM 2x scheduling
-  # priority relative to every LXC on this host when physical CPU is
-  # contended. Total allocated vCPU across all VMs/CTs is ~2x the host's 16
+  # REL-035: units=2048 against the cgroup v2 default of 100 gives this VM
+  # about 20x the CPU weight of a default LXC on this host when physical CPU
+  # is contended. Total allocated vCPU across all VMs/CTs is ~2x the host's 16
   # threads (documented, unavoidable without new hardware -- see
   # docs/AUDIT.md REL-035), so contention *will* happen; this is the sole
   # k3s server (control plane + API server, ADR-015) and the node most of

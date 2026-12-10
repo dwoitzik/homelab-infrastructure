@@ -4,8 +4,10 @@
 Two different RAM physics live in terraform/stacks/proxmox/{vm,lxc}.tf and
 must not be summed together:
 
-  - VM `dedicated` (vm.tf): Proxmox pre-allocates this as real qemu process
-    memory on the host the moment the VM starts. This IS a host reservation.
+  - VM `dedicated` (vm.tf): the ceiling a VM's balloon can inflate to. The
+    k3s VMs balloon (`floating` < `dedicated`, ADR-037), so it is not
+    pre-allocated, but the balloon only deflates once the host is already
+    under pressure, so the hard gate counts it in full.
   - LXC `dedicated` (lxc.tf): a cgroup memory.max -- a soft ceiling the kernel
     enforces only if the CT actually tries to use that much. It reserves
     nothing on the host up front.
@@ -35,7 +37,7 @@ under memory pressure. The hard gate is a blast-radius guard against a repeat
 of that exact freeze.
 
 This does NOT gate on vCPU/thread count -- vCPU overcommit is fine on this
-host (etcd/kubelet already win CPU scheduling contention via cpu.units,
+host (the k3s VMs already win CPU scheduling contention via cpu.units,
 REL-035). Only RAM headroom matters for the ZFS-stall failure mode this
 guards against.
 """
@@ -67,6 +69,8 @@ VM_TF = REPO_ROOT / "terraform/stacks/proxmox/vm.tf"
 # the REL-016 safety margin without CI ever noticing. Keep both in sync.
 ZFS_ARC_MAX_GB = 4
 HOST_RESERVE_GB = 6  # kernel + hypervisor/qemu process overhead (non-ARC)
+# History below predates the ADR-015 rebuild: k3s now runs single-server SQLite,
+# so no node is an etcd member any more.
 # REL-012d (2026-08-01): raised 44→46 GB. vm-srv-k3s-11 grew to 16 GB
 # dedicated after the post-vacation cold-start crash loop (etcd read-index
 # timeouts under CPU exhaustion on 4 cores). Host `mini` has 62 GB physical;

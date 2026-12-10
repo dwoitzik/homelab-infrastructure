@@ -13,8 +13,8 @@ ZFS pool health on `pve-mgmt-01` as Prometheus metrics, plus the monthly scrub.
 - `/etc/cron.d/zfs-scrub-all`: scrubs every ONLINE pool on the second Wednesday of
   the month at 09:00. Each pool gets `org.debian:periodic-scrub=disable` so the
   Debian `zfsutils-linux` cron (second Sunday 00:24) does not scrub it as well;
-  that slot overlapped PBS GC (02:00), the nightly backup (03:00) and the Sunday
-  verify (06:30) for the ~6h a scrub of the USB `archive` pool takes.
+  for the ~6h a scrub of the USB `archive` pool takes, that slot overlapped PBS GC
+  (02:00) and the nightly backup (03:00) and ended just before the Sunday verify (06:30).
 
 Alerts: `storage.zfs` group in `kubernetes/system/monitoring/storage-capacity-alerts.yml`.
 

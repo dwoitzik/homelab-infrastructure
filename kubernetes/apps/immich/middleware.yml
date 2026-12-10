@@ -17,8 +17,8 @@ spec:
     average: 50
     burst: 100
     period: 1s
-    # Every request through the tunnel logged as cloudflared's own pod IP,
-    # so all real visitors shared one rate-limit bucket. Cf-Connecting-Ip is
-    # Cloudflare's own definitive per-client header, no hop-counting needed.
+    # Cf-Connecting-Ip is Cloudflare's per-client header for tunnel traffic,
+    # which reaches this route since #1066; before that the tunnel went
+    # straight to immich-server and Traefik only saw LAN clients.
     sourceCriterion:
       requestHeaderName: Cf-Connecting-Ip

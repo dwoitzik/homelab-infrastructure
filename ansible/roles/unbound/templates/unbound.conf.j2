@@ -78,16 +78,16 @@ server:
     # (40k -> 1.8M) post-K3s migration. Two distinct root causes found, both
     # fixed here (see docs/AUDIT.md REL-058/REL-059 for the full writeup).
     #
-    # Root cause 1: DHCP hands out "home.lan" as the pod/node search-domain
-    # suffix (being fixed at the source in terraform/stacks/network/dhcp.tf,
+    # Root cause 1: "home.lan" reached the nodes as a search domain through
+    # Proxmox cloud-init, not DHCP (see terraform/stacks/network/dhcp.tf,
     # REL-058), but unbound had no authoritative answer for it -- every
-    # lookup recursed all the way out and failed, ~341ms average. Existing
-    # DHCP leases won't pick up the domain fix until they renew/reboot, so
+    # lookup recursed all the way out and failed, ~341ms average. Fixing the
+    # source does not clean up guests that already carry the suffix, so
     # this local-zone is the immediate, unconditional fix regardless of
-    # DHCP state: an empty "static" zone answers NXDOMAIN instantly from
+    # guest state: an empty "static" zone answers NXDOMAIN instantly from
     # unbound itself, no recursion, for anything under home.lan that isn't
     # explicitly listed below. There are no real *.home.lan records anyone
-    # intentionally created -- this was always just a leftover DHCP domain
+    # intentionally created -- this was always just a leftover search domain
     # suffix, never a real internal zone.
     local-zone: "home.lan." static
 
