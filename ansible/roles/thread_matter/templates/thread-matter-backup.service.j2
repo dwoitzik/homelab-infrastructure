@@ -1,0 +1,8 @@
+[Unit]
+Description=Archive the Matter fabric and Thread dataset to the Velero-backed NFS volume
+RequiresMountsFor={{ thread_matter_backup_mount }}
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/thread-matter-backup.sh

@@ -44,6 +44,20 @@ spec:
     requests:
       storage: 2Gi
 ---
+# Same pattern for the Matter fabric and Thread dataset archives
+# (thread-matter-backup.timer, ansible/roles/thread_matter).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: thread-matter-backup
+  namespace: apps
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: nfs-client
+  resources:
+    requests:
+      storage: 1Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -78,6 +92,9 @@ spec:
             - name: backup
               mountPath: /backup
               readOnly: true
+            - name: thread-matter-backup
+              mountPath: /thread-matter-backup
+              readOnly: true
           resources:
             requests:
               cpu: 1m
@@ -89,3 +106,6 @@ spec:
         - name: backup
           persistentVolumeClaim:
             claimName: home-assistant-backup
+        - name: thread-matter-backup
+          persistentVolumeClaim:
+            claimName: thread-matter-backup

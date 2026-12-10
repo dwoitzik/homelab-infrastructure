@@ -1,0 +1,45 @@
+#!/bin/bash
+# Archives the Matter fabric state and the OTBR's Thread dataset to the nfs-client
+# PVC that Velero takes daily and offsite, then reports the newest archive's age.
+set -euo pipefail
+
+DATA="{{ thread_matter_data_root }}"
+DST="{{ thread_matter_backup_mount }}"
+PROM="{{ thread_matter_backup_textfile_dir }}/thread_matter_backup.prom"
+ARCHIVE="$DST/thread-matter-$(date +%Y%m%d-%H%M%S).tar.gz"
+
+mountpoint -q "$DST"
+
+paused=0
+unpause() {
+  if [ "$paused" = 1 ]; then
+    docker unpause matter-server >/dev/null
+    paused=0
+  fi
+}
+trap unpause EXIT
+
+# The store is a snapshot plus a write-ahead log; pausing for the copy keeps the
+# two consistent without dropping Home Assistant's websocket.
+if [ "$(docker inspect --format '{{ '{{' }}.State.Status{{ '}}' }}' matter-server 2>/dev/null)" = "running" ]; then
+  docker pause matter-server >/dev/null
+  paused=1
+fi
+
+umask 077
+tar -czf "$ARCHIVE.tmp" -C "$DATA" --exclude='*.lock' --exclude='*.pid' matter-server otbr
+unpause
+tar -tzf "$ARCHIVE.tmp" >/dev/null
+mv "$ARCHIVE.tmp" "$ARCHIVE"
+
+find "$DST" -maxdepth 1 -name 'thread-matter-*.tar.gz' -printf '%T@ %p\n' \
+  | sort -rn | tail -n +{{ thread_matter_backup_keep + 1 }} | cut -d' ' -f2- | xargs -r rm --
+
+newest=$(find "$DST" -maxdepth 1 -name 'thread-matter-*.tar.gz' -printf '%T@\n' | sort -n | tail -1)
+{
+  echo "# HELP thread_matter_backup_newest_timestamp_seconds mtime of the newest Thread/Matter state archive on the NFS copy"
+  echo "# TYPE thread_matter_backup_newest_timestamp_seconds gauge"
+  echo "thread_matter_backup_newest_timestamp_seconds ${newest:-0}"
+} > "$PROM.$$"
+chmod 0644 "$PROM.$$"
+mv "$PROM.$$" "$PROM"

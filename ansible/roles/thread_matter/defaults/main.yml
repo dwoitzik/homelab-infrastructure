@@ -24,6 +24,15 @@ thread_matter_server_memory: 768m
 # switched off still gets a working server.
 thread_matter_bluetooth_adapter: 0
 
+# --- Off-host backup ----------------------------------------------------------
+# Nightly archive of both state directories into an nfs-client PVC in the apps
+# namespace, which Velero takes daily and offsite (same path as Home Assistant).
+thread_matter_backup_nfs_export: "10.0.20.100:/nfs-data/k8s-general/apps/thread-matter-backup"
+thread_matter_backup_mount: /mnt/thread-matter-backup
+thread_matter_backup_time: "*-*-* 04:30:00"
+thread_matter_backup_keep: 14
+thread_matter_backup_textfile_dir: /opt/docker/node_exporter/textfile_collector
+
 # --- OpenThread Border Router -------------------------------------------------
 thread_matter_otbr_image: "openthread/border-router:v2026.12.0@sha256:4798f4c0ddc8f80160e2fec36d3594e0910fe4f6d6e869ef3164b77acc2b0b3c"
 # 8081 (the image default) is the ha-standby-proxy health endpoint on this host.
