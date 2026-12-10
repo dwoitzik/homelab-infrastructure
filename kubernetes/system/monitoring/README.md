@@ -95,8 +95,9 @@ journal (`job="node/journal"`, labels `host`, `unit`, `level`, `syslog_identifie
 `node_name`; kernel messages get `unit="kernel"`), which is what lets the k3s VMs keep
 their journal in RAM only (`Storage=volatile`, `ansible/roles/k3s_node_tuning`):
 after a node crash, its logs up to the last push are in Loki, not on the node.
-Example: `{job="node/journal", host="vm-srv-k3s-11", unit="k3s.service"}`. Hosts outside the cluster still ship with
-the Docker Promtail from the Ansible `monitoring_agent` role. `loki-dashboard.yml`
+Example: `{job="node/journal", host="vm-srv-k3s-11", unit="k3s.service"}`. Hosts outside the cluster ship with a
+Docker Alloy from the Ansible `monitoring_agent` role (labels `job`, `host`,
+`container`, `stream`, `filename`, unchanged from the Promtail it replaced). `loki-dashboard.yml`
 provisions the Grafana dashboard as code.
 
 Pipeline health alerts live in `silent-failure-alerts.yml` (groups `loki`, `alloy`), all

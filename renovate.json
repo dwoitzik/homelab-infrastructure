@@ -14,7 +14,8 @@
     "managerFilePatterns": [
       "/ansible/files/media-acquisition/docker-compose.yml$/",
       "/ansible/roles/rybbit/templates/docker-compose.yml.j2$/",
-      "/ansible/roles/jellyfin/templates/docker-compose.yml.j2$/"
+      "/ansible/roles/jellyfin/templates/docker-compose.yml.j2$/",
+      "/ansible/roles/monitoring_agent/templates/alloy-compose.yml.j2$/"
     ]
   },
   "customManagers": [

@@ -128,7 +128,7 @@ metadata:
 spec:
   entryPoints: [lokipush]
   routes:
-  # Path only: promtail sends the IP as Host; the entrypoint already limits who connects.
+  # Path only: the host Alloy agents send the IP as Host; the entrypoint already limits who connects.
   - match: PathPrefix(`/loki/api/v1/push`)
     kind: Rule
     services: [{name: loki, port: 3100}]

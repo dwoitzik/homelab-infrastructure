@@ -1,0 +1,72 @@
+// Labels match the former Promtail config (job, host, container, stream,
+// filename), so existing LogQL queries keep working.
+local.file_match "system" {
+  path_targets = [
+    {"__path__" = "/var/log/syslog", "job" = "syslog", "host" = "{{ inventory_hostname }}"},
+    {"__path__" = "/var/log/auth.log", "job" = "auth", "host" = "{{ inventory_hostname }}"},
+  ]
+}
+
+loki.source.file "system" {
+  targets               = local.file_match.system.targets
+  forward_to            = [loki.write.default.receiver]
+  legacy_positions_file = "/var/lib/alloy/data/promtail-positions.yaml"
+}
+
+// Docker API, not file tailing: daemon.json sets no log-opts labels/env, so
+// the json-file logs carry no container name.
+discovery.docker "containers" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "30s"
+}
+
+discovery.relabel "containers" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_log_stream"]
+    target_label  = "stream"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  labels        = {"job" = "docker", "host" = "{{ inventory_hostname }}"}
+  relabel_rules = discovery.relabel.containers.rules
+{% if monitoring_agent_alloy_cutover | default(false) %}
+  forward_to    = [loki.process.cutover.receiver]
+}
+
+// Only rendered for the first start after Promtail: Promtail already shipped
+// these lines, and re-sending them in one burst makes Loki shard the streams.
+loki.process "cutover" {
+  forward_to = [loki.write.default.receiver]
+
+  stage.drop {
+    older_than          = "3m"
+    drop_counter_reason = "promtail_cutover"
+  }
+}
+{% else %}
+  forward_to    = [loki.write.default.receiver]
+}
+{% endif %}
+
+loki.write "default" {
+  endpoint {
+    url = "{{ loki_push_url }}"
+{% if loki_push_tls_server_name is defined %}
+
+    tls_config {
+      server_name = "{{ loki_push_tls_server_name }}"
+    }
+{% endif %}
+  }
+}
