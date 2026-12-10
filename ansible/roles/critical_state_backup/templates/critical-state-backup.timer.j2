@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy the Vault snapshot and Postgres dumps off-host daily
+
+[Timer]
+OnCalendar={{ critical_state_backup_schedule }}
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

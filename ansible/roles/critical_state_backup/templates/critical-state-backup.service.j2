@@ -1,0 +1,8 @@
+[Unit]
+Description=Copy the Vault snapshot and Postgres dumps to {{ critical_state_backup_target_inventory_host }}
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/critical-state-backup.sh
+Nice=10
+IOSchedulingClass=idle

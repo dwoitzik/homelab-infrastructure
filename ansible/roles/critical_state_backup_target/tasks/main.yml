@@ -1,0 +1,35 @@
+---
+- name: Ensure the critical-state backup user exists
+  ansible.builtin.user:
+    name: "{{ critical_state_backup_target_user }}"
+    system: true
+    shell: /bin/sh
+    home: "/var/lib/{{ critical_state_backup_target_user }}"
+    create_home: true
+
+# The dumps hold application data in plain text; the Vault snapshot is sealed
+# by Vault's own barrier key.
+- name: Ensure the critical-state backup directory exists on the SSD
+  ansible.builtin.file:
+    path: "{{ critical_state_backup_target_root }}"
+    state: directory
+    owner: "{{ critical_state_backup_target_user }}"
+    group: "{{ critical_state_backup_target_user }}"
+    mode: '0700'
+
+- name: Deploy the prune and freshness-metrics script
+  ansible.builtin.template:
+    src: critical-state-backup-check.sh.j2
+    dest: /usr/local/sbin/critical-state-backup-check.sh
+    owner: root
+    group: root
+    mode: '0750'
+
+# Measured here, on the receiving side, so the metric reports copies that
+# actually arrived off-host rather than what the sender believes it sent.
+- name: Schedule the prune and freshness-metrics script
+  ansible.builtin.cron:
+    name: critical-state-backup-check
+    user: root
+    minute: "*/15"
+    job: /usr/local/sbin/critical-state-backup-check.sh

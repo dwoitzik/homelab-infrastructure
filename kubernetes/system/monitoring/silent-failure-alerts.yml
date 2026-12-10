@@ -288,6 +288,28 @@ spec:
               pve-config-backup.timer on the Proxmox host uploads /etc/pve and the host's
               network config to the pve-host-config bucket daily; PBS does not cover them.
               Check: systemctl status pve-config-backup.service; journalctl -u pve-config-backup.service
+    - name: critical-state-backup
+      rules:
+        # Timestamps are the source files' mtimes: the dumps are written around
+        # 05:10 UTC and copied at 06:30 UTC, so 30h means one daily run was missed.
+        - alert: CriticalStateCopyStale
+          expr: |
+            (time() - critical_state_backup_file_timestamp_seconds > 30 * 3600)
+            or (critical_state_backup_file_bytes < 4096)
+            or absent(critical_state_backup_file_timestamp_seconds{volume="vault_vault-snapshots"})
+            or absent(critical_state_backup_file_timestamp_seconds{volume="database_pg-dumps"})
+            or absent(critical_state_backup_file_timestamp_seconds{volume="apps_pg-dumps"})
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: "No fresh copy of {{ $labels.volume }}/{{ $labels.file }} on rpi-srv-02"
+            description: >
+              critical-state-backup.timer on vm-srv-k3s-13 copies the Vault raft snapshot
+              and the Postgres dumps to rpi-srv-02 (/mnt/ssd/critical-state) once a day.
+              Either the copy stopped or the dump itself (Velero pre-backup hook) did. Check
+              on vm-srv-k3s-13: systemctl status critical-state-backup.service, and the
+              .last-run file next to the dumps.
     - name: immich-library-backup
       rules:
         - alert: ImmichLibraryBackupStale

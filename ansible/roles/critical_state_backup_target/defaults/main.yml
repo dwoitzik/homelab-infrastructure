@@ -1,0 +1,10 @@
+---
+# Receiving side of critical_state_backup. The key itself is authorized from that role,
+# which owns it.
+critical_state_backup_target_user: critical-state-backup
+critical_state_backup_target_root: /mnt/ssd/critical-state
+# About 110 MB per daily run (the Immich dump is most of it).
+critical_state_backup_target_retention_days: 7
+# The newest runs survive pruning even when the source has stopped sending.
+critical_state_backup_target_keep_min: 3
+critical_state_backup_target_textfile_dir: /opt/docker/node_exporter/textfile_collector

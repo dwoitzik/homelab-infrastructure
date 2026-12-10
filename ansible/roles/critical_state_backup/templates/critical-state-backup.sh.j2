@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Copies the newest Vault snapshot and Postgres dumps to {{ critical_state_backup_target_inventory_host }},
+# one directory per run.
+set -euo pipefail
+storage="{{ critical_state_backup_storage_dir }}"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+work="$(mktemp -d {{ critical_state_backup_staging_dir }}/critical-state.XXXXXX)"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/$stamp"
+
+# Symlinks only: rsync -L sends the targets' contents, nothing is staged on disk.
+copy() {
+  local volume="$1" pattern="$2" dir f n=0
+  dir="$(find "$storage" -mindepth 1 -maxdepth 1 -type d -name "*_${volume}" | head -n1)"
+  if [ -z "$dir" ]; then
+    echo "no local-path directory for $volume on this node" >&2
+    return 1
+  fi
+  mkdir "$work/$stamp/$volume"
+  for f in "$dir"/$pattern; do
+    [ -s "$f" ] || continue
+    ln -s "$f" "$work/$stamp/$volume/"
+    n=$((n + 1))
+  done
+  if [ "$n" -eq 0 ]; then
+    echo "no $pattern in $dir" >&2
+    return 1
+  fi
+}
+
+rc=0
+{% for s in critical_state_backup_sources %}
+copy "{{ s.volume }}" "{{ s.files }}" || rc=1
+{% endfor %}
+
+rsync -rtL -e "ssh -i {{ critical_state_backup_key }} -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+  "$work/$stamp" "{{ critical_state_backup_target_user }}@{{ critical_state_backup_target_address }}:"
+echo "$stamp: $(find -L "$work/$stamp" -type f | wc -l) files, $(du -sLb "$work/$stamp" | cut -f1) bytes copied to {{ critical_state_backup_target_inventory_host }}"
+exit "$rc"
