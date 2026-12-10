@@ -225,8 +225,15 @@ spec:
               rotated or a Secret object is recreated. When every ExternalSecret fails at
               once the cause is the ClusterSecretStore, not the individual secrets:
               kubectl get clustersecretstore vault -o jsonpath='{.status.conditions}'
+        # After a controller restart ESO exports the condition metric only once each
+        # ExternalSecret syncs again, up to refreshInterval (1h) later; scrape health covers that gap.
         - alert: ExternalSecretsMetricsMissing
-          expr: absent(externalsecret_status_condition)
+          expr: |
+            absent(up{job="external-secrets-metrics"} == 1)
+            or (
+              absent(externalsecret_status_condition)
+              and on () (time() - max(process_start_time_seconds{job="external-secrets-metrics"}) > 5400)
+            )
           for: 30m
           labels:
             severity: warning
@@ -234,7 +241,9 @@ spec:
             summary: "No external-secrets metrics in Prometheus"
             description: >
               ExternalSecretNotSyncing can only fire while the external-secrets controller
-              is scraped. Check the controller pod and that its ServiceMonitor carries the
+              is scraped and exports externalsecret_status_condition. Either the controller
+              target is down, or it has run for 90+ minutes without exporting the metric.
+              Check the controller pod and that its ServiceMonitor carries the
               release=kube-prometheus-stack label.
 
     - name: ansible-drift-check
