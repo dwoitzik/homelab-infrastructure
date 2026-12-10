@@ -8,7 +8,7 @@
 Traefik ran v2.11.2 from Helm chart 27.0.2. v2 is out of support, and every chart
 since 28 ships v3. Traefik is the only ingress: Authelia forward auth, the CrowdSec
 bouncer plugin (ADR-079), the Cloudflare tunnel upstream, the DMZ Loki push
-entrypoint and the tailnet DNAT to the `websecure` NodePort all depend on it.
+entrypoint and (until 2026-12-10) the tailnet DNAT to the `websecure` NodePort all depend on it.
 
 The v2 to v3 migration guide and the v3 minor-version notes up to v3.7.20 were checked
 against what this cluster actually configures:
@@ -59,8 +59,8 @@ Two PRs, each verified live before the next:
 
 Rollback for either step: revert the PR, `argocd app sync traefik` (or let auto-sync
 pick it up), confirm both pods Ready. The `traefik` LoadBalancer Service is updated in
-place, so the MetalLB address 10.0.20.200 and the NodePorts (30241/30777) the tailnet
-DNAT depends on do not change.
+place, so the MetalLB address 10.0.20.200 and the NodePorts (30241/30777) do not change.
+(The Pis' DNAT to the NodePort was removed on 2026-12-10; they reach the VIP directly.)
 
 ## Consequences
 

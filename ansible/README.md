@@ -81,4 +81,4 @@ These aren't part of `site.yml` — run them individually when needed:
 | Playbook                  | Purpose                                                                                                     |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `vault-unseal-secret.yml` | (Re-)creates the `vault-unseal-keys` k8s Secret from the Ansible Vault unseal keys — run after key rotation |
-| `tailscale.yml`           | Connects RPi nodes to Headscale + sets up the MetalLB DNAT workaround                                       |
+| `tailscale.yml`           | Connects RPi nodes to Headscale (and removes the old MetalLB VIP DNAT workaround)                           |
