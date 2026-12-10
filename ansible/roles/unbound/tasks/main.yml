@@ -29,7 +29,8 @@
           image: klutchell/unbound:v1.26.2@sha256:8443262fa41fd22c18c6d98c25b350076fec05eb57bd1583f0f3bb7098419e47
           container_name: unbound
           restart: unless-stopped
-          mem_limit: 256m
+          # Room above the caches in unbound.conf.j2 for malloc overhead, so a full cache is not OOM-killed.
+          mem_limit: 512m
           ports:
             - "5335:53/udp"
             - "5335:53/tcp"

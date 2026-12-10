@@ -31,10 +31,11 @@ server:
     infra-cache-slabs: 8
     key-cache-slabs: 8
 
-    # Cache — enlarged for better hit rate
-    msg-cache-size: 128m
-    rrset-cache-size: 256m
-    key-cache-size: 32m
+    # Cache: rrset twice msg, as upstream recommends. The total stays well under the
+    # container's mem_limit (tasks/main.yml), which also has to hold malloc overhead.
+    msg-cache-size: 64m
+    rrset-cache-size: 128m
+    key-cache-size: 16m
     cache-min-ttl: 60
     cache-max-ttl: 86400
     cache-max-negative-ttl: 300
