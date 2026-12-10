@@ -58,4 +58,7 @@ spec:
       prune: true
       selfHeal: true
     syncOptions:
+      # The Namespace (with its PSS labels) lives in the infrastructure app, which has
+      # no ordering against this one; create it here too so a fresh bootstrap can't stall.
+      - CreateNamespace=true
       - ServerSideApply=true
