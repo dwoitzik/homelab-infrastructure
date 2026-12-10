@@ -11,8 +11,9 @@ Application, which `system-app-bootstrap` renders from `manifests-application.ym
 
 ## How to restore
 
-Ephemeral by design — session data, not something backed up or restored. A fresh
-StatefulSet just means every user re-authenticates once.
+Nothing to restore. Redis runs with `--appendonly yes` on an `nfs-client` PVC, so
+sessions survive a pod restart, but the data is only Authelia sessions: losing the
+volume means every user re-authenticates once.
 
 ## Dependencies
 

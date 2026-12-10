@@ -390,21 +390,21 @@ spec:
 # broad-443 class as cert-manager/CrowdSec above. argocd-server ALSO makes
 # a server-to-server OIDC call to Authelia at its public hostname
 # (auth.woitzik.dev, checked live via `argocd-cm`'s oidc.config), which
-# resolves via the LAN AdGuard rewrite to Traefik's ClusterIP LB
-# (10.0.20.200) -- inside the 10.0.0.0/8 range the broad rule excludes, so
+# resolves via coredns-custom.yml (ADR-040) to Traefik's ClusterIP
+# 10.43.26.11 -- inside the 10.0.0.0/8 range the broad rule excludes, so
 # it needs its own explicit allow or OIDC login breaks. Plus apiserver
 # (argocd's core job -- gets this wrong and the whole cluster's GitOps
 # stops reconciling) and DNS.
 #
 # The Traefik allow below targets Traefik's own pod (namespace kube-system,
-# port 8443/websecure) rather than an ipBlock on 10.0.20.200 -- tried the
+# port 8443/websecure) rather than an ipBlock on a Service IP -- tried the
 # ipBlock first and it silently failed ("connection refused", confirmed via
 # a throwaway pod in argocd vs. the same request from an unrestricted
 # namespace). k3s's built-in NetworkPolicy controller (kube-router)
 # evaluates egress rules AFTER kube-proxy's DNAT for a Service's
-# LoadBalancer IP, so by the time the policy runs, the packet's real
-# destination is already the backing pod's IP/port (8443), not 10.0.20.200
-# -- an ipBlock on the LB IP can never match. This is a real, general
+# ClusterIP or LoadBalancer IP, so by the time the policy runs, the packet's real
+# destination is already the backing pod's IP/port (8443), not the Service IP
+# -- an ipBlock on the ClusterIP or the 10.0.20.200 VIP can never match. This is a real, general
 # gotcha for any future "allow egress to a Service by its LB/ClusterIP"
 # rule in this cluster, not specific to Authelia.
 apiVersion: networking.k8s.io/v1
