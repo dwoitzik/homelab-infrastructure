@@ -221,8 +221,10 @@ spec:
                 requests:
                   cpu: 100m
                   memory: 2Gi
+                # The run must finish inside the one-hour App token; at 500m it was
+                # throttled in over 90% of CPU periods.
                 limits:
-                  cpu: 500m
+                  cpu: "1"
                   memory: 6Gi
           volumes:
             - name: tmp
