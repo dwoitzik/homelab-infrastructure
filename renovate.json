@@ -439,6 +439,19 @@
       "labels": [
         "jellyfin"
       ]
+    },
+    {
+      "description": "terraform-routeros/routeros drives the router firewall and has been unmaintained since 2026-03 (ADR-094). A new release after that silence is a supply-chain event, not a routine bump: never auto-merged, read the release and its commits before merging.",
+      "matchManagers": [
+        "terraform"
+      ],
+      "matchPackageNames": [
+        "terraform-routeros/routeros"
+      ],
+      "automerge": false,
+      "labels": [
+        "routeros-provider"
+      ]
     }
   ],
   "hostRules": [
