@@ -53,6 +53,10 @@ data:
           policy: 'two_factor'
           subject:
             - 'group:admins'
+        # Rules are first-match: without this, non-admins fall through to the
+        # wildcard rule below and reach Proxmox with plain two_factor.
+        - domain: 'pve.woitzik.dev'
+          policy: 'deny'
         - domain: '*.woitzik.dev'
           policy: 'two_factor'
 
