@@ -83,45 +83,26 @@
     name: iptables-persistent
     state: present
 
-- name: Discover Traefik websecure NodePort from k3s API
-  ansible.builtin.command:
-    argv:
-      - kubectl
-      - get
-      - svc
-      - traefik
-      - -n
-      - kube-system
-      - -o
-      - jsonpath={.spec.ports[?(@.name=="websecure")].nodePort}
-      - --kubeconfig
-      - /etc/rancher/k3s/k3s.yaml
-  register: tailscale_traefik_nodeport_discovered
-  delegate_to: "{{ tailscale_traefik_k3s_api_host }}"
-  changed_when: false
-  check_mode: false
-  failed_when: tailscale_traefik_nodeport_discovered.stdout == ""
-
-# The Service uses externalTrafficPolicy: Cluster, so the NodePort answers on
-# every node. A fixed node keeps the rule stable; following the Traefik pod
-# added a second DNAT rule (the first one still wins) every time it moved.
-- name: Set Traefik target facts
-  ansible.builtin.set_fact:
-    tailscale_traefik_nodeport_target_dynamic: "{{ hostvars[tailscale_traefik_k3s_api_host].ansible_host }}:{{ tailscale_traefik_nodeport_discovered.stdout }}"
-
-- name: DNAT Traefik VIP:443 → NodePort on k3s node (workaround for MetalLB L2 flannel issue)
-  ansible.builtin.iptables:
-    table: nat
-    chain: "{{ item }}"
-    destination: "{{ tailscale_traefik_metallb_vip }}"
-    protocol: tcp
-    destination_port: "443"
-    jump: DNAT
-    to_destination: "{{ tailscale_traefik_nodeport_target_dynamic }}"
-    state: present
-  loop:
-    - OUTPUT
-    - PREROUTING
+# The Pis are no longer k3s agents and reach the VIP directly; the old DNAT to a fixed
+# node's NodePort breaks under externalTrafficPolicy: Local, so remove any leftover rule.
+- name: Remove the old Traefik VIP:443 DNAT
+  ansible.builtin.shell: |
+    set -euo pipefail
+    changed=0
+    for chain in OUTPUT PREROUTING; do
+      rules=$(iptables -t nat -S "$chain" | grep -e "-d {{ tailscale_traefik_metallb_vip }}/32 -p tcp -m tcp --dport 443 -j DNAT" || true)
+      while IFS= read -r rule; do
+        [ -n "$rule" ] || continue
+        read -ra args <<< "${rule/#-A /-D }"
+        iptables -t nat "${args[@]}"
+        changed=1
+      done <<< "$rules"
+    done
+    echo "changed=$changed"
+  args:
+    executable: /bin/bash
+  register: tailscale_dnat_cleanup
+  changed_when: "'changed=1' in tailscale_dnat_cleanup.stdout"
 
 # Both files: netfilter-persistent fails the boot unit if either one is stale.
 - name: Persist iptables rules
