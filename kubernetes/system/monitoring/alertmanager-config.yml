@@ -92,6 +92,17 @@ spec:
           - matchType: "=~"
             name: alertname
             value: "PBSVerifyFailed|ZFSPoolDataErrors|PveGuestOnbootDisabled"
+      # A broken ClusterSecretStore fails every ExternalSecret at once; grouped per
+      # namespace that is one Discord message per namespace and Discord answers 429.
+      - receiver: discord
+        groupBy: [alertname]
+        groupWait: 30s
+        groupInterval: 15m
+        repeatInterval: 4h
+        matchers:
+          - matchType: "="
+            name: alertname
+            value: ExternalSecretNotSyncing
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
