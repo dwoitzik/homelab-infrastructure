@@ -61,6 +61,21 @@ spec:
               Backups) or home-assistant-backup.timer on rpi-srv-02 failed to
               copy it. Velero then keeps taking an old copy offsite.
 
+        - alert: ThreadMatterBackupStale
+          expr: >
+            time() - thread_matter_backup_newest_timestamp_seconds > 36 * 3600
+            or absent(thread_matter_backup_newest_timestamp_seconds)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "No Matter fabric / Thread dataset archive newer than 36h on the Velero-backed volume"
+            description: >
+              thread-matter-backup.timer on rpi-srv-02 failed (check `journalctl
+              -u thread-matter-backup` and that /mnt/thread-matter-backup is
+              mounted). Losing the Pi's SSD without a current archive means
+              re-commissioning every Matter device.
+
         - alert: WlanPresenceStale
           expr: >
             time() - wlan_presence_last_success_seconds > 1800

@@ -217,6 +217,49 @@
     group: root
     mode: '0755'
 
+# --- Off-host backup -------------------------------------------------------------
+- name: Install the NFS client
+  ansible.builtin.apt:
+    name: nfs-common
+    state: present
+
+- name: Mount the Velero-backed backup volume
+  ansible.posix.mount:
+    path: "{{ thread_matter_backup_mount }}"
+    src: "{{ thread_matter_backup_nfs_export }}"
+    fstype: nfs4
+    opts: "rw,soft,timeo=150,retrans=3,_netdev,nofail,x-systemd.automount,x-systemd.mount-timeout=30"
+    state: mounted
+
+- name: Deploy the backup script
+  ansible.builtin.template:
+    src: thread-matter-backup.sh.j2
+    dest: /usr/local/bin/thread-matter-backup.sh
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy the backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - thread-matter-backup.service
+    - thread-matter-backup.timer
+  notify: Reload systemd
+
+- name: Flush handlers before enabling the backup timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the backup timer
+  ansible.builtin.systemd:
+    name: thread-matter-backup.timer
+    enabled: true
+    state: started
+
 - name: Deploy the on-host README
   ansible.builtin.template:
     src: README.md.j2

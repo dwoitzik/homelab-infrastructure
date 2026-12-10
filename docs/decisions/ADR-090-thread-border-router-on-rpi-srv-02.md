@@ -105,8 +105,9 @@ FritzBox LAN, out of the Matter server's reach).
 ## Consequences
 
 - One more stateful service on `rpi-srv-02`: the Matter server's fabric credentials and
-  node store live on its SSD. Losing them means re-commissioning every device. Covered by
-  the Pi's existing backups of `/mnt/ssd` only if listed there; see the runbook.
+  node store live on its SSD. Losing them means re-commissioning every device.
+  `thread-matter-backup.timer` archives them with the Thread dataset nightly to an
+  nfs-client PVC that Velero takes offsite (`ansible/roles/thread_matter` README).
 - RCP firmware and OTBR versions must stay compatible (Spinel/RCP API). Renovate opens
   PRs for both images and the flasher, never auto-merged; an OTBR bump is applied only
   after checking the RCP firmware release notes.
@@ -116,8 +117,6 @@ FritzBox LAN, out of the Matter server's reach).
   (forwarding between `wpan0` and `eth0`, and IPv4 `FORWARD -i/-o eth0 ACCEPT` for its
   NAT44). The Pi already forwards for the Tailscale subnet route; these rules are
   accepted as upstream ships them and are removed again when the container stops.
-- The Matter server's state is one copy on the Pi's SSD until an off-host backup exists
-  (ROADMAP).
 
 ## Options considered
 

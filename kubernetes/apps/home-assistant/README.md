@@ -9,7 +9,9 @@ Smart-home hub. Since ADR-092 it runs on `rpi-srv-02` as a Docker container
   Authelia so the Companion app works, see ADR-092) in
   `kubernetes/system/apps-ingressroute.yml`;
 - the `home-assistant-backup` PVC (nfs-client) plus a `pause` pod that mounts it, so
-  Velero takes the backup copies daily and offsite.
+  Velero takes the backup copies daily and offsite;
+- the `thread-matter-backup` PVC, mounted by the same pod, for the nightly archive of the
+  Matter fabric and Thread dataset (`ansible/roles/thread_matter`, README "Restore").
 
 ## Deploy
 

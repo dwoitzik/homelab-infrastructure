@@ -1,0 +1,10 @@
+[Unit]
+Description=Archive the Matter fabric and Thread dataset nightly
+
+[Timer]
+OnCalendar={{ thread_matter_backup_time }}
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

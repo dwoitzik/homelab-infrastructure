@@ -60,7 +60,21 @@ systemctl status otbr.service                                        # inactive 
 
 The Matter server's directory holds the fabric's root certificate and every node's
 credentials. Without it every device has to be factory-reset and commissioned again.
-Stop the container, copy the directory back (owner `1000:1000`, mode `0700`), start it.
+
+`thread-matter-backup.timer` (04:30) pauses the Matter server for the copy and writes
+`thread-matter-<timestamp>.tar.gz` with both state directories (`matter-server/`,
+`otbr/`) to the `thread-matter-backup` PVC (nfs-client, mounted at
+`/mnt/thread-matter-backup`, keeps 14). Velero's `daily-backup` and `daily-offsite`
+take the PVC through the holder pod in `kubernetes/apps/home-assistant`.
+`ThreadMatterBackupStale` fires when the newest archive is older than 36 hours. The
+archives are not encrypted beyond Velero's repository encryption; the NFS copy is mode
+`0600`, root-owned.
+
+To restore: take the newest archive from the PVC
+(`/nfs-data/k8s-general/apps/thread-matter-backup` on `ct-srv-nfs-01`, or a Velero
+restore of the PVC), stop `matter-server` and `otbr.service`, unpack it into
+`/mnt/ssd/thread-matter` (`tar -xzpf <archive> -C /mnt/ssd/thread-matter`; the Matter
+directory must stay owner `1000:1000`, mode `0700`), start both again.
 The OTBR's directory holds the Thread dataset; Home Assistant also keeps a copy under
 Settings > Thread, which `thread-network-form` does not overwrite once a network exists.
 
