@@ -96,7 +96,7 @@ If the service needs a Secret (passwords, tokens), keep a placeholder in git and
 
 ```bash
 kubectl create secret generic my-service-secret -n apps \
-  --from-literal=password=real-password \
+  --from-literal=password=<real-password> \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 

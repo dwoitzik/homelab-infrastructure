@@ -10,8 +10,8 @@ useDefault = true
 # This targets that specific gap: a *_PASSWORD/*_SECRET-shaped assignment
 # with a literal quoted or bare value, excluding the legitimate patterns
 # already used throughout this repo -- ${VAR}/$${VAR} interpolation,
-# secretKeyRef indirection, argon2/bcrypt/crypt hashes (which start with a
-# $ scheme prefix and are meant to be committed), and explicit placeholders.
+# secretKeyRef indirection, and explicit placeholders. Password hashes are
+# flagged on purpose: a hash of a human-chosen password can be cracked offline.
 [[rules]]
 id = "hardcoded-password-assignment"
 description = "Literal (non-variable, non-hash) password assignment"
@@ -19,12 +19,12 @@ description = "Literal (non-variable, non-hash) password assignment"
 # that word constantly for non-value references (secretName, existingSecret,
 # secretKeyRef) that aren't credentials at all and drowned this rule in
 # false positives during testing.
-regex = '''(?i)\b\w*(PASSWORD|PASSWD)\w*\s*[:=]\s*["']?[A-Za-z0-9!@#$%^&*()_+=\-]{8,}["']?'''
+regex = '''(?i)\b\w*(PASSWORD|PASSWD)\w*[ \t]*[:=][ \t]*["']?[A-Za-z0-9!@#$%^&*()_+=\-]{8,}["']?'''
 tags = ["password", "custom"]
 # RE2 (gitleaks' regex engine) has no negative lookahead, so the safe
 # patterns already used throughout this repo -- ${VAR}/$${VAR}
-# interpolation, secretKeyRef indirection, argon2/bcrypt/crypt hashes, and
-# explicit placeholders -- are excluded here instead of in the main regex.
+# interpolation, secretKeyRef indirection and explicit placeholders -- are
+# excluded here instead of in the main regex.
 # regexTarget=match is required: this rule has no capture group, so
 # gitleaks' default Secret extraction collapses to just the keyword
 # ("password"), not the value -- allowlist regexes checked against that
@@ -34,12 +34,10 @@ regexTarget = "match"
 regexes = [
   '''\$\{.*\}''',
   '''\$\$\{.*\}''',
-  '''\$argon2''',
-  '''\$2[aby]\$''',
-  '''\$6\$''',
   '''__[A-Z_]+__''',
   '''<[^>]*>''',
-  '''(?i)changeme''',
+  '''(?i)change_?me''',
+  '''(?i)passwordKey''',
   '''(?i)replace_?me''',
   '''xxx+''',
 ]
@@ -59,4 +57,14 @@ regexes = [
 # previous output and the baseline grows forever.
 paths = [
   '''\.gitleaks-baseline\.json''',
+]
+# Authelia password hashes already in public history. The baseline cannot hold
+# them without repeating the hash, so the commits are listed instead; each hash
+# must belong to a rotated password before its commit is listed here.
+commits = [
+  "2807dd6b22cd260a6b9fe1df0179e154f96c135a",
+  "56fdc551199e457abe4808b2af29c9cea2206dd3",
+  "faaca85bbc821c3adf716bd30ac31a7aa10e9a31",
+  "94a61fae134868b48a19c10ec4db3227ac452ab9",
+  "799214c8a56a5103bf2e3bc951b89d729d48286d",
 ]
