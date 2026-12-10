@@ -10,13 +10,14 @@ homelab's secrets, not just another app.
 
 ## How to restore — the circular-dependency problem
 
-A fresh Vault instance can't unseal itself; unsealing needs the unseal keys, which are
-themselves stored as a Kubernetes Secret *inside the very cluster whose data was just
-lost*. Recovering from a full cluster rebuild means recovering the unseal keys from the
-**old, pre-disaster cluster's own preserved datastore** — a genuine chicken-and-egg
-situation, not solvable by just restoring Vault's own PVC.
+A fresh Vault instance can't unseal itself; the `vault-unseal` Deployment reads two of
+the three unseal key shares from the Kubernetes Secret `vault-unseal-keys`, which is lost
+with the cluster. All three shares are also in Ansible Vault (`vault_unseal_key_1` to
+`_3`), and `ansible/vault-unseal-secret.yml` recreates the Secret from them; the full
+split and every copy are listed in `DISASTER-RECOVERY.md` §4.
 
-The procedure that worked (2026-08-13): spin up a disposable, network-isolated temporary
+If the Ansible Vault copy is unavailable, the fallback that worked on 2026-08-13 is to
+recover the Secret from the old cluster's preserved datastore: spin up a disposable, network-isolated temporary
 k3s server instance pointed at the *old* cluster's preserved SQLite/kine datastore, use
 it read-only to extract the `vault-unseal-keys` Secret, then destroy the temp instance.
 Unseal key material was never displayed in any command output or log at any point in this
