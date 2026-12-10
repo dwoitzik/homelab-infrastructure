@@ -141,7 +141,7 @@ spec:
           # keeps the new pod from starting while the old replica keeps serving.
           initContainers:
             - name: plugin-source
-              image: ghcr.io/dwoitzik/traefik-crowdsec-plugin:v1.6.0@sha256:ce0235b6a27fc9d4679a2a2ebebc55cbc9a4b262cbd51803814bc6983c1f0de0
+              image: ghcr.io/dwoitzik/traefik-crowdsec-plugin:v1.8.2@sha256:b65b940d2d1c982f51cb3781ab4a22225899edc8b8b8754abf2120c93169f62f
               command: ["cp", "-R", "/plugins-local/.", "/target/"]
               resources:
                 requests:
