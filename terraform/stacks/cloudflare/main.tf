@@ -74,8 +74,8 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "homelab" {
           http_host_header   = "media.woitzik.dev"
         }
       },
-      # headscale is not here: its TS2021 Upgrade header is dropped by cloudflared
-      # and Traefik (traefik#12609), so it uses a DNS-only record (below).
+      # headscale is not here: cloudflared drops its TS2021 Upgrade header, so it
+      # uses a DNS-only record (below).
       # Every other hostname falls through to this 404 (ADR-033).
       { service = "http_status:404" }
     ]
