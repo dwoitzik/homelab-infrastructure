@@ -1,4 +1,4 @@
-ARG BASE_IMAGE=ghcr.io/runatlantis/atlantis:v0.46.0@sha256:e79363da6b55182d0cb13d7d9deb1cef51528f309a64254755c80df09cbfd698
+ARG BASE_IMAGE=ghcr.io/runatlantis/atlantis:v0.50.0@sha256:83570c831dd301871704b02375a20914a2d14cdb3192ea66170877e4aad05832
 FROM ${BASE_IMAGE}
 
 # SEC-007: trust Proxmox's self-signed cluster CA so the bpg/proxmox Terraform
