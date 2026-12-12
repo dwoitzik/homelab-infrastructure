@@ -187,7 +187,7 @@ services:
   autoheal:
     # Force-restarts any sibling that goes "unhealthy" -- the class of failure
     # `restart: unless-stopped` misses: a process still running but hung.
-    image: willfarrell/autoheal:latest@sha256:3233da4c7c8e200011ef8cb2557d64dd643d21c870f88c745e57b95f5001c503
+    image: willfarrell/autoheal:latest@sha256:ba795096fcead8d1e7e0fb3bf7f91c9dfc84f962a47ff01c878d56845573e827
     container_name: autoheal
     environment:
       - AUTOHEAL_CONTAINER_LABEL=autoheal
