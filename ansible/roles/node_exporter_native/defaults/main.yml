@@ -5,3 +5,6 @@ node_exporter_native_version: "1.11.1"
 # the textfile collector -- see pve_power role's smart-metrics.sh.j2 for
 # what writes into this directory.
 node_exporter_native_textfile_dir: /var/lib/node_exporter/textfile_collector
+
+# Extra groups for the node_exporter user, e.g. rapl on the Proxmox host (pve_power creates it).
+node_exporter_native_extra_groups: []

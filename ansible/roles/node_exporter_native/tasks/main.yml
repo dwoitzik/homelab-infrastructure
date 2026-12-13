@@ -38,6 +38,9 @@
     system: true
     shell: /bin/false
     create_home: false
+    groups: "{{ node_exporter_native_extra_groups }}"
+    append: true
+  notify: Reload systemd and restart node_exporter
 
 - name: Create the textfile collector directory
   ansible.builtin.file:
