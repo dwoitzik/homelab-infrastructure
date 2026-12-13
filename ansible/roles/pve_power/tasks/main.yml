@@ -180,23 +180,41 @@
     minute: "*/5"
     job: /usr/local/bin/pve-watchdog.sh
 
-# RAPL's power-monitoring interface defaults root-only, which silently
-# breaks any unprivileged exporter reading it. The energy value itself
-# isn't sensitive -- world-readable via udev rule (durable across
-# reboots) is the standard fix, plus an immediate chmod since udev rules
-# don't retroactively touch already-enumerated devices.
-- name: Deploy udev rule for world-readable RAPL energy counters
+# energy_uj is root-only on purpose (PLATYPUS); the rapl group lets node_exporter read it
+# without exposing it to LXC guests. Fixed gid: 990 is systemd-timesync in privileged CT 220.
+- name: Create the rapl group for RAPL energy counter access
+  ansible.builtin.group:
+    name: rapl
+    gid: 64990
+    system: true
+
+- name: Remove the old world-readable RAPL udev rule
+  ansible.builtin.file:
+    path: /etc/udev/rules.d/95-rapl-readable.rules
+    state: absent
+  notify: Reload udev rules
+
+- name: Deploy udev rule for group-readable RAPL energy counters
   ansible.builtin.copy:
-    dest: /etc/udev/rules.d/95-rapl-readable.rules
+    dest: /etc/udev/rules.d/95-rapl-group.rules
     content: |
-      SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="/bin/chmod -R a+r /sys%p"
+      SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="/bin/sh -c 'chgrp rapl /sys%p/energy_uj && chmod 0440 /sys%p/energy_uj'"
     mode: '0644'
   notify: Reload udev rules
 
-- name: Apply RAPL permissions immediately (udev rule only covers future enumeration)
+# udev rules only apply at the next enumeration, so set the live files now.
+- name: Apply RAPL permissions to the already enumerated counters
   ansible.builtin.shell:
-    cmd: chmod -R a+r /sys/class/powercap/intel-rapl:0/ 2>/dev/null || true
-  changed_when: false
+    cmd: |
+      set -eu
+      for f in /sys/class/powercap/intel-rapl:*/energy_uj; do
+        [ -e "$f" ] || continue
+        if [ "$(stat -c '%G %a' "$f")" != "rapl 440" ]; then
+          chgrp rapl "$f" && chmod 0440 "$f" && echo "changed $f"
+        fi
+      done
+  register: pve_power_rapl_perms
+  changed_when: "'changed' in pve_power_rapl_perms.stdout"
 
 # See ADR-034: reduced, not minimized to near-zero -- this host has real
 # memory-pressure headroom problems under load, and too aggressive a

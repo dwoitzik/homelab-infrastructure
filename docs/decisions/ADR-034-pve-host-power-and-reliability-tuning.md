@@ -132,3 +132,15 @@ constraint here.
   by the `node_exporter` group only (`chgrp` plus `g+r` in the udev rule instead of
   `a+r`), which LXC guests do not map to. Not changed here; the permission is still
   world-readable.
+
+## Update (2026-12-13): RAPL counters group-readable
+
+The narrower fix is in place. `pve_power` creates a `rapl` group with the fixed gid
+64990 and the udev rule `95-rapl-group.rules` sets every `intel-rapl:*/energy_uj` to
+`root:rapl 0440`; `node_exporter_native_extra_groups` adds the `node_exporter` user to
+the group on `pve-mgmt-01`. The gid is fixed because the obvious system gid would not be
+safe: 990, which `node_exporter`'s own group got, is `systemd-timesync` inside the
+privileged `ct-srv-nfs-01` (CT 220), where host gids are not remapped. Unprivileged
+guests map host gid 64990 to the overflow group and can no longer read the counter.
+Root in a privileged container can still read it, as it can every root-only file on the
+host.

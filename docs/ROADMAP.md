@@ -358,11 +358,13 @@ Wrong docs and ADRs:
       warm standby instead. Mark it superseded by ADR-029.
 - [ ] ADR-040 says keys ending `.override`; `coredns-custom.yml` uses
       `woitzik-dev-internal.server`.
-- [ ] ADR-034: the watchdog backoff "15/30/60/120/240 minutes" does not match
+- [x] ADR-034: the watchdog backoff "15/30/60/120/240 minutes" does not match
       `pve-watchdog.sh.j2` (`MAX_BACKOFF_MIN=480`, initial 60, reset to 30, and the script
       comments contradict each other). The RAPL section calls world-readable `energy_uj`
       "not a security trade-off"; the kernel made it root-only for PLATYPUS
       (CVE-2020-8694, AMD: CVE-2020-12912). Address it or record the accepted risk.
+      Done: correction section for both (2026-12-10), RAPL counters group-readable
+      via the `rapl` group (2026-12-13, see the ADR's update section).
 - [ ] ADR-030: "MetalLB itself refuses connections from any other source IP";
       `loadBalancerSourceRanges` is enforced by kube-proxy, not MetalLB.
 - [ ] ADR-036: Consequences still lists the `topologySpreadConstraints` manifest PRs as
