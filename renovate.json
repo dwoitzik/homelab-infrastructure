@@ -110,6 +110,10 @@
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 30,
   "prHourlyLimit": 4,
+  "timezone": "UTC",
+  "schedule": [
+    "* 0-1,6-23 * * *"
+  ],
   "packageRules": [
     {
       "description": "Renovate's own image publishes several releases a day, so a major-version PR spans hundreds of release notes. Rendering them kept a run CPU-bound for about 45 minutes, past the one-hour GitHub App token, and every later API call in that run failed with 401. The notes are truncated in the PR body anyway; link to the releases instead.",
