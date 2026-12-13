@@ -185,7 +185,7 @@
 - name: Create the rapl group for RAPL energy counter access
   ansible.builtin.group:
     name: rapl
-    gid: 64990
+    gid: "{{ rapl_group_gid }}"
     system: true
 
 - name: Remove the old world-readable RAPL udev rule
