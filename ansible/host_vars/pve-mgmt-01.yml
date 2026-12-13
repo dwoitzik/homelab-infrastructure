@@ -1,5 +1,7 @@
 ---
 ansible_user: root
 ansible_ssh_private_key_file: ~/.ssh/homelab-infrastructure
+rapl_group_gid: 64990
 node_exporter_native_extra_groups:
-  - rapl
+  - name: rapl
+    gid: "{{ rapl_group_gid }}"
