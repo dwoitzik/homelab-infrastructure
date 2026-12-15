@@ -50,6 +50,13 @@ None — clones the repo fresh into a `/tmp` emptyDir on every run.
   keeps them out of the owner's participation notifications. If runs stop, read the
   `app-token` container log first: a 401 there means the key or app ID is wrong, a
   404 means the installation ID is.
+- **No merges during the Velero backups needs two settings.** `schedule`
+  (`* 0-1,6-23 * * *`, UTC) only stops new branches. For a branch that already has a PR,
+  Renovate keeps updating and auto-merging outside the schedule unless
+  `updateNotScheduled` is `false`. With `schedule` alone, #1616 merged at 05:05 UTC on
+  2026-12-15, the rollout replaced a pod during `daily-backup` (05:00 UTC), and the
+  backup ended PartiallyFailed. The CronJob has no `timeZone`, so its runs start at odd
+  UTC hours in winter and even ones in summer; the schedule covers both.
 - **A run must finish within an hour.** The App installation token expires after
   one hour and is minted once per run, so anything still running after that fails
   with `401 unauthorized` and the Job errors. Release notes for Renovate's own image
