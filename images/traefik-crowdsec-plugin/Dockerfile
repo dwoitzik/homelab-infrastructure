@@ -18,7 +18,7 @@ RUN apk add --no-cache git \
     && rm -rf /src/.git
 
 # busybox rather than scratch: the initContainer needs cp.
-FROM busybox:1.38.0@sha256:2d0d9169fc0a3269ef05f24de738404f8dea709fa115a63d6c24190d6a452082
+FROM busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 
 COPY --from=source /src /plugins-local/src/github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin
 
