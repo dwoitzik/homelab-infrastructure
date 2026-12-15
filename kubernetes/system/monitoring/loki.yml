@@ -19,9 +19,9 @@ spec:
           auth_enabled: false
           commonConfig:
             replication_factor: 1
-          # Few, quiet streams: every Garage object is a metadata write on the
-          # worn NVMe. Idle period = max age, so chunks flush only when full or
-          # 2h old (still inside the 3h query_ingesters_within window).
+          # Each flush is a Garage object (metadata write on the worn NVMe). Chunks flush
+          # when full, 2h after their last line, or once first-to-last line spans 2h. Most
+          # are idle flushes of ended streams (CronJob pods, journal sessions).
           ingester:
             chunk_idle_period: 2h
             max_chunk_age: 2h
@@ -29,6 +29,10 @@ spec:
             wal:
               dir: /var/loki/wal
               checkpoint_duration: 15m
+          # A quiet chunk stays in the ingester for up to span + idle (4h), so
+          # queries must still ask the ingester for that long.
+          querier:
+            query_ingesters_within: 4h30m
           compactor:
             working_directory: /var/loki/compactor
             # Each run re-uploads and deletes the day's index; hourly is plenty
