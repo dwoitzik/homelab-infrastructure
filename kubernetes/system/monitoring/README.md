@@ -100,6 +100,12 @@ Docker Alloy from the Ansible `monitoring_agent` role (labels `job`, `host`,
 `container`, `stream`, `filename`, unchanged from the Promtail it replaced). `loki-dashboard.yml`
 provisions the Grafana dashboard as code.
 
+Loki comes from the grafana-community `loki` chart in `Monolithic` mode (the
+`grafana/helm-charts` chart of the same name is Enterprise Logs only). Its nginx
+gateway is disabled: Alloy, Grafana and the DMZ push route on Traefik all talk to
+`loki.monitoring.svc:3100` directly. The chart's rules sidecar is off and its RBAC is
+namespaced, so Loki holds no cluster-wide Secret read.
+
 Pipeline health alerts live in `silent-failure-alerts.yml` (groups `loki`, `alloy`), all
 critical: `LokiNotReady` (kube-state-metrics, Loki itself is not scraped),
 `LokiIngestionStopped` (no successful Alloy push cluster-wide while Loki is ready),
