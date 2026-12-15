@@ -114,6 +114,9 @@
   "schedule": [
     "* 0-1,6-23 * * *"
   ],
+  "automergeSchedule": [
+    "* 0-1,6-23 * * *"
+  ],
   "updateNotScheduled": false,
   "packageRules": [
     {

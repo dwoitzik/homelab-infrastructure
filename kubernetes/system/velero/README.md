@@ -29,7 +29,7 @@ Confirmed the hard way; do not re-enable it "to be safe."
 ### What the offsite backup contains (ADR-075)
 
 - **No emptyDirs.** `offsite-volume-policy` (Velero volume policy, referenced by the
-  Schedule's `resourcePolicy`) skips every emptyDir.
+  Schedule's `resourcePolicy`) skips every emptyDir. `daily-backup` uses the same policy.
 - **No raw Postgres directories.** The Schedule's `labelSelector` leaves out the CNPG
   instance pods and data PVCs and the `immich-postgres`, `postgres-paperless` and
   `postgres-nextcloud` pods, so their volumes are not copied.
