@@ -274,7 +274,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: tailnet-route-drift-check
-              image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+              image: alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
               command: ["/bin/sh", "-c", "timeout 150 apk add --no-cache curl jq kubectl >/dev/null || { echo \"[tailnet-route-drift] FATAL: tool install failed or timed out\"; exit 1; }; sh /scripts/check.sh"]
               env:
                 - name: DISCORD_WEBHOOK_URL
