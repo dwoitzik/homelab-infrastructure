@@ -74,6 +74,30 @@ property `db-password`) through ExternalSecrets in `external-secret.yml`.
 `user-scanopy.yml.example` is still a template: that Secret is created out-of-band and
 never committed with real values.
 
+## Major upgrades
+
+CNPG (1.26+) upgrades in place when `imageName` moves to a higher major of the same
+OS flavour (`-standard-trixie`): it stops the instance, runs `pg_upgrade --link` in a
+`<pod>-major-upgrade` Job and starts the new major. If the Job fails, putting the old
+`imageName` back makes the operator drop the Job and start the old data directory
+again; once the new major has started, the way back is a restore.
+
+Per cluster, one PR each:
+
+1. `pg_dump -Fc` of the database and the per-table row counts, kept off the cluster.
+2. Change `imageName` and, in the same commit, the plugin's `serverName` to
+   `postgres-<name>-pg<major>`. pg_upgrade starts a new system ID on timeline 1, so the
+   new major must not archive into the old server directory; the old catalog stays
+   restorable with the old image.
+3. After the upgrade: `ANALYZE` (pg_upgrade drops planner statistics), an on-demand
+   `Backup` so the new server name has a base backup at once, the row counts again,
+   and the app itself.
+
+The old major's catalog is outside the ObjectStore retention once nothing archives to
+it; delete `s3://cnpg-backups/<name>/postgres-<name>/` by hand when it is no longer
+wanted. The `pg-dump` client in `offsite-db-dumps.yml` must be at least the newest server
+major, so it moves first.
+
 ## How to restore
 
 CNPG restores into a **new** Cluster; it never overwrites a running one. Restore next to
@@ -88,7 +112,7 @@ metadata:
   namespace: database
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:<major of the backup>-standard-trixie
   storage:
     size: 5Gi
     storageClass: local-path
@@ -106,7 +130,7 @@ spec:
         name: barman-cloud.cloudnative-pg.io
         parameters:
           barmanObjectName: postgres-<name>   # read-only use of the existing ObjectStore
-          serverName: postgres-<name>
+          serverName: postgres-<name>-pg19   # the Cluster's serverName parameter
 ```
 
 The restored cluster does not archive. Before it archives to the same bucket, give it

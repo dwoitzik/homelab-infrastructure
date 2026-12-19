@@ -14,7 +14,7 @@ spec:
     retryPeriodSeconds: 15
   priorityClassName: node-pinned-stateful
   # Pinned so an operator upgrade never moves the cluster to a new default image or major.
-  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie@sha256:14f7842047c843a1a055024c0ba63a8740b08f886ab3fc2e1d2bb87af0988b67
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:9955fe9f9b675c4c4ac3891b96ea58a69dc7e029211c9d6a6cd1b2b68deb57c9
 
   postgresql:
     parameters:
@@ -58,3 +58,6 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: postgres-scanopy
+        # pg_upgrade starts a new system ID and timeline 1, so each major archives
+        # under its own server name; the 17 catalog stays readable for restores.
+        serverName: postgres-scanopy-pg19
