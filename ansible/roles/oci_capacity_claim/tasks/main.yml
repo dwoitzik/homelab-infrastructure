@@ -1,0 +1,48 @@
+---
+- name: Create the claim directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ oci_capacity_claim_dir }}"
+    - "{{ oci_capacity_claim_state_dir }}"
+
+- name: Deploy the claim script
+  ansible.builtin.template:
+    src: oci-capacity-claim.sh.j2
+    dest: /usr/local/sbin/oci-capacity-claim
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - oci-capacity-claim.service
+    - oci-capacity-claim.timer
+  notify: Reload systemd
+
+- name: Apply unit changes before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+# Once the VM exists the script disables the timer itself; a later run of this
+# role must not turn it back on.
+- name: Check whether the VM was already claimed
+  ansible.builtin.stat:
+    path: "{{ oci_capacity_claim_state_dir }}/done"
+  register: oci_capacity_claim_done
+
+- name: Enable the claim timer
+  ansible.builtin.systemd_service:
+    name: oci-capacity-claim.timer
+    enabled: true
+    state: started
+  when: not oci_capacity_claim_done.stat.exists

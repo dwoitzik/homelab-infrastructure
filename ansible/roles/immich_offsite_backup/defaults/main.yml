@@ -1,0 +1,18 @@
+---
+# Pushes the newest complete Immich snapshot on this host's SSD (written by the
+# immich_library_backup role on the Proxmox host) to the restic repository on
+# oci-fra-01 over the tailnet. restic encrypts before upload (ADR-091).
+immich_offsite_backup_snapshots: /mnt/ssd/immich-library/snapshots
+immich_offsite_backup_target_inventory_host: oci-fra-01
+immich_offsite_backup_target_address: "{{ hostvars[immich_offsite_backup_target_inventory_host].ansible_host }}"
+immich_offsite_backup_target_user: restic
+immich_offsite_backup_repo_path: /srv/restic/immich
+immich_offsite_backup_key: /root/.ssh/immich_offsite_ed25519
+immich_offsite_backup_config_dir: /etc/immich-offsite-backup
+immich_offsite_backup_textfile_dir: /opt/docker/node_exporter/textfile_collector
+immich_offsite_backup_schedule: "*-*-* 03:30:00"
+# KiB/s. 4000 is about 32 Mbit/s, under half the 75 Mbit/s uplink.
+immich_offsite_backup_limit_upload: 4000
+immich_offsite_backup_keep_daily: 7
+immich_offsite_backup_keep_weekly: 5
+immich_offsite_backup_keep_monthly: 12

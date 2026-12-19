@@ -1,0 +1,10 @@
+[Unit]
+Description=Retry the Oracle Always Free VM launch
+
+[Timer]
+OnCalendar={{ oci_capacity_claim_interval }}
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target

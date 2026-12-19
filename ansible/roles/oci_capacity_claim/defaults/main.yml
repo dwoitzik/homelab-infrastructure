@@ -1,0 +1,20 @@
+---
+# Retries the oracle stack apply until Always Free A1 capacity shows up (ADR-091).
+oci_capacity_claim_dir: /opt/oci-capacity-claim
+oci_capacity_claim_state_dir: /var/lib/oci-capacity-claim
+oci_capacity_claim_repo_url: https://github.com/dwoitzik/homelab-infrastructure.git
+oci_capacity_claim_interval: "*:0/10"
+# Frankfurt has three availability domains; each attempt tries the next one.
+oci_capacity_claim_ad_count: 3
+# Terraform runs in the Actions runner CT with the toolbox image and its env file.
+oci_capacity_claim_runner_hostname: ct-srv-atlantis-01
+oci_capacity_claim_toolbox_image: atlantis-custom:toolbox
+oci_capacity_claim_runner_env_file: /opt/atlantis/terraform-runner.env
+# The first Ansible play reuses the weekly drift check's venv, key and vault password.
+oci_capacity_claim_ansible_venv: /opt/ansible-drift-check/venv
+oci_capacity_claim_ansible_collections: /opt/ansible-drift-check/collections
+oci_capacity_claim_ansible_key: /root/.ssh/ansible_drift_check_ed25519
+oci_capacity_claim_vault_pass_file: /etc/ansible-drift-check/vault-pass
+oci_capacity_claim_ntfy_topic_file: /etc/ansible-drift-check/ntfy-topic
+oci_capacity_claim_jump_host: dw@10.0.20.3
+oci_capacity_claim_textfile_dir: /var/lib/node_exporter/textfile_collector
