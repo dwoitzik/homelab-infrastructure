@@ -113,7 +113,7 @@ repos:
       - id: kubeconform
         name: Kubeconform
         description: >-
-          Validate Kubernetes manifests against the 1.34 API schema.
+          Validate Kubernetes manifests against the API schema of the pinned k3s minor.
           Schemas are read entirely from the vendored ci/kubeconform-schemas/
           directory via -schema-location -- zero network calls, so this can't
           flake on raw.githubusercontent.com's rate limit. See
@@ -123,10 +123,11 @@ repos:
           YAML files (e.g. Authelia user DB) are excluded.
         entry: bash -c '
           export PATH="$HOME/.local/bin:$PATH";
+          kv=$(scripts/cluster-kube-version.sh --minor) || exit 1;
           find kubernetes/ -name "*.yaml" -o -name "*.yml" |
             grep -v users_database |
             xargs kubeconform
-              -kubernetes-version 1.34.0
+              -kubernetes-version "$kv"
               -schema-location "ci/kubeconform-schemas/{{ .NormalizedKubernetesVersion }}-standalone/{{ .ResourceKind }}{{ .KindSuffix }}.json"
               -ignore-missing-schemas
               -summary
