@@ -1,0 +1,116 @@
+# Gitea's pull mirror only authenticates over HTTPS (account-wide token), so the
+# private repositories are pushed in with one read-only deploy key each. Secret:
+# ansible/github-mirror-secret.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: github-mirror
+  namespace: apps
+data:
+  repos: |
+    azure-acme-cert-enterprise
+    azure-firewall-forced-enterprise
+    azure-network-hub-enterprise
+    azure-openai-rag-enterprise
+    cloud-infrastructure-solutions
+    iac-terraform-template
+  # GitHub's published ed25519 host key (api.github.com/meta), for SSH over 443.
+  known_hosts: |
+    [ssh.github.com]:443 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+  mirror.sh: |
+    #!/bin/sh
+    set -eu
+    owner=dwoitzik
+    failed=0
+    for repo in $(cat /config/repos); do
+      key="/tmp/key-$repo"
+      cp "/keys/key-$repo" "$key"
+      chmod 600 "$key"
+      export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=/config/known_hosts -o StrictHostKeyChecking=yes"
+      dir="/work/$repo.git"
+      rm -rf "$dir"
+      if git init -q --bare -b main "$dir" \
+        && git -C "$dir" fetch -q --prune "ssh://git@ssh.github.com:443/$owner/$repo.git" \
+             '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*' \
+        && git -C "$dir" -c "http.extraHeader=Authorization: token $(cat /keys/gitea-token)" \
+             push -q --prune "http://gitea.apps.svc:3000/david/$repo.git" \
+             '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'; then
+        echo "$repo: $(git -C "$dir" rev-parse --short HEAD)"
+      else
+        echo "$repo: FAILED"
+        failed=1
+      fi
+      rm -rf "$dir" "$key"
+    done
+    exit "$failed"
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: github-mirror
+  namespace: apps
+spec:
+  schedule: "17 */6 * * *"
+  timeZone: Europe/Berlin
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: github-mirror
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: mirror
+              # Gitea's image already ships git and an SSH client.
+              image: gitea/gitea:28.5.0@sha256:619803f3608fee9d3689e7747343f09ca341230a0c32122740802609b097fa3d
+              command: ["sh", "/config/mirror.sh"]
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: keys
+                  mountPath: /keys
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: config
+              configMap:
+                name: github-mirror
+            - name: keys
+              secret:
+                secretName: github-mirror
+                defaultMode: 0440
+            - name: work
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: tmp
+              emptyDir: {}

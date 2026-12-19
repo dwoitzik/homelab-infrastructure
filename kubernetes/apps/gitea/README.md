@@ -51,8 +51,21 @@ For a rotation use `gitea admin auth update-oauth --id <id> --secret ...`
 Every public, non-fork repository of the GitHub account is a pull mirror owned by the
 Authelia admin user (interval 8h, private in Gitea). Add a new one in the UI under
 *New Migration > GitHub* and tick *This repository will be a mirror*. Private GitHub
-repositories are not mirrored yet: they need a fine-grained GitHub token with read-only
-*Contents* access in that form, which Gitea then stores in its database.
+repositories are copied by the `github-mirror` CronJob (`github-mirror.yml`, every six
+hours): it fetches each one over SSH on port 443 with its own read-only deploy key and
+pushes branches and tags to the private Gitea repository of the same name.
+
+Add a private repository:
+
+1. `ssh-keygen -t ed25519 -N "" -f key` and add `key.pub` as a read-only deploy key
+   (`gh api -X POST repos/dwoitzik/<repo>/keys -f title=gitea-mirror -f key="$(cat key.pub)" -F read_only=true`).
+2. Add the private key to the JSON in `vault_github_mirror_deploy_keys` (Ansible Vault),
+   run `ansible-playbook ansible/github-mirror-secret.yml`.
+3. Create the empty private repository in Gitea and add its name to `repos` in
+   `github-mirror.yml`.
+
+The CronJob's Gitea token (`vault_gitea_mirror_token`, user david, `write:repository`)
+can only write repositories.
 
 ## Git over HTTPS
 
