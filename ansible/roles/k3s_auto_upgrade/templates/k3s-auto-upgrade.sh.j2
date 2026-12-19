@@ -35,25 +35,43 @@ trap on_exit EXIT
 # systemd stops the run with SIGTERM after TimeoutStartSec; bash would exit 0 without this.
 trap 'exit 143' TERM INT HUP
 
+# qm guest exec, retried while the guest agent does not answer: qm pings the agent
+# before starting the command, so nothing ran yet. A VM under memory pressure while
+# another node drains can miss one ping, which must not roll the cluster back.
+qga_exec() {
+  local vmid=$1 input=$2 out rc; shift 2
+  for try in 1 2 3 4 5 6; do
+    out=$(qm guest exec "$vmid" "$@" 2>&1 <<<"$input"); rc=$?
+    if [ "$rc" != 0 ] && grep -q "guest agent is not running" <<<"$out" && [ "$try" -lt 6 ]; then
+      log "guest agent on $vmid not answering, retry $try/5 in 15 s" >&2
+      sleep 15
+      continue
+    fi
+    break
+  done
+  printf '%s' "$out"
+  return "$rc"
+}
+# Prints the command's output from the agent's JSON and returns its exit code.
+ge_result() {
+  python3 -c 'import json,sys
+d=json.loads(sys.stdin.read())
+sys.stdout.write(d.get("out-data","")); sys.stderr.write(d.get("err-data",""))
+sys.exit(d.get("exitcode",1) if d.get("exited",1) else 124)' <<<"$1"
+}
 # Run a command in a VM through the guest agent; prints its output, returns its exit code.
 ge() {
   local vmid=$1 timeout=$2; shift 2
   local json
-  json=$(qm guest exec "$vmid" --timeout "$timeout" -- bash -c "$*" 2>&1) || { echo "$json"; return 1; }
-  python3 -c 'import json,sys
-d=json.loads(sys.stdin.read())
-sys.stdout.write(d.get("out-data","")); sys.stderr.write(d.get("err-data",""))
-sys.exit(d.get("exitcode",1) if d.get("exited",1) else 124)' <<<"$json"
+  json=$(qga_exec "$vmid" "" --timeout "$timeout" -- bash -c "$*") || { echo "$json"; return 1; }
+  ge_result "$json"
 }
 # Same, with the script read from stdin.
 ge_script() {
   local vmid=$1 timeout=$2
   local json
-  json=$(qm guest exec "$vmid" --timeout "$timeout" --pass-stdin 1 -- bash -s 2>&1) || { echo "$json"; return 1; }
-  python3 -c 'import json,sys
-d=json.loads(sys.stdin.read())
-sys.stdout.write(d.get("out-data","")); sys.stderr.write(d.get("err-data",""))
-sys.exit(d.get("exitcode",1) if d.get("exited",1) else 124)' <<<"$json"
+  json=$(qga_exec "$vmid" "$(cat)" --timeout "$timeout" --pass-stdin 1 -- bash -s) || { echo "$json"; return 1; }
+  ge_result "$json"
 }
 kc() { ge "$SERVER_VMID" "${KC_TIMEOUT:-120}" "kubectl $*"; }
 
