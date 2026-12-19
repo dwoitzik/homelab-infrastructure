@@ -29,15 +29,19 @@
     checksum: sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
     mode: '0644'
 
+# A plain deb822 file: deb822_repository needs python3-debian, which the Pi lacks.
 - name: Add the PGDG repository
-  ansible.builtin.deb822_repository:
-    name: pgdg
-    types: deb
-    uris: https://apt.postgresql.org/pub/repos/apt
-    suites: "{{ ansible_facts.distribution_release }}-pgdg"
-    components: main
-    signed_by: /etc/apt/keyrings/pgdg.asc
-    state: present
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/pgdg.sources
+    content: |
+      Types: deb
+      URIs: https://apt.postgresql.org/pub/repos/apt
+      Suites: {{ ansible_facts.distribution_release }}-pgdg
+      Components: main
+      Signed-By: /etc/apt/keyrings/pgdg.asc
+    owner: root
+    group: root
+    mode: '0644'
 
 # Minor releases of the standby's server come from PGDG, which the common
 # role's Origins-Pattern does not list.
