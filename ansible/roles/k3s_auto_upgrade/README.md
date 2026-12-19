@@ -31,6 +31,11 @@ need a manual merge, one minor per PR. The next eligible night does the rollout.
 
 ## After a failed upgrade
 
+A rollback rewinds every in-cluster database to the snapshot. The Authelia Postgres
+standby on rpi-srv-02 has already received the newer WAL, so it stops replaying
+("record with incorrect prev-link") and `AutheliaPostgresStandbyNotStreaming` fires
+30 minutes later. Reseed it as in `docs/runbooks/failover-authelia-postgres.md`.
+
 Every `qm guest exec` is retried up to five times, 15 s apart, when the guest agent
 does not answer its ping: in that case the command never started. A failing command
 or check is not retried.

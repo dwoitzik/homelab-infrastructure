@@ -148,7 +148,9 @@ has diverged.
 ## Reseed the standby
 
 Needed after a failback, after the alert reports the slot missing or
-lost, or after the SSD was replaced.
+lost, after the SSD was replaced, or after a k3s-auto-upgrade rollback (the
+primary goes back to the snapshot, the standby log shows "record with incorrect
+prev-link"). Moving `main` aside instead of deleting it works too.
 
 ```bash
 # on rpi-srv-02
