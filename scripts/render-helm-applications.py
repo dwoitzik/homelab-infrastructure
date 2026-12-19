@@ -7,7 +7,8 @@ version. `helm template --kube-version` fails on a chart whose kubeVersion
 constraint excludes the cluster, and on values the chart's schema rejects.
 The rendered output then goes through kubeconform with the vendored schemas.
 
-Usage: render-helm-applications.py [--kube-version X.Y.Z] [FILE ...]
+Usage: render-helm-applications.py --kube-version X.Y.Z [FILE ...]
+(CI passes scripts/cluster-kube-version.sh.)
 Without FILE arguments every Application under kubernetes/ is checked.
 """
 import argparse
@@ -74,7 +75,7 @@ def kubeconform(rendered, kube_version):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--kube-version", default="1.34.13")
+    parser.add_argument("--kube-version", required=True)
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
 
