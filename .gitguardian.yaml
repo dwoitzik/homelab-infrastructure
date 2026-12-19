@@ -25,3 +25,5 @@ secret:
     # blind this the same check to a real accidentally-committed secret.
     - name: authelia proxmox OIDC client_secret (argon2id hash)
       match: $argon2id$v=19$m=65536,t=3,p=4$FEGdeGGmXuJmYdBfdr8ITQ$1s8+Vk67uAKpTc/RMVTV/JdEuvDmuweTZxWBXUqmyTQ
+    - name: authelia gitea OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$C9x+MD02shI9xU4MNNi4/A$wx/4aV+x8Zb6v2jdEsWgl8AljEK1pIeOns4cBSrA0Ms

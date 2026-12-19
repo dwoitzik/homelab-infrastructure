@@ -1,6 +1,8 @@
 # Gitea
 
-Self-hosted git hosting. Deployed fresh/empty by design — not a gap.
+Self-hosted git hosting at `https://git.woitzik.dev` (behind Authelia, two factor). Its
+main job is a pull-mirror of every GitHub repository, so the code survives losing the
+GitHub account.
 
 ## Why there's no data to restore
 
@@ -19,3 +21,40 @@ fresh as a normal rebuild, not a data-loss recovery.
 
 Single PVC (`local-path`) holding the SQLite database, repository data, and SSH host
 keys once actually used.
+
+## Login
+
+Accounts come only from Authelia over OIDC (client `gitea` in
+`kubernetes/apps/authelia/configmap.yml`, only the argon2 hash is in git). Members of the
+Authelia group `admins` are Gitea admins. Local registration and the OpenID 2.0 login are
+off; the first OIDC login creates the account.
+
+The OIDC login source lives in Gitea's database, not in the manifest. After a rebuild
+without a restore, or to rotate the client secret, generate a new secret and hash
+(`authelia crypto hash generate argon2 --random --random.length 64 --random.charset
+alphanumeric` in the Authelia pod), put the digest into the `gitea` client, and set the
+plaintext in Gitea:
+
+```bash
+kubectl -n apps exec -i deploy/gitea -c gitea -- sh -c 'read -r S; gitea admin auth add-oauth \
+  --name Authelia --provider openidConnect --key gitea --secret "$S" \
+  --auto-discover-url https://auth.woitzik.dev/.well-known/openid-configuration \
+  --scopes "openid profile email groups" --group-claim-name groups --admin-group admins \
+  --skip-local-2fa' < secret.txt
+```
+
+For a rotation use `gitea admin auth update-oauth --id <id> --secret ...`
+(`gitea admin auth list` shows the id).
+
+## GitHub mirrors
+
+Every repository of the GitHub account is a pull mirror owned by the Authelia admin user
+(interval 8h, private). Add a new one in the UI under *New Migration > GitHub*, tick
+*This repository will be a mirror*. Private GitHub repositories need a GitHub token in
+that form; public ones do not.
+
+## Git over HTTPS
+
+Authelia's forward auth sits in front of every path, so `git clone https://git.woitzik.dev/...`
+from a command line fails at the Authelia redirect. Browse and download in the web UI, or
+clone from inside the cluster (`http://gitea.apps.svc:3000`).
