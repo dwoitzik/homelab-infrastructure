@@ -171,7 +171,7 @@ silence() {
   for _ in $(seq 1 "$tries"); do
     am=$(am_pod)
     if [ -n "$am" ]; then
-      id=$(kc "-n monitoring exec $am -c alertmanager -- $AMTOOL silence add -d 2h -a k3s-auto-upgrade -c 'k3s upgrade to $target' 'alertname=~\"SLO.*|KubePod.*|KubeDeployment.*|KubeStatefulSet.*|KubeDaemonSet.*|KubeNode.*|TargetDown|ExternalProbeFailed|TailnetRouteDrift.*|KubeJobFailed\"'" 2>/dev/null | tr -d '\r\n')
+      id=$(kc "-n monitoring exec $am -c alertmanager -- $AMTOOL silence add -d 2h -a k3s-auto-upgrade -c 'k3s upgrade to $target' 'alertname=~\"SLO.*|KubePod.*|KubeDeployment.*|KubeStatefulSet.*|KubeDaemonSet.*|KubeNode.*|TargetDown|ExternalProbeFailed|TailnetRouteDrift.*|KubeJobFailed|ProxmoxStorageCapacityHigh\"'" 2>/dev/null | tr -d '\r\n')
       if [[ $id =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
         silence_id=$id
         log "silence $silence_id"
