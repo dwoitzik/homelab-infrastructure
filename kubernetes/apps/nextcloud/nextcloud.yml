@@ -198,7 +198,7 @@ spec:
             value: "1"
       containers:
         - name: redis
-          image: redis:8.10.3-alpine@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3
+          image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
           # REL-031-redis (2026-07-05): this container has no PVC at all, but
           # was still running with redis's default persistence settings --
           # confirmed live it kept trying (and failing) to write RDB
