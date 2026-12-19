@@ -108,9 +108,6 @@
     - role: pbs
       tags: [pbs]
 
-# A prom/node-exporter Docker container already runs here (untracked
-# drift) -- brought under nginx_proxy_manager's compose file instead of
-# adding a second, port-9100-colliding systemd instance.
 - name: Provision DMZ External Proxy
   hosts: dmz_proxies
   become: true
@@ -152,7 +149,7 @@
     - role: ollama
       tags: [ollama]
 
-- name: Provision Media Acquisition Stack (Mullvad-wrapped)
+- name: Provision Media Acquisition Stack
   hosts: media_acq_nodes
   become: true
   roles:
