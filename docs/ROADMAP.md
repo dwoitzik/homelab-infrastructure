@@ -578,9 +578,13 @@ read-only live check. Nothing here is fixed yet.
 
 ### Found while working the list (2026-12-10)
 
-- [ ] Rekey Vault (`vault operator rekey -verify`, new shares into Ansible Vault and
+- [x] Rekey Vault (`vault operator rekey -verify`, new shares into Ansible Vault and
       `vault-unseal-keys`): two shares sat in every R2 offsite backup until #1575, next to
-      the raft snapshot
+      the raft snapshot.
+      Done: 3 shares, threshold 2. The old shares stay as `vault_unseal_key_*_previous`
+      because raft snapshots in backups taken before the rekey need them.
+- [ ] Delete `vault_unseal_key_*_previous` from Ansible Vault once no Velero backup from
+      before 2026-12-20 is left (`kubectl -n velero get backups.velero.io`)
 - [x] RAPL `energy_uj` is world-readable on the host and inside every LXC, the DMZ ones
       included (PLATYPUS side channel, ADR-034 amendment): group-only udev rule.
       Done (#1606): the unprivileged LXCs, DMZ included, can no longer read it.
