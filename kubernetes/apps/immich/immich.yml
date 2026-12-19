@@ -256,8 +256,8 @@ spec:
       - name: immich-server
         # immich's mobile app refuses to sync/upload while the server is older
         # than the app, so keep this and the ML image in step with the app's
-        # version (the app reached v3.3.3) -- see ADR-061.
-        image: ghcr.io/immich-app/immich-server:v3.4.3@sha256:28d427a66d98fd2812211fb596639eab213d3450472b458601cf8de8d2e81440
+        # version -- see ADR-061.
+        image: ghcr.io/immich-app/immich-server:v4.0.0@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -320,12 +320,18 @@ spec:
           mountPath: /usr/src/app/upload
         - name: tmp
           mountPath: /tmp
+        # Re-downloadable data (reverse geocoding first, per the v4 notes).
+        - name: cache
+          mountPath: /cache
       volumes:
       - name: library
         persistentVolumeClaim:
           claimName: immich-library
       - name: tmp
         emptyDir: {}
+      - name: cache
+        emptyDir:
+          sizeLimit: 2Gi
 ---
 apiVersion: v1
 kind: Service
@@ -376,7 +382,7 @@ spec:
       # restart.
       initContainers:
       - name: fix-cache-ownership
-        image: ghcr.io/immich-app/immich-machine-learning:v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d
+        image: ghcr.io/immich-app/immich-machine-learning:v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
         command: ["chown", "-R", "65534:65534", "/cache"]
         securityContext:
           allowPrivilegeEscalation: false
@@ -395,7 +401,7 @@ spec:
           mountPath: /cache
       containers:
       - name: immich-ml
-        image: ghcr.io/immich-app/immich-machine-learning:v3.4.3@sha256:a8a8c972335745250e80b45d4bbaa5f011c3d66f17729f4ecb0ce9147d07525d
+        image: ghcr.io/immich-app/immich-machine-learning:v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
         securityContext:
           runAsNonRoot: true
           runAsUser: 65534
@@ -419,6 +425,10 @@ spec:
           value: /cache/huggingface
         - name: XDG_CACHE_HOME
           value: /cache/xdg
+        # v4 defaults to the v2 model exports, whose CLIP embeddings differ from the
+        # stored ones (immich-app/immich#33286). Switching needs a full re-index.
+        - name: MACHINE_LEARNING_MODEL_REVISION
+          value: main
         resources:
           requests:
             cpu: 250m
