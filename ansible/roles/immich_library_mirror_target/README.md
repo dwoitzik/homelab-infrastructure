@@ -25,8 +25,8 @@ The SSH key itself is authorized by `immich_library_backup`, which owns it, with
 | `immich_library_mirror_target_root`           | `/mnt/ssd/immich-library` |
 | `immich_library_mirror_target_retention_days` | `30`                      |
 
-Keep `immich_library_backup_target_user`, `immich_library_backup_target_root` and
-`immich_library_backup_retention_days` in `immich_library_backup` in step with these.
+Keep `immich_library_backup_target_user` and `immich_library_backup_target_root` in
+`immich_library_backup` in step with these.
 
 ## Deploy
 

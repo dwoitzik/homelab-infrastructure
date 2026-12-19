@@ -42,8 +42,8 @@ Pruning old snapshots is done on the Pi by `immich_library_mirror_target`.
 | `immich_library_backup_target_root`           | `/mnt/ssd/immich-library`             |
 | `immich_library_backup_excludes`              | `/thumbs/`, `/encoded-video/`         |
 
-`immich_library_backup_retention_days` is defined here but pruning uses
-`immich_library_mirror_target_retention_days` on the Pi.
+Retention of the snapshots on the Pi is `immich_library_mirror_target_retention_days`
+(`immich_library_mirror_target`).
 
 ## Deploy
 

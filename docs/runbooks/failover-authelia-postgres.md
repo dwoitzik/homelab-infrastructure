@@ -16,9 +16,9 @@ logs in again), an accepted cost.
 
 | Piece            | Where                                                                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Primary          | CNPG `postgres-authelia` (namespace `database`), PostgreSQL 17.2, x86_64                                                                 |
-| Standby          | `rpi-srv-02` (10.0.20.3), Debian `postgresql-17` (17.x), aarch64, unit `postgres-authelia-standby`                                       |
-| PGDATA           | `/mnt/ssd/postgres-authelia-standby/17/main` (USB SSD, never the SD card)                                                                |
+| Primary          | CNPG `postgres-authelia` (namespace `database`), PostgreSQL 19.0, x86_64                                                                 |
+| Standby          | `rpi-srv-02` (10.0.20.3), `postgresql-19` from PGDG (19.x), aarch64, unit `postgres-authelia-standby`                                    |
+| PGDATA           | `/mnt/ssd/postgres-authelia-standby/19/main` (USB SSD, never the SD card)                                                                |
 | Replication path | standby -> `postgres-authelia-standby-replication` LoadBalancer `10.0.20.203:5432`, TLS, user `rpi02_replica`, slot `rpi02_standby_slot` |
 | Standby settings | `override.conf` and `pg_hba.conf` in PGDATA, both managed by `ansible/roles/postgres_authelia_standby`                                   |
 | Alert            | `AutheliaPostgresStandbyNotStreaming` (critical, Discord): slot inactive, more than 1 GiB behind, or missing, for 30 min                 |

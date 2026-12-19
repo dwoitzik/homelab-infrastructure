@@ -139,8 +139,8 @@ The server container, its repo config and its ingress were removed on 2026-11-05
 What is left of Atlantis on purpose:
 
 - `ct-srv-atlantis-01` (CT204) keeps its name and IP; it runs the self-hosted runner.
-- `ansible/roles/atlantis` builds the terraform toolbox image (`atlantis-custom`,
-  Atlantis base image plus the Proxmox CA) and writes `/opt/atlantis/terraform-runner.env`
+- `ansible/roles/atlantis` builds the terraform toolbox image (`atlantis-custom:toolbox`,
+  originally the Atlantis base image, since #1687 `hashicorp/terraform` plus the Proxmox CA) and writes `/opt/atlantis/terraform-runner.env`
   for the plan/apply workflows.
 - The `vault_atlantis_*` Ansible Vault variables that feed that env file (Garage state
   backend keys, MikroTik password, Proxmox token secret, Cloudflare token; the Cloudflare
