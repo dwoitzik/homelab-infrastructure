@@ -558,8 +558,10 @@ read-only live check. Nothing here is fixed yet.
       included (PLATYPUS side channel, ADR-034 amendment): group-only udev rule.
       Done (#1606): the unprivileged LXCs, DMZ included, can no longer read it.
 - [ ] Router RouterBOOT firmware is 7.19.4 while RouterOS is 7.24.1
-- [ ] Terraform: the network state was written by 1.14.9, `atlantis_terraform_version`
-      and CI pin 1.10.5
+- [x] Terraform: the network state was written by 1.14.9, `atlantis_terraform_version`
+      and CI pin 1.10.5. The toolbox is now built from `hashicorp/terraform` (1.17.3),
+      CI pins the same version, and `scripts/check-terraform-version.sh` fails CI when
+      they differ
 - [ ] `vm.tf`: live `scsi0` on k3s-11 has `mbps_wr=150/200`, the code says 50/75
       (`disk` is in `ignore_changes`)
 - [ ] Immich rate limit keys on `Cf-Connecting-Ip`; LAN requests carry no such header

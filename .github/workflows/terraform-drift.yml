@@ -42,7 +42,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -e HOME=/tmp \
             --entrypoint sh \
-            atlantis-custom:v0.46.0 \
+            atlantis-custom:toolbox \
             -c "terraform init -input=false -no-color && terraform plan -input=false -no-color -detailed-exitcode" \
             > "$out" 2>&1
           rc=$?
@@ -95,7 +95,7 @@ jobs:
             --user "$(id -u):$(id -g)" \
             -e HOME=/tmp \
             --entrypoint sh \
-            atlantis-custom:v0.46.0 \
+            atlantis-custom:toolbox \
             -c "terraform init -input=false -no-color >&2 && terraform state pull" \
             | python3 scripts/check-routeros-unmanaged-rules.py \
                 --env-file /opt/atlantis/terraform-runner.env

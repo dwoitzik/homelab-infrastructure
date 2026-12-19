@@ -494,6 +494,23 @@
       "labels": [
         "routeros-provider"
       ]
+    },
+    {
+      "description": "Terraform CLI: the CI pins (.github/workflows/ci.yml) and the plan/apply toolbox base image (ansible/roles/atlantis/files/Dockerfile) move in one PR; scripts/check-terraform-version.sh fails CI when they differ. The toolbox writes the state, so minors and majors wait for a reviewed merge and an Ansible run of the atlantis role.",
+      "matchPackageNames": [
+        "hashicorp/terraform"
+      ],
+      "groupName": "terraform"
+    },
+    {
+      "matchPackageNames": [
+        "hashicorp/terraform"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "automerge": false
     }
   ],
   "hostRules": [

@@ -128,7 +128,7 @@ jobs:
               --user "$(id -u):$(id -g)" \
               -e HOME=/tmp \
               --entrypoint sh \
-              atlantis-custom:v0.46.0 \
+              atlantis-custom:toolbox \
               -c "terraform init -input=false -no-color && terraform apply -input=false -auto-approve -no-color" \
               2>&1 | tee "$out"
             rc=$?

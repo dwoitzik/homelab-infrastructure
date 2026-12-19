@@ -42,7 +42,7 @@
 
 # SEC-007: the toolbox image adds Proxmox's self-signed cluster CA to the
 # trust store so terraform/stacks/proxmox runs with insecure = false. Rebuilt
-# only when the Dockerfile, the CA or the base image reference changes.
+# only when the Dockerfile (which pins the base image) or the CA changes.
 - name: Copy Dockerfile and Proxmox CA cert for the toolbox image
   ansible.builtin.copy:
     src: "{{ item }}"
@@ -53,23 +53,19 @@
     - pve-root-ca.crt
   register: atlantis_build_files
 
-- name: Record the base image the toolbox is built from
-  ansible.builtin.copy:
-    content: "{{ atlantis_image }}\n"
-    dest: "{{ atlantis_base_dir }}/build/base-image"
-    mode: '0644'
-  register: atlantis_base_image_ref
+- name: Remove the old base image record
+  ansible.builtin.file:
+    path: "{{ atlantis_base_dir }}/build/base-image"
+    state: absent
 
 - name: Build the terraform toolbox image with trusted Proxmox CA
   community.docker.docker_image:
     name: atlantis-custom
     tag: "{{ atlantis_image_tag }}"
     source: build
-    force_source: "{{ atlantis_build_files.changed or atlantis_base_image_ref.changed }}"
+    force_source: "{{ atlantis_build_files.changed }}"
     build:
       path: "{{ atlantis_base_dir }}/build"
-      args:
-        BASE_IMAGE: "{{ atlantis_image }}"
       pull: true
 
 # The workflows only `docker run --rm` the toolbox, so it never has a container
@@ -87,7 +83,7 @@
     dest: "{{ docker_image_prune_keep_dir }}/atlantis.list"
     content: |
       atlantis-custom:{{ atlantis_image_tag }}
-      {{ atlantis_image }}
+      {{ (lookup('ansible.builtin.file', 'Dockerfile').splitlines() | select('match', 'FROM ') | first).split()[1] }}
     owner: root
     group: root
     mode: '0644'
