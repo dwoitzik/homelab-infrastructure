@@ -376,3 +376,13 @@ IP". MetalLB in L2 mode only answers ARP for the address; it does not filter tra
 `KUBE-PROXY-FIREWALL` rule that drops traffic "not accepted by" it. The three layers are
 therefore `pg_hba`, the kube-proxy source-range filter and the NetworkPolicy `ipBlock`;
 the restriction itself is unchanged.
+
+## Status update: PostgreSQL 19
+
+The primary moved from 17 to 19 with CNPG's in-place `pg_upgrade`. Debian 13 ships
+only `postgresql-17`, so the role now adds the PGDG repository (signing key pinned by
+checksum, its origin added to unattended-upgrades) and installs the server of
+`postgres_authelia_standby_pg_version`. The data directory is per major, so a major
+change reseeds into a fresh directory and leaves the old one as a copy of the last
+pre-upgrade state. The runbook's "After a major upgrade of the primary" section has
+the order.

@@ -153,7 +153,7 @@ lost, or after the SSD was replaced.
 ```bash
 # on rpi-srv-02
 sudo systemctl stop postgres-authelia-standby
-sudo rm -rf /mnt/ssd/postgres-authelia-standby/17/main
+sudo rm -rf /mnt/ssd/postgres-authelia-standby/<major>/main
 
 # on the primary, only if the slot still exists
 kubectl -n database exec postgres-authelia-1 -c postgres -- psql -U postgres -c \
@@ -165,6 +165,20 @@ cd ansible && ansible-playbook postgres-authelia-standby.yml
 
 The role reseeds with `pg_basebackup` (about 600 MB), recreates the slot
 and starts streaming. Verify with step 0.
+
+## After a major upgrade of the primary
+
+pg_upgrade gives the primary a new system ID and drops the physical slot, so the
+standby stops streaming ("database system identifier differs"). Until it is
+reseeded it holds the primary's last pre-upgrade state, which makes it the
+fastest rollback if the upgraded primary misbehaves: promote it as above.
+
+Once the primary is verified on the new major, set
+`postgres_authelia_standby_pg_version` to that major and run the playbook. The
+data directory is per major (`/mnt/ssd/postgres-authelia-standby/<major>/main`),
+so the role installs the new server from PGDG, seeds an empty directory with a
+new slot and moves the unit to it; the old directory is left in place. Remove
+it once the new standby streams and the old state is no longer wanted.
 
 ## Taking the standby away for good
 
