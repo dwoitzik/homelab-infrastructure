@@ -31,6 +31,10 @@ need a manual merge, one minor per PR. The next eligible night does the rollout.
 
 ## After a failed upgrade
 
+Every `qm guest exec` is retried up to five times, 15 s apart, when the guest agent
+does not answer its ping: in that case the command never started. A failing command
+or check is not retried.
+
 A rollback keeps the snapshots `auto-k3s-<version>` (`-drill` suffix for drills) on
 VMs 211, 212 and 213 for inspection. While a snapshot with that name exists on any of
 them, every run skips that version with a "k3s upgrade skipped" notification and exits
