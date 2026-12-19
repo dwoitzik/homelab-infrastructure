@@ -16,3 +16,9 @@ k3s_node_tuning_eviction_hard: 1Gi
 k3s_node_tuning_eviction_soft: 1536Mi
 # k3s's default disk thresholds, still in force on the agents.
 k3s_node_tuning_eviction_hard_disk: "imagefs.available<5%,nodefs.available<5%"
+
+# Kubelet image garbage collection, as percent of the node disk (kubelet default
+# 85/80). The node disks are thin volumes that together exceed the pool, so
+# unused images are removed long before a node disk fills.
+k3s_node_tuning_image_gc_high: 50
+k3s_node_tuning_image_gc_low: 40

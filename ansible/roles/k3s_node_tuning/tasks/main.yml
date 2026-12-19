@@ -201,6 +201,26 @@
         - "eviction-soft-grace-period=memory.available=1m"
   when: k3s_node_tuning_state_db.stat.exists
 
+- name: Create the k3s config drop-in directory
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/config.yaml.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+# Takes effect at the next k3s restart, like the eviction thresholds.
+- name: Set kubelet image garbage collection thresholds
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/config.yaml.d/51-kubelet-image-gc.yaml
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      kubelet-arg+:
+        - "image-gc-high-threshold={{ k3s_node_tuning_image_gc_high }}"
+        - "image-gc-low-threshold={{ k3s_node_tuning_image_gc_low }}"
+
 - name: Install sqlite3
   ansible.builtin.apt:
     name: sqlite3
