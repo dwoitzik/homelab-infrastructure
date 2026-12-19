@@ -151,6 +151,17 @@ repos:
         files: (^|/)\.gitignore$
         pass_filenames: false
 
+      - id: gitguardian-hash-ignores
+        name: GitGuardian ignores for Authelia hashes
+        description: >-
+          Every argon2 client hash in the Authelia config needs an exact-match
+          ignore in .gitguardian.yaml, in the same commit (see
+          scripts/check-gitguardian-hash-ignores.py).
+        entry: python3 scripts/check-gitguardian-hash-ignores.py
+        language: system
+        files: ^(kubernetes/apps/authelia/configmap\.yml|\.gitguardian\.yaml)$
+        pass_filenames: false
+
       - id: comment-narration-guard
         name: Comment narration guard
         description: >-

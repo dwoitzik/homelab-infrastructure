@@ -296,6 +296,8 @@ jobs:
       # Plan/apply run the toolbox image; validating with another version hides breakage.
       - name: Terraform in CI equals the plan/apply toolbox
         run: scripts/check-terraform-version.sh
+      - name: Every Authelia client hash has a GitGuardian ignore
+        run: python3 scripts/check-gitguardian-hash-ignores.py
 
   configmap-scripts:
     name: ConfigMap shell scripts

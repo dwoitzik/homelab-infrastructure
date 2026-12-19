@@ -20,10 +20,23 @@ secret:
     # storing them this way, same as a password hash. GitGuardian's
     # Generic High Entropy Secret detector can't distinguish a hash from
     # a live credential. Each client rotation needs its own new entry
-    # here (exact-match, not pattern-based) -- a minor recurring cost,
+    # here (exact-match, not pattern-based; the gitguardian-hash-ignores
+    # pre-commit hook enforces it) -- a minor recurring cost,
     # not worth broadening to a detector-wide ignore that would also
     # blind this the same check to a real accidentally-committed secret.
     - name: authelia proxmox OIDC client_secret (argon2id hash)
       match: $argon2id$v=19$m=65536,t=3,p=4$FEGdeGGmXuJmYdBfdr8ITQ$1s8+Vk67uAKpTc/RMVTV/JdEuvDmuweTZxWBXUqmyTQ
     - name: authelia gitea OIDC client_secret (argon2id hash)
       match: $argon2id$v=19$m=65536,t=3,p=4$C9x+MD02shI9xU4MNNi4/A$wx/4aV+x8Zb6v2jdEsWgl8AljEK1pIeOns4cBSrA0Ms
+    - name: authelia pbs OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$5nnxOpLrnPQKL0LZE/715w$l1MyS99/37M3P54Hu+lAXmDIkVBk1c1KFB/5sSBuzz0
+    - name: authelia argocd OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$h560J807tdnz0wMCEopuhQ$mxnLZ9k0y1LD0LIQApMrR1eqMBC9BBU50btUL8RkYIU
+    - name: authelia grafana OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$NBDGQppif1DH4R9JT2NBLA$d4dUnqOnMPH2PqaympkpxMIZ503yn9FBTAE/xilR2d8
+    - name: authelia headscale OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$4SL81I6B3rAJT/YAqQoNxQ$fe0Cco+vMQ4lKnyEATtg3xkuvuoI9R7Sp04qooQacJA
+    - name: authelia nextcloud OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$Wzn1HOsVqYBer35S+mI+3A$V6+ig73ataFSHXC8F+Qq81x3EgH52lyqSVGN+4phI0o
+    - name: authelia jellyfin OIDC client_secret (argon2id hash)
+      match: $argon2id$v=19$m=65536,t=3,p=4$iWMdjMq6pfzZdWSiYW4m4g$WIIhLxLonkcYmidtrRAn0W5Zp7tFE9ciYmU1cMLnQZU
