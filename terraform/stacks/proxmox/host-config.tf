@@ -63,3 +63,12 @@
 resource "proxmox_cluster_options" "datacenter" {
   keyboard = "de"
 }
+
+# Every LXC without its own search domain inherits this one. With woitzik.dev, a
+# failed external lookup was retried under it and AdGuard's *.woitzik.dev rewrite
+# answered with Traefik's IP. home.arpa never resolves.
+resource "proxmox_virtual_environment_dns" "pve_mgmt_01" {
+  node_name = local.target_node
+  domain    = "home.arpa"
+  servers   = ["10.0.20.5"]
+}
