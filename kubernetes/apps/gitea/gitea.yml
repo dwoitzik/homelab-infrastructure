@@ -74,8 +74,28 @@ spec:
                 secretKeyRef:
                   name: gitea-secrets
                   key: internal-token
-            - name: GITEA__service__DISABLE_REGISTRATION
+            - name: GITEA__security__INSTALL_LOCK
               value: "true"
+            # Accounts come only from the Authelia OIDC source (created with
+            # `gitea admin auth add-oauth`, see README); local sign-up stays off.
+            - name: GITEA__service__DISABLE_REGISTRATION
+              value: "false"
+            - name: GITEA__service__ALLOW_ONLY_EXTERNAL_REGISTRATION
+              value: "true"
+            - name: GITEA__service__SHOW_REGISTRATION_BUTTON
+              value: "false"
+            - name: GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION
+              value: "true"
+            - name: GITEA__oauth2_client__USERNAME
+              value: preferred_username
+            - name: GITEA__oauth2_client__ACCOUNT_LINKING
+              value: auto
+            - name: GITEA__openid__ENABLE_OPENID_SIGNIN
+              value: "false"
+            - name: GITEA__openid__ENABLE_OPENID_SIGNUP
+              value: "false"
+            - name: GITEA__repository__DEFAULT_PRIVATE
+              value: private
             - name: GITEA__service__REQUIRE_SIGNIN_VIEW
               value: "true"
             - name: GITEA__admin__DEFAULT_EMAIL_NOTIFICATIONS

@@ -525,3 +525,28 @@ spec:
       ports:
         - protocol: TCP
           port: 49000
+---
+# Gitea fetches Authelia's OIDC discovery document and tokens server-side;
+# auth.woitzik.dev resolves to Traefik inside the 10.0.0.0/8 carve-out.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-gitea-authelia
+  namespace: apps
+spec:
+  podSelector:
+    matchLabels:
+      app: gitea
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8443
