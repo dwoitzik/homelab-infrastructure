@@ -141,6 +141,10 @@ or 120 % used) pages.
 - [x] Application majors (Jellyfin, Immich, Headscale) kept current by Renovate (Renovate
       auto-merge was stalled since 2026-11-15 by a wrong git author; Immich server and ML
       kept in lockstep by CI). Jellyfin 12 waits for an SSO plugin build
+- [ ] PostgreSQL 19 (released 2026-11-19): CNPG clusters 17 to 19 in place, one PR per
+      cluster, pg-dump client first (#1585). Nextcloud and Paperless stay on 18 and
+      Rybbit on 17, the majors their upstreams support or ship; Renovate holds those on
+      the Dependency Dashboard. Revisit Nextcloud with Nextcloud 36, which lists 19.
 
 ### Reliability
 

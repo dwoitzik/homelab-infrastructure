@@ -45,7 +45,10 @@ upstream's 26.3 LTS line. Nothing converges on the LXC, so after merging:
    path needs adding to `rybbit-final`, ADR-074).
 
 A Postgres major needs a dump and restore (`pg_dumpall -U rybbit`), not just
-a new tag.
+a new tag: from 18 on the official image refuses to start on the
+`/var/lib/postgresql/data` volume this stack uses. Postgres stays on the major
+upstream's compose file ships (17); Renovate holds Postgres majors here on the
+Dependency Dashboard until approved.
 
 The template must stay valid YAML for Renovate to parse it: quote any value
 that starts with `{{`.
