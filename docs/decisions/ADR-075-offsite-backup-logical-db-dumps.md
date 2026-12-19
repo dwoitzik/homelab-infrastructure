@@ -86,3 +86,13 @@ measured value after the first run is recorded in `kubernetes/system/velero/READ
   missing offsite or copied raw again.
 - The old raw blobs leave R2 only after the backups that reference them expire and kopia
   full maintenance has run twice, so usage drops over the following days, not at once.
+
+## Status update: client 19
+
+The dump client moved to `postgres:19.0-alpine` ahead of the CNPG clusters' 17 to 19
+upgrade: pg_dump 18 refuses to dump a 19 server, so the client has to lead. Before the
+switch, last night's archives of all eight databases were loaded into scratch 16
+(immich image with vchord), 17 and 18 servers, dumped again with pg_dump 19 and loaded
+back through the restore path of `pg-dump.sh` into a fresh database on the same major;
+per-table row counts matched for every database. The `transaction_timeout` filter still
+covers the 16 server. pg_restore 19 also reads the older archives made by client 18.
