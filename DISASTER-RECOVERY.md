@@ -260,7 +260,7 @@ when only R2 is left.
 
 3. Stop the application that writes to the database (scale its Deployment to 0).
 4. Load the dump from the `pg-dump` pod, which has the client version the archives need
-   (pg_restore 18) and every database's credentials in its environment. The names are
+   (pg_restore 19) and every database's credentials in its environment. The names are
    the `DUMP_TARGETS` entries (`AUTHELIA FIREFLY N8N SCANOPY SYNAPSE` in `database`,
    `IMMICH PAPERLESS NEXTCLOUD` in `apps`):
 
