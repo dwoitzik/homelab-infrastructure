@@ -50,10 +50,11 @@ if [ ! -e "$state/vm-created" ]; then
     else git clone -q {{ oci_capacity_claim_repo_url }} $repo_ct; fi" || fail "repo update in CT $ct"
   tf init -input=false -no-color > "$state/init.log" 2>&1 || fail "terraform init (see $state/init.log)"
 
-  if tf state list 2>/dev/null | grep -qx 'oci_core_instance.oci_fra_01'; then
+  # Capacity runs out per AD, so every attempt tries the next one, unless the
+  # instance or the data volume already pins the AD (the default index).
+  if tf state list 2>/dev/null | grep -qxE 'oci_core_(instance\.oci_fra_01|volume\.data)'; then
     ad_args=()
   else
-    # Capacity runs out per AD; every attempt tries the next one.
     ad_args=(-var "availability_domain_index=$(( $(date +%s) / 600 % {{ oci_capacity_claim_ad_count }} ))")
   fi
   tf plan -input=false -no-color -lock-timeout=5m "${ad_args[@]}" -out=/w/.claim.tfplan \
