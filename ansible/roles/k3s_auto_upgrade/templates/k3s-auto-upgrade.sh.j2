@@ -232,7 +232,7 @@ rollback() {
     exit 0
   fi
   if health "$current" >/dev/null; then
-    notify "k3s upgrade rolled back" "warning" "Upgrade to $target failed ($1). All k3s VMs are back on $current and healthy. Snapshots $snap kept for inspection; $target is not retried until they are deleted."
+    notify "k3s upgrade rolled back" "warning" "Upgrade to $target failed ($1). All k3s VMs are back on $current and healthy. Snapshots $snap kept for inspection; $target is not retried until they are deleted. Reseed the Authelia Postgres standby on rpi-srv-02 (docs/runbooks/failover-authelia-postgres.md)."
   else
     notify "k3s upgrade rollback NEEDS ATTENTION" "rotating_light" "Upgrade to $target failed ($1) and the cluster is not healthy after rolling back to $current. Snapshots: $snap (kept; $target is not retried until they are deleted). Log: $LOG on the Proxmox host."
   fi
