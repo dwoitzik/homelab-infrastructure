@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Creates oci-fra-01 from main once A1 capacity exists, then runs its first
+# Ansible play (ADR-091). Applies create-only plans; anything else stops the run.
+set -uo pipefail
+exec 9>/run/oci-capacity-claim.lock
+flock -n 9 || exit 0
+
+state="{{ oci_capacity_claim_state_dir }}"
+prom="{{ oci_capacity_claim_textfile_dir }}/oci_capacity_claim.prom"
+key="{{ oci_capacity_claim_ansible_key }}"
+jump="{{ oci_capacity_claim_jump_host }}"
+repo_ct="{{ oci_capacity_claim_dir }}/repo"
+repo_host="{{ oci_capacity_claim_dir }}/ansible-repo"
+
+log() { echo "[oci-capacity-claim] $*"; }
+fail() { log "FAILED: $*"; exit 1; }
+notify() {
+  curl -fsS -m 15 -H "Title: $1" -H "Tags: $2" -d "$3" \
+    "https://ntfy.sh/$(cat "{{ oci_capacity_claim_ntfy_topic_file }}")" > /dev/null || true
+}
+metrics() {
+  local tmp="$prom.$$"
+  {
+    echo "# HELP oci_capacity_claim_last_run_timestamp_seconds When the claim last finished without an error."
+    echo "# TYPE oci_capacity_claim_last_run_timestamp_seconds gauge"
+    echo "oci_capacity_claim_last_run_timestamp_seconds $(date +%s)"
+    echo "# HELP oci_capacity_claim_done 1 once the VM exists and its first Ansible play passed."
+    echo "# TYPE oci_capacity_claim_done gauge"
+    echo "oci_capacity_claim_done $1"
+  } > "$tmp" && mv "$tmp" "$prom"
+}
+jump_ssh() { ssh -q -o BatchMode=yes -o ConnectTimeout=15 -i "$key" "$jump" "$@"; }
+
+[ -e "$state/done" ] && { metrics 1; exit 0; }
+
+ct=$(pct list | awk -v h="{{ oci_capacity_claim_runner_hostname }}" '$NF == h {print $1}')
+[ -n "$ct" ] || fail "runner CT {{ oci_capacity_claim_runner_hostname }} not found"
+in_ct() { pct exec "$ct" -- "$@"; }
+# The plan file holds every variable, the OCI key included: it stays in the CT, root-only.
+tf() {
+  in_ct docker run --rm --user 0:0 -v "$repo_ct:/w" -w /w/terraform/stacks/oracle \
+    --env-file "{{ oci_capacity_claim_runner_env_file }}" -e HOME=/tmp \
+    --entrypoint terraform "{{ oci_capacity_claim_toolbox_image }}" "$@"
+}
+
+# ---- 1. VM ------------------------------------------------------------------
+if [ ! -e "$state/vm-created" ]; then
+  in_ct sh -c "umask 077; mkdir -p {{ oci_capacity_claim_dir }} && chmod 700 {{ oci_capacity_claim_dir }}
+    if [ -d $repo_ct/.git ]; then git -C $repo_ct fetch -q origin main && git -C $repo_ct reset -q --hard origin/main
+    else git clone -q {{ oci_capacity_claim_repo_url }} $repo_ct; fi" || fail "repo update in CT $ct"
+  tf init -input=false -no-color > "$state/init.log" 2>&1 || fail "terraform init (see $state/init.log)"
+
+  if tf state list 2>/dev/null | grep -qx 'oci_core_instance.oci_fra_01'; then
+    ad_args=()
+  else
+    # Capacity runs out per AD; every attempt tries the next one.
+    ad_args=(-var "availability_domain_index=$(( $(date +%s) / 600 % {{ oci_capacity_claim_ad_count }} ))")
+  fi
+  tf plan -input=false -no-color -lock-timeout=5m "${ad_args[@]}" -out=/w/.claim.tfplan \
+    > "$state/plan.log" 2>&1 || fail "terraform plan (see $state/plan.log)"
+  verdict=$(tf show -json /w/.claim.tfplan | python3 -c '
+import json, sys
+plan = json.load(sys.stdin)
+bad, creates = [], []
+for rc in plan.get("resource_changes", []):
+    actions = rc["change"]["actions"]
+    if actions in (["no-op"], ["read"]):
+        continue
+    (creates if actions == ["create"] else bad).append(rc["address"] + " " + "/".join(actions))
+print("BAD " + "; ".join(bad) if bad else "CREATE %d" % len(creates))
+') || fail "reading the plan"
+  case "$verdict" in
+    BAD*) in_ct rm -f "$repo_ct/.claim.tfplan"; fail "plan would not only create: ${verdict#BAD }" ;;
+    "CREATE 0") log "nothing to create" ;;
+    CREATE*)
+      log "applying: ${verdict#CREATE } to create ${ad_args[*]}"
+      tf apply -input=false -no-color -lock-timeout=5m /w/.claim.tfplan > "$state/apply.log" 2>&1
+      rc=$?
+      in_ct rm -f "$repo_ct/.claim.tfplan"
+      if [ "$rc" != 0 ]; then
+        if grep -qiE 'out of (host )?capacity|OutOfHostCapacity' "$state/apply.log"; then
+          log "no A1 capacity ${ad_args[*]}"
+          metrics 0
+          exit 0
+        fi
+        fail "terraform apply (see $state/apply.log)"
+      fi
+      ;;
+  esac
+  in_ct rm -f "$repo_ct/.claim.tfplan"
+  tf state list 2>/dev/null | grep -qx 'oci_core_instance.oci_fra_01' || fail "instance not in state after apply"
+  date +%s > "$state/vm-created"
+  log "oci-fra-01 created"
+fi
+
+# ---- 2. Tailnet -------------------------------------------------------------
+ip=$(jump_ssh tailscale ip -4 oci-fra-01 2>/dev/null | head -1)
+if [ -z "$ip" ]; then
+  age=$(( $(date +%s) - $(cat "$state/vm-created") ))
+  [ "$age" -gt 3600 ] && fail "oci-fra-01 has not joined the tailnet $(( age / 60 )) min after creation"
+  log "waiting for oci-fra-01 to join the tailnet"
+  metrics 0
+  exit 0
+fi
+
+# ---- 3. First Ansible play --------------------------------------------------
+if [ -d "$repo_host/.git" ]; then
+  git -C "$repo_host" fetch -q origin main && git -C "$repo_host" reset -q --hard origin/main || fail "repo update"
+else
+  git clone -q "{{ oci_capacity_claim_repo_url }}" "$repo_host" || fail "repo clone"
+fi
+inv="$state/inventory-cloud.ini"
+printf '[cloud_nodes]\noci-fra-01 ansible_host=%s\n' "$ip" > "$inv"
+export PATH="{{ oci_capacity_claim_ansible_venv }}/bin:$PATH"
+export ANSIBLE_COLLECTIONS_PATH="{{ oci_capacity_claim_ansible_collections }}"
+export ANSIBLE_VAULT_PASSWORD_FILE="{{ oci_capacity_claim_vault_pass_file }}"
+export ANSIBLE_NOCOLOR=1
+# The new VM's host key is not known yet; it is reached only through the tailnet.
+export ANSIBLE_HOST_KEY_CHECKING=False
+cd "$repo_host/ansible" || fail "no ansible directory"
+ansible-playbook -i inventory.ini -i "$inv" site.yml \
+  --limit "oci-fra-01,rpi-srv-02" --tags "oci_restic_target,immich_offsite_backup" \
+  -e "ansible_ssh_private_key_file=$key" > "$state/ansible.log" 2>&1 \
+  || fail "first Ansible play (see $state/ansible.log)"
+jump_ssh sudo systemctl start --no-block immich-offsite-backup.service || log "could not start the first offsite backup; the 03:30 timer runs it"
+
+touch "$state/done"
+metrics 1
+systemctl disable --now oci-capacity-claim.timer
+notify "Oracle VM bereit" "white_check_mark" "oci-fra-01 läuft (Tailnet $ip), Restic-Ziel und Offsite-Backup sind eingerichtet, erster Lauf gestartet. Noch offen: oci-fra-01 ansible_host=$ip unter [cloud_nodes] in ansible/inventory.ini."
+log "done"

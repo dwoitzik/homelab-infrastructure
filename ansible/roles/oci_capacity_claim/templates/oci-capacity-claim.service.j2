@@ -1,0 +1,9 @@
+[Unit]
+Description=Try to create the Oracle Always Free VM until A1 capacity is available (ADR-091)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/oci-capacity-claim
+TimeoutStartSec=55min

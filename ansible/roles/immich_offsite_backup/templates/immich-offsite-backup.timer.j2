@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily offsite push of the Immich library
+
+[Timer]
+OnCalendar={{ immich_offsite_backup_schedule }}
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

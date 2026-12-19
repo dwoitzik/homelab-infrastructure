@@ -1,0 +1,8 @@
+---
+ansible_user: ubuntu
+# No LAN path to the cloud VM: jump through rpi-srv-02, which is on the tailnet.
+ansible_ssh_common_args: >-
+  -o ProxyCommand="ssh -W %h:%p -q -o BatchMode=yes
+  -i {{ ansible_ssh_private_key_file | default('~/.ssh/homelab-infrastructure') }} dw@10.0.20.3"
+# Connections arrive from rpi-srv-02's tailnet address.
+ansible_drift_check_from: "100.64.0.5"
