@@ -5,6 +5,10 @@ metadata:
   namespace: apps
 spec:
   replicas: 1
+  # An old pod must not serve or consume against a schema the new one has
+  # just migrated; a rolling update overlaps them.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: paperless
