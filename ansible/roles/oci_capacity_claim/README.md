@@ -14,9 +14,9 @@ retries the launch every ten minutes instead.
 1. Updates a checkout of `main` inside the Actions runner CT (`ct-srv-atlantis-01`) and
    runs `terraform plan` for `terraform/stacks/oracle` with the plan/apply toolbox image
    and the runner's env file. While neither the VM nor its data volume exists, each
-   attempt uses the next availability domain; an existing volume pins the AD in
-   `availability_domain_index` (the volume left from the first manual launch attempts is
-   in AD-1, the default).
+   attempt uses the next availability domain. The data volume is created only after the
+   instance, so a failed launch leaves nothing behind; if a volume does exist, its AD is
+   kept (`availability_domain_index`).
 2. Applies the plan only if every resource change is a create. A plan that would update,
    replace or destroy anything stops the run with an error. "Out of host capacity" ends
    the run quietly; the next tick tries again.
