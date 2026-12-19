@@ -19,6 +19,10 @@ Goes through Authelia via the `Remote-User` header, not its own login.
 PVCs use the `nfs-client` StorageClass (`ct-srv-nfs-01`). Data, media, and the database
 each get their own volume so a DB write doesn't get blocked behind a large media write.
 
+Postgres (`paperless-db-data-pg18`) is a plain `postgres` image. Its major follows
+Paperless upstream and moves only by dump and restore, see "Postgres major upgrades" in
+`kubernetes/apps/nextcloud/README.md`.
+
 ### The beat schedule database is not on NFS
 
 `data/celerybeat-schedule.db` is a symlink into a node-local `emptyDir`

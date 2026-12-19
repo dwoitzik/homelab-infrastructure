@@ -439,6 +439,21 @@
       "automerge": false
     },
     {
+      "description": "Postgres majors of the app-bundled plain-image databases (Nextcloud, Paperless, Rybbit) wait for approval on the Dependency Dashboard instead of opening a PR. The official image never upgrades a data directory: from 18 on it initialises an empty one next to the old (Nextcloud, Paperless mount /var/lib/postgresql) or refuses to start on the old /var/lib/postgresql/data mount (Rybbit), so a merged bump means an empty database or an outage. The major follows what the app supports upstream and is done by dump and restore in a maintenance window (kubernetes/apps/nextcloud/README.md). Listed after the stateful/critical rule so it overrides it.",
+      "matchFileNames": [
+        "kubernetes/apps/nextcloud/nextcloud.yml",
+        "kubernetes/apps/paperless/stack.yml",
+        "ansible/roles/rybbit/templates/docker-compose.yml.j2"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
+    {
       "description": "k3s: patch releases merge themselves after a week; minors come as one PR per step and need a manual merge.",
       "matchDepNames": [
         "k3s-io/k3s"

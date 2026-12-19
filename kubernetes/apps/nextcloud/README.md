@@ -11,6 +11,26 @@ own StatefulSet, not CNPG). A prior PG14→16→18 migration history exists in t
 manifest's own comments — old PVCs are kept declared-but-unused as a rollback path
 rather than deleted immediately after each migration.
 
+## Postgres major upgrades
+
+Nextcloud's and Paperless's databases are plain `postgres` images, not CNPG, and stay on
+the newest major their app supports upstream (Nextcloud 35: up to 18; Paperless's
+reference compose ships 18). Renovate holds these majors on the Dependency Dashboard
+until approved, because a plain image bump is not an upgrade: with the volume at
+`/var/lib/postgresql`, the new image initialises an empty `/var/lib/postgresql/<major>/docker`
+next to the old directory and the app comes up on an empty database.
+
+Procedure (dump and restore, old directory kept as the rollback):
+
+1. Turn off auto-sync on the ArgoCD Application, scale the app (and its CronJob) to 0.
+2. `pg_dump -Fc` from the old server, copy it off the cluster, check it with
+   `pg_restore --list`, note per-table row counts.
+3. Merge the image bump and apply only the Postgres StatefulSet; the new major starts
+   with an empty database and the role from `POSTGRES_USER`.
+4. `pg_restore --no-owner --role=<user> -d <db>` the dump, compare row counts, `ANALYZE`.
+5. Re-enable auto-sync, check the app. Rollback before step 5: old image, old directory.
+   Remove `/var/lib/postgresql/<old major>` once the new one has run for a week.
+
 ## Known gotchas
 
 - **First-ever boot is slow** (runs Nextcloud's own install/migration sequence before
