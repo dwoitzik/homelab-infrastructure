@@ -1,7 +1,7 @@
 # Gitea
 
 Self-hosted git hosting at `https://git.woitzik.dev` (behind Authelia, two factor). Its
-main job is a pull-mirror of every GitHub repository, so the code survives losing the
+main job is a pull mirror of the GitHub repositories, so the code survives losing the
 GitHub account.
 
 ## Why there's no data to restore
@@ -48,10 +48,11 @@ For a rotation use `gitea admin auth update-oauth --id <id> --secret ...`
 
 ## GitHub mirrors
 
-Every repository of the GitHub account is a pull mirror owned by the Authelia admin user
-(interval 8h, private). Add a new one in the UI under *New Migration > GitHub*, tick
-*This repository will be a mirror*. Private GitHub repositories need a GitHub token in
-that form; public ones do not.
+Every public, non-fork repository of the GitHub account is a pull mirror owned by the
+Authelia admin user (interval 8h, private in Gitea). Add a new one in the UI under
+*New Migration > GitHub* and tick *This repository will be a mirror*. Private GitHub
+repositories are not mirrored yet: they need a fine-grained GitHub token with read-only
+*Contents* access in that form, which Gitea then stores in its database.
 
 ## Git over HTTPS
 
