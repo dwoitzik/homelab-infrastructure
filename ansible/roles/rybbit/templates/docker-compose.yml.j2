@@ -1,7 +1,7 @@
 ---
 services:
   caddy:
-    image: caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
     container_name: caddy
     restart: unless-stopped
     ports:
@@ -16,7 +16,7 @@ services:
 
   clickhouse:
     container_name: clickhouse
-    image: clickhouse/clickhouse-server:26.3.77.6@sha256:87196df3ffd59b4dc2652951cca8f7e4ba11440e5a261964603bac49d6ddccdf
+    image: clickhouse/clickhouse-server:26.3.80.13@sha256:d7081fb8a7aac97313b678696f5b88eb3a7f598c7520297992ac2eced6726577
     volumes:
       - clickhouse-data:/var/lib/clickhouse
     configs:
@@ -44,7 +44,7 @@ services:
       - "127.0.0.1:8123:8123"
 
   postgres:
-    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
     container_name: postgres
     environment:
       - POSTGRES_USER=rybbit
@@ -63,7 +63,7 @@ services:
       - "127.0.0.1:5432:5432"
 
   redis:
-    image: redis:8.12.1-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
+    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
     container_name: redis
     ports:
       - "127.0.0.1:6379:6379"
