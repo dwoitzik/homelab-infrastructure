@@ -54,9 +54,10 @@
     },
     {
       "customType": "regex",
-      "description": "CloudNativePG Cluster imageName pins (kubernetes/system/postgres). The kubernetes manager only reads image: keys, so these PostgreSQL pins sat at 17.2 for ten minor releases without an update PR. Falls into the stateful/critical group (PR-only).",
+      "description": "CloudNativePG Cluster imageName pins (kubernetes/system/postgres, and the monthly restore test's throwaway Cluster, which must match postgres-firefly's major). The kubernetes manager only reads image: keys, so these PostgreSQL pins sat at 17.2 for ten minor releases without an update PR. Falls into the stateful/critical group (PR-only).",
       "managerFilePatterns": [
-        "/^kubernetes/system/postgres/cluster[^/]*\\.ya?ml$/"
+        "/^kubernetes/system/postgres/cluster[^/]*\\.ya?ml$/",
+        "/^kubernetes/system/velero/restore-test-postgres\\.ya?ml$/"
       ],
       "matchStrings": [
         "imageName:\\s*(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[0-9a-f]{64})"

@@ -116,7 +116,8 @@ data:
       namespace: cnpg-restore-test
     spec:
       instances: 1
-      imageName: ghcr.io/cloudnative-pg/postgresql:17.2
+      # Same major as postgres-firefly: a base backup restores only into its own major.
+      imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:9955fe9f9b675c4c4ac3891b96ea58a69dc7e029211c9d6a6cd1b2b68deb57c9
       storage:
         size: 2Gi
         storageClass: local-path
@@ -136,4 +137,4 @@ data:
             name: barman-cloud.cloudnative-pg.io
             parameters:
               barmanObjectName: postgres-firefly-source
-              serverName: postgres-firefly
+              serverName: postgres-firefly-pg19
