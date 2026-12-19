@@ -1,0 +1,97 @@
+# Nightly album sorting for the admin's library (trips, memes, documents);
+# see README.md "Album organizer" and images/immich-organizer.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: immich-organizer
+  namespace: apps
+automountServiceAccountToken: true
+---
+# Only its own state ConfigMap, which it creates on the first run.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: immich-organizer
+  namespace: apps
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [immich-organizer-state]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: immich-organizer
+  namespace: apps
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: immich-organizer
+subjects:
+  - kind: ServiceAccount
+    name: immich-organizer
+    namespace: apps
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: immich-organizer
+  namespace: apps
+spec:
+  # After vzdump (01:00 UTC), before the Velero backups (04:00 and 05:00 UTC).
+  schedule: "30 1 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app: immich-organizer
+        spec:
+          serviceAccountName: immich-organizer
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            runAsGroup: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: organizer
+              image: ghcr.io/dwoitzik/immich-organizer:1.0.0@sha256:7f73033f4231927b7971f8e8a179454cf8b5678bb25fda3fe607107e4391f01c
+              env:
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: IMMICH_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-secrets
+                      key: organizer-api-key
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: immich-secrets
+                      key: db-password
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi

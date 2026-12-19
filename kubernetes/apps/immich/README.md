@@ -31,6 +31,29 @@ postgres pod, `gunzip -c | psql -U immich -d immich`. Verified 2026-08-13: 24,66
 assets, 3 real users recovered this way — a genuine full recovery, not a fresh-empty
 deploy with photos but no history.
 
+## Album organizer
+
+`organizer.yml` runs `ghcr.io/dwoitzik/immich-organizer` (source in
+`images/immich-organizer`) every night at 01:30 UTC for the admin user's library. It
+creates albums and adds assets to them; it never removes, archives or deletes anything
+and skips locked and archived assets.
+
+- **Memes** and **Dokumente & Belege**: zero-shot CLIP classes compared with each
+  asset's smart-search embedding, plus OCR text and EXIF rules. Only indexed assets
+  are classified, so new uploads join after the smart-search job has run.
+- **Urlaub / Ausflug**: days with geotagged photos more than 100 km from home, merged
+  across short gaps. Home is the most common city, computed at run time. The album gets
+  the camera photos and videos of those days.
+- Assets it added once are kept in ConfigMap `immich-organizer-state`. Removing an
+  asset from an album is therefore permanent; deleting the ConfigMap makes the next
+  run add everything again.
+
+It reads the database with a read-only session as the `immich` user and writes through
+the API with the `organizer-api-key` from Vault `secret/immich` (an admin API key named
+`homelab-organizer`). Dry run: `kubectl -n apps create job --from=cronjob/immich-organizer
+organizer-test`, then set `DRY_RUN=true` on it, or run the script locally against
+port-forwards.
+
 ## Known gotchas
 
 - **The mobile app refuses to sync/upload while the server is older than the app.**
