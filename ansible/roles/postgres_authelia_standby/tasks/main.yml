@@ -13,8 +13,45 @@
     fail_msg: "{{ postgres_authelia_standby_ssd_mount }} is not mounted"
     quiet: true
 
+- name: Ensure the apt keyring directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the PGDG signing key
+  ansible.builtin.get_url:
+    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    dest: /etc/apt/keyrings/pgdg.asc
+    # Fingerprint B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8; pinned so --check stays quiet.
+    checksum: sha256:0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
+    mode: '0644'
+
+- name: Add the PGDG repository
+  ansible.builtin.deb822_repository:
+    name: pgdg
+    types: deb
+    uris: https://apt.postgresql.org/pub/repos/apt
+    suites: "{{ ansible_facts.distribution_release }}-pgdg"
+    components: main
+    signed_by: /etc/apt/keyrings/pgdg.asc
+    state: present
+
+# Minor releases of the standby's server come from PGDG, which the common
+# role's Origins-Pattern does not list.
+- name: Let unattended-upgrades cover the PGDG repository
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/51unattended-upgrades-pgdg
+    content: |
+      Unattended-Upgrade::Origins-Pattern:: "origin=apt.postgresql.org,codename=${distro_codename}-pgdg,label=PostgreSQL for Debian/Ubuntu repository";
+    owner: root
+    group: root
+    mode: '0644'
+
 # become_user to an unprivileged user needs setfacl for Ansible's temp files.
-- name: Install postgresql-17 and acl
+- name: Install PostgreSQL and acl
   ansible.builtin.apt:
     name:
       - acl

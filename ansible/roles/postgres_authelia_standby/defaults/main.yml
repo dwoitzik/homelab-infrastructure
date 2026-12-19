@@ -5,10 +5,11 @@
 # continuously in recovery mode, unlike the stopped-by-default docker-compose standbys.
 
 # Must match the primary's major version (cluster.yml imageName). Debian 13
-# ships 17 natively; a newer minor than the primary is fine for a standby.
-postgres_authelia_standby_pg_version: "17"
+# ships only 17, so newer majors come from the PGDG repository; a newer minor
+# than the primary is fine for a standby.
+postgres_authelia_standby_pg_version: "19"
 postgres_authelia_standby_ssd_mount: /mnt/ssd
-postgres_authelia_standby_data_dir: /mnt/ssd/postgres-authelia-standby/17/main
+postgres_authelia_standby_data_dir: "/mnt/ssd/postgres-authelia-standby/{{ postgres_authelia_standby_pg_version }}/main"
 
 # Pinned on the Service (standby-replication-service.yml) so it cannot move.
 postgres_authelia_standby_primary_host: 10.0.20.203
