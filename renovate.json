@@ -239,6 +239,13 @@
       "allowedVersions": "<9"
     },
     {
+      "description": "velero-plugin-for-aws follows the Velero server minor (compatibility matrix in the plugin README): 1.14.x pairs with Velero 1.18.x, which the velero Application pins in image.tag. 1.15.x is for Velero 1.19. Raise both together.",
+      "matchPackageNames": [
+        "velero/velero-plugin-for-aws"
+      ],
+      "allowedVersions": "/^v1\\.14\\./"
+    },
+    {
       "description": "CI Python (setup-python python-version in workflows) stays within what the pinned ansible-core supports as a controller. The Ansible job pins ansible-core <2.19, which supports Python up to 3.13; on 3.15 ansible-lint 26.4.0 fails at import (dataclasses._MISSING_TYPE is gone). Python minors auto-merge through the CI tooling rule, so the cap has to live here. Raise it together with the ansible-core pin in .github/workflows/ci.yml.",
       "matchManagers": [
         "github-actions"
