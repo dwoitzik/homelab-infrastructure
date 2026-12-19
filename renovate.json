@@ -291,6 +291,17 @@
       "platformAutomerge": true
     },
     {
+      "description": "Immich server and ML are released together and must run the same tag (image-lockstep CI job), so every update type, majors included, comes as one PR.",
+      "matchManagers": [
+        "kubernetes"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/immich-app/immich-server",
+        "ghcr.io/immich-app/immich-machine-learning"
+      ],
+      "groupName": "immich"
+    },
+    {
       "description": "Immich server + ML: MUST follow the mobile app releases. The store auto-updates the app, and an older server blocks mobile backup/sync (2026-09-05 outage: app 3.2.1 vs server 3.1.0). Unlike the generic stateful/critical rule below, minor+patch+digest auto-merge here so the server never lags the app; only major stays PR-only. platformAutomerge is off so Renovate merges only when every check is green, including the image-lockstep job that keeps a server-only bump (failed ML lookup) from landing; the repository ruleset has no required status checks, so GitHub's own auto-merge would not wait for CI.",
       "matchManagers": [
         "kubernetes"
