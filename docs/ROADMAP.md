@@ -593,8 +593,9 @@ read-only live check. Nothing here is fixed yet.
       and CI pin 1.10.5. The toolbox is now built from `hashicorp/terraform` (1.17.3),
       CI pins the same version, and `scripts/check-terraform-version.sh` fails CI when
       they differ
-- [ ] `vm.tf`: live `scsi0` on k3s-11 has `mbps_wr=150/200`, the code says 50/75
+- [x] `vm.tf`: live `scsi0` on k3s-11 has `mbps_wr=150/200`, the code says 50/75
       (`disk` is in `ignore_changes`)
+      Done: code says 150/200; k3s-12/13 match live at 100/150.
 - [ ] Immich rate limit keys on `Cf-Connecting-Ip`; LAN requests carry no such header
       and may share one bucket (unverified)
 - [ ] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
