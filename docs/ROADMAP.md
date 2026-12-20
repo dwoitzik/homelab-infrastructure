@@ -254,12 +254,14 @@ so they get fixed in this repo.
       outage paged nobody. Use a server-list ping with `mc.woitzik.dev` in the handshake (TCP
       connect plus status response); a plain TCP check passes, because the relay accepts the
       connection before resetting it.
-- [ ] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
+- [x] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
       `mc.woitzik.dev` rewrite says NPM's published 25565/25566 ports "have no actual stream
       config behind them". That contradicts #903 and ADR-055, which add the stream proxy.
       Update the comment.
-- [ ] `terraform/stacks/network/qos.tf`: the comment says "68M of the 75 Mbit upload",
+      Done (#1580).
+- [x] `terraform/stacks/network/qos.tf`: the comment says "68M of the 75 Mbit upload",
       while #1068, #1075 and the commit message give 74 Mbit/s measured. Settle the number.
+      Done: 74 Mbit/s measured (#1075), 68M is about 90% of it.
 
 ### Smart home (Home Assistant)
 
