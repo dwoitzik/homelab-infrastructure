@@ -60,9 +60,18 @@ summary=$(r backup --json --host {{ inventory_hostname }} --tag immich-library \
 added=$(jq -r '.data_added // 0' <<<"$summary")
 total=$(jq -r '.total_bytes_processed // 0' <<<"$summary")
 
+# The Pi's other recovery copies (kine, Vault snapshot, DB dumps, host config,
+# Terraform state) would otherwise not leave the house.
+r backup --host {{ inventory_hostname }} --tag host-state \
+  --limit-upload {{ immich_offsite_backup_limit_upload }} {{ immich_offsite_backup_state_paths | join(' ') }} >/dev/null
+
 # Sundays: prune, then download and verify a random 5% of the data.
 if [ "$(date +%u)" = 7 ]; then
   r forget --host {{ inventory_hostname }} --tag immich-library \
+    --keep-daily {{ immich_offsite_backup_keep_daily }} \
+    --keep-weekly {{ immich_offsite_backup_keep_weekly }} \
+    --keep-monthly {{ immich_offsite_backup_keep_monthly }} --prune
+  r forget --host {{ inventory_hostname }} --tag host-state \
     --keep-daily {{ immich_offsite_backup_keep_daily }} \
     --keep-weekly {{ immich_offsite_backup_keep_weekly }} \
     --keep-monthly {{ immich_offsite_backup_keep_monthly }} --prune
