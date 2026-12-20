@@ -62,14 +62,16 @@ metadata:
 spec:
   entryPoints: [websecure]
   routes:
+  # The rate limit is the only brute-force mitigation on login and upload
+  # (no Authelia, see apps/immich/middleware.yml). Tunnel requests come from
+  # the cloudflared pods and are keyed by Cf-Connecting-Ip, LAN/VPN by address.
+  - match: Host(`photos.woitzik.dev`) && ClientIP(`10.42.0.0/16`)
+    kind: Rule
+    middlewares: [{name: crowdsec-bouncer}, {name: immich-ratelimit}]
+    services: [{name: immich-server, port: 2283}]
   - match: Host(`photos.woitzik.dev`)
     kind: Rule
-    # SEC hardening (2026-07-08): no rate limiting existed on this route at
-    # all -- Immich has no external auth in front of it (mobile app needs
-    # API-token auth, not Authelia's browser redirect), so this is the only
-    # brute-force/abuse mitigation on login and upload. See
-    # apps/immich/middleware.yml for the limit rationale.
-    middlewares: [{name: crowdsec-bouncer}, {name: immich-ratelimit}]
+    middlewares: [{name: crowdsec-bouncer}, {name: immich-ratelimit-lan}]
     services: [{name: immich-server, port: 2283}]
 ---
 # Vaultwarden — direct access, no Authelia in front (2026-08-08).
@@ -347,8 +349,8 @@ spec:
     services: [{name: home-assistant, port: 8123}]
 ---
 # Jellyfin -- no Authelia; its own login gates access (native clients can't
-# complete the redirect). Public via the Cloudflare tunnel; this LAN/VPN route
-# carries the matching rate limit. See ADR-064.
+# complete the redirect). Public via the Cloudflare tunnel (ADR-064); tunnel
+# and LAN/VPN requests get separate rate limits, as for Immich.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -357,9 +359,13 @@ metadata:
 spec:
   entryPoints: [websecure]
   routes:
-  - match: Host(`media.woitzik.dev`)
+  - match: Host(`media.woitzik.dev`) && ClientIP(`10.42.0.0/16`)
     kind: Rule
     middlewares: [{name: crowdsec-bouncer}, {name: jellyfin-ratelimit}]
+    services: [{name: jellyfin, port: 8096}]
+  - match: Host(`media.woitzik.dev`)
+    kind: Rule
+    middlewares: [{name: crowdsec-bouncer}, {name: jellyfin-ratelimit-lan}]
     services: [{name: jellyfin, port: 8096}]
 # SABnzbd, Sonarr, Radarr, Bazarr — IngressRoutes consolidated into
 # kubernetes/apps/jellyfin/usenet.yml alongside their External service definitions.
@@ -375,12 +381,19 @@ metadata:
 spec:
   entryPoints: [websecure]
   routes:
+  - match: Host(`analytics.woitzik.dev`) && (Path(`/api/script.js`) || Path(`/api/replay.js`) || Path(`/api/metrics.js`) || Path(`/api/track`) || Path(`/api/identify`) || Path(`/api/health`) || PathPrefix(`/api/session-replay/record/`) || PathPrefix(`/api/site/`)) && ClientIP(`10.42.0.0/16`)
+    kind: Rule
+    priority: 201
+    middlewares:
+      - name: crowdsec-bouncer
+      - name: rybbit-ratelimit
+    services: [{name: external-rybbit, port: 80}]
   - match: Host(`analytics.woitzik.dev`) && (Path(`/api/script.js`) || Path(`/api/replay.js`) || Path(`/api/metrics.js`) || Path(`/api/track`) || Path(`/api/identify`) || Path(`/api/health`) || PathPrefix(`/api/session-replay/record/`) || PathPrefix(`/api/site/`))
     kind: Rule
     priority: 200
     middlewares:
       - name: crowdsec-bouncer
-      - name: rybbit-ratelimit
+      - name: rybbit-ratelimit-lan
     services: [{name: external-rybbit, port: 80}]
   - match: Host(`analytics.woitzik.dev`)
     kind: Rule

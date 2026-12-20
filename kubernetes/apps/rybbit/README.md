@@ -19,11 +19,13 @@ Both paths end at Traefik's `rybbit-final` IngressRoute
   (`terraform/stacks/cloudflare/main.tf`, ADR-033's public allowlist).
 - **LAN/Tailscale**: `*.woitzik.dev` AdGuard wildcard -> Traefik.
 
-`rybbit-final` has two routes. The tracker endpoints the woitzik.dev script
-calls (`/api/script.js`, `/api/track`, `/api/identify`, `/api/site/...`,
+`rybbit-final` routes the tracker endpoints the woitzik.dev script calls
+(`/api/script.js`, `/api/track`, `/api/identify`, `/api/site/...`,
 `/api/session-replay/record/...`, `/api/replay.js`, `/api/metrics.js`,
-`/api/health`) get CrowdSec + `rybbit-ratelimit` (`middleware.yml`) and no
-Authelia. Everything else, including the dashboard, `/api/auth/*` and
+`/api/health`) through CrowdSec + a rate limit (`middleware.yml`) and no
+Authelia: `rybbit-ratelimit`, keyed by `Cf-Connecting-Ip`, for tunnel requests
+from the cloudflared pods, `rybbit-ratelimit-lan`, keyed by client address, for
+direct ones. Everything else, including the dashboard, `/api/auth/*` and
 `/api/admin/*`, gets CrowdSec + Authelia. Since Authelia's portal is not
 public, the dashboard is reachable from LAN/Tailscale only.
 
