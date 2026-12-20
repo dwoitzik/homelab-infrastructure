@@ -43,7 +43,7 @@ host network, config on the SSD at `/mnt/ssd/home-assistant/config`.
   `<config>/backups`. A timer on the Pi copies that directory to the `nfs-client` PVC
   `apps/home-assistant-backup`; a `pause` pod mounts the PVC so Velero's file-system
   backup takes it in `daily-backup` and in `daily-offsite` (R2). `HomeAssistantBackupStale`
-  watches the newest copy.
+  watches the newest backup HA wrote, `HomeAssistantBackupCopyStale` the last copy.
 - **Monitoring.** The `thread-matter` blackbox job probes `/manifest.json`;
   `HomeAssistantDown` pages after 30 minutes. Docker's healthcheck plus the existing
   autoheal container restart a hung instance.

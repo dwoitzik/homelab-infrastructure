@@ -54,7 +54,7 @@ systemctl status wlan-presence
 ```
 
 Alerts in `kubernetes/system/monitoring/thread-matter-alerts.yml`: `HomeAssistantDown`,
-`HomeAssistantBackupStale`, `WlanPresenceStale`.
+`HomeAssistantBackupStale`, `HomeAssistantBackupCopyStale`, `WlanPresenceStale`.
 
 ## Restore
 

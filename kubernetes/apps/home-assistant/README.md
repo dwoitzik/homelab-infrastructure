@@ -36,7 +36,8 @@ HA's own automatic backup (Settings > System > Backups) runs at 03:45 into
 `/config/backups`, keeps seven and is encrypted with `vault_home_assistant_backup_password`
 (Ansible Vault); a restore needs that key. `home-assistant-backup.timer` on the Pi copies them
 to the NFS volume at 04:15; Velero's `daily-backup` (05:00) and `daily-offsite` pick
-them up. `HomeAssistantBackupStale` fires when the newest copy is older than 36 hours.
+them up. `HomeAssistantBackupStale` fires when HA's newest backup is older than 36 hours,
+`HomeAssistantBackupCopyStale` when the last successful copy is.
 
 ## Restore
 
