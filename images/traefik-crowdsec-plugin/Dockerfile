@@ -7,8 +7,8 @@ FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c60
 
 # Renovate bumps both lines together (customManagers in renovate.json).
 # renovate: datasource=github-tags depName=maxlerebourg/crowdsec-bouncer-traefik-plugin
-ARG PLUGIN_VERSION=v1.8.4
-ARG PLUGIN_COMMIT=260caf88f0a70d74b3503678560c77f60f8c3b82
+ARG PLUGIN_VERSION=v1.8.5
+ARG PLUGIN_COMMIT=b520a677295f91e132c537ed3fad551465acebe0
 
 RUN apk add --no-cache git \
     && git clone --depth 1 --branch "${PLUGIN_VERSION}" \
