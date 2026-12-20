@@ -25,11 +25,25 @@ tar -czf "$ARCHIVE" $PATHS
 # explicitly instead so a failure is reported, not silently swallowed by
 # an early exit.
 if rclone copyto "$ARCHIVE" "garage:{{ pve_host_backup_bucket }}/pve-host-config-${TS}.tar.gz"; then
-  rm -f "$ARCHIVE"
+  COPY="{{ pve_host_backup_copy_dir }}"
+  mkdir -p "$COPY/pve-host-config" "$COPY/terraform-state"
+  mv "$ARCHIVE" "$COPY/pve-host-config/"
   # Prune anything older than the retention window -- only on a
   # successful upload, so a failed run never deletes older good backups.
   rclone delete --min-age {{ pve_host_backup_retention_days }}d "garage:{{ pve_host_backup_bucket }}/"
   echo "pve-host-config backup OK: pve-host-config-${TS}.tar.gz"
+  copy_ok=0
+  STATE_TMP="$(mktemp -d)"
+  if rclone copy "garage-state:{{ pve_host_backup_state_bucket }}" "$STATE_TMP" \
+    && tar -czf "$COPY/terraform-state/terraform-state-${TS}.tar.gz" -C "$STATE_TMP" . \
+    && rsync -a --delete -e "ssh -i {{ pve_host_backup_copy_key }} -o BatchMode=yes" \
+         "$COPY/" "{{ pve_host_backup_copy_target_user }}@{{ pve_host_backup_copy_target_address }}:"; then
+    copy_ok=1
+  fi
+  rm -rf "$STATE_TMP"
+  for d in pve-host-config terraform-state; do
+    ls -1t "$COPY/$d" | tail -n +$(( {{ pve_host_backup_copy_keep }} + 1 )) | while read -r f; do rm -f "$COPY/$d/$f"; done
+  done
   # PveConfigBackupStale fires when this stops advancing, whether the run
   # failed or never started.
   PROM="{{ pve_host_backup_textfile_dir }}/pve_config_backup.prom"
@@ -37,6 +51,13 @@ if rclone copyto "$ARCHIVE" "garage:{{ pve_host_backup_bucket }}/pve-host-config
     echo "# HELP pve_config_backup_last_success_timestamp_seconds When the host config backup last uploaded."
     echo "# TYPE pve_config_backup_last_success_timestamp_seconds gauge"
     echo "pve_config_backup_last_success_timestamp_seconds $(date +%s)"
+    if [ "$copy_ok" = 1 ]; then
+      echo "# HELP host_state_copy_last_success_timestamp_seconds When the host config and Terraform state last reached rpi-srv-02."
+      echo "# TYPE host_state_copy_last_success_timestamp_seconds gauge"
+      echo "host_state_copy_last_success_timestamp_seconds $(date +%s)"
+    elif [ -f "$PROM" ]; then
+      grep "host_state_copy" "$PROM" || true
+    fi
   } > "$PROM.$$"
   mv "$PROM.$$" "$PROM"
 else

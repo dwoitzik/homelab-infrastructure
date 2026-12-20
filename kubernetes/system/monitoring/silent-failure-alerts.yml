@@ -297,6 +297,20 @@ spec:
               pve-config-backup.timer on the Proxmox host uploads /etc/pve and the host's
               network config to the pve-host-config bucket daily; PBS does not cover them.
               Check: systemctl status pve-config-backup.service; journalctl -u pve-config-backup.service
+        - alert: HostStateCopyStale
+          expr: |
+            (time() - host_state_copy_last_success_timestamp_seconds > 36 * 3600)
+            or (absent(host_state_copy_last_success_timestamp_seconds)
+                and on() count(pve_config_backup_last_success_timestamp_seconds) > 0)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Host config and Terraform state have not reached rpi-srv-02 for 36h+"
+            description: >
+              pve-config-backup on the Proxmox host also copies its archives and the
+              terraform-state bucket to rpi-srv-02 (/mnt/ssd/host-state), the only copy
+              off the archive disk. Check: journalctl -u pve-config-backup.service
     - name: critical-state-backup
       rules:
         # Timestamps are the source files' mtimes: the dumps are written around

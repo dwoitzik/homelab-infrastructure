@@ -107,8 +107,9 @@ See `docs/backup-strategy.md` / `DISASTER-RECOVERY.md` for the full procedure. I
 repo's own non-negotiable rule (never trust a backup that hasn't been restore-tested).
 
 `monthly-restore-test` (`restore-test.yml`, 1st of the month 06:00) proves both kinds:
-it restores the `vault` namespace from the newest Velero backup into
-`velero-restore-test` and checks the Vault raft snapshot in it (SHA256SUMS, age), then restores `postgres-firefly` from its barman backups into a
+it restores the `vault` namespace from the newest backup in each storage location,
+Garage (`default`) and R2 (`r2-offsite`), into `velero-restore-test` and checks the Vault
+raft snapshot in it (SHA256SUMS, age), then restores `postgres-firefly` from its barman backups into a
 throwaway CNPG Cluster in `cnpg-restore-test` (`restore-test-postgres.yml`). Each part
 checks the restored data, cleans up, and sends ntfy only on failure.
 

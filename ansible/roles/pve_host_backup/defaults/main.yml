@@ -28,3 +28,17 @@ pve_host_backup_retention_days: 30
 
 # node_exporter textfile collector on the host (node_exporter_native).
 pve_host_backup_textfile_dir: /var/lib/node_exporter/textfile_collector
+
+# Copies of the host config archives and of the Terraform state (both otherwise
+# only in Garage, on the archive disk) on rpi-srv-02's SSD, so they survive that
+# disk; the Pi's offsite restic run takes them further.
+pve_host_backup_state_bucket: terraform-state
+pve_host_backup_state_key_id: "{{ vault_atlantis_aws_access_key_id }}"
+pve_host_backup_state_secret: "{{ vault_atlantis_aws_secret_access_key }}"
+pve_host_backup_copy_dir: /var/lib/host-state
+pve_host_backup_copy_keep: 14
+pve_host_backup_copy_key: /root/.ssh/host_state_backup_ed25519
+pve_host_backup_copy_target_inventory_host: rpi-srv-02
+pve_host_backup_copy_target_address: 10.0.20.3
+pve_host_backup_copy_target_user: host-state-backup
+pve_host_backup_copy_target_root: /mnt/ssd/host-state

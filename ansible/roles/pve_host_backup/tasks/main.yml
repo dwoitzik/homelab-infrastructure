@@ -19,6 +19,64 @@
     group: root
     mode: '0600'
 
+- name: Install rsync
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+
+- name: Create the local copy directory
+  ansible.builtin.file:
+    path: "{{ pve_host_backup_copy_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Ensure the SSH key for the copies on rpi-srv-02 exists
+  ansible.builtin.command:
+    cmd: ssh-keygen -q -t ed25519 -N "" -C "host-state-backup@{{ inventory_hostname }}" -f {{ pve_host_backup_copy_key }}
+    creates: "{{ pve_host_backup_copy_key }}"
+
+- name: Read the key's public half
+  ansible.builtin.slurp:
+    src: "{{ pve_host_backup_copy_key }}.pub"
+  register: pve_host_backup_copy_pubkey
+
+- name: Create the target user on rpi-srv-02
+  ansible.builtin.user:
+    name: "{{ pve_host_backup_copy_target_user }}"
+    system: true
+    shell: /bin/sh
+    home: "/var/lib/{{ pve_host_backup_copy_target_user }}"
+    create_home: true
+  delegate_to: "{{ pve_host_backup_copy_target_inventory_host }}"
+  become: true
+
+- name: Create the target directory on the SSD
+  ansible.builtin.file:
+    path: "{{ pve_host_backup_copy_target_root }}"
+    state: directory
+    owner: "{{ pve_host_backup_copy_target_user }}"
+    group: "{{ pve_host_backup_copy_target_user }}"
+    mode: "0700"
+  delegate_to: "{{ pve_host_backup_copy_target_inventory_host }}"
+  become: true
+
+- name: Authorize the key, write-only rsync into the target root
+  ansible.posix.authorized_key:
+    user: "{{ pve_host_backup_copy_target_user }}"
+    key: "{{ pve_host_backup_copy_pubkey.content | b64decode | trim }}"
+    key_options: 'command="/usr/bin/rrsync -wo {{ pve_host_backup_copy_target_root }}",restrict'
+    exclusive: true
+  delegate_to: "{{ pve_host_backup_copy_target_inventory_host }}"
+  become: true
+
+- name: Pin rpi-srv-02's SSH host key
+  ansible.builtin.known_hosts:
+    name: "{{ pve_host_backup_copy_target_address }}"
+    key: "{{ pve_host_backup_copy_target_address }} {{ lookup('ansible.builtin.pipe', 'ssh-keyscan -t ed25519 ' + pve_host_backup_copy_target_address + ' 2>/dev/null | grep -v \"^#\" | cut -d\" \" -f2-') }}"
+    path: /root/.ssh/known_hosts
+
 - name: Deploy backup script
   ansible.builtin.template:
     src: backup-pve-config.sh.j2
