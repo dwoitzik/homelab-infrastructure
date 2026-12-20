@@ -764,6 +764,40 @@ spec:
                     target_label: instance
                   - target_label: __address__
                     replacement: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+              # Minecraft as players reach it: mc.woitzik.dev's SRV leads to the
+              # playit address on 35252, the bare playit hostname to 25565. A status
+              # ping naming mc.woitzik.dev is reset by the relay, see STEADY-STATE.md.
+              - job_name: 'minecraft-external'
+                scrape_interval: 120s
+                metrics_path: /probe
+                params:
+                  module: [minecraft_status_playit]
+                static_configs:
+                  - targets:
+                      - doing-sigma.gl.joinmc.link:35252
+                      - doing-sigma.gl.joinmc.link:25565
+                relabel_configs:
+                  - source_labels: [__address__]
+                    target_label: __param_target
+                  - source_labels: [__param_target]
+                    target_label: instance
+                  - target_label: __address__
+                    replacement: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+              - job_name: 'minecraft-external-dns'
+                scrape_interval: 300s
+                metrics_path: /probe
+                params:
+                  module: [dns_mc_srv]
+                static_configs:
+                  - targets:
+                      - 1.1.1.1
+                relabel_configs:
+                  - source_labels: [__address__]
+                    target_label: __param_target
+                  - source_labels: [__param_target]
+                    target_label: instance
+                  - target_label: __address__
+                    replacement: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring

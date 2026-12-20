@@ -54,6 +54,15 @@ header, failing on maintenance mode), whose targets Prometheus discovers from th
 Service endpoints. The pod resolves through public DNS only, so in-cluster targets are
 never addressed by Service name.
 
+Minecraft has its own jobs (`minecraft-external`, `minecraft-external-dns`), not
+`blackbox-*`, so it stays out of `ExternalProbeFailed` and the SLO set: a Minecraft
+server-list ping through the playit relay with the playit hostname in the handshake
+(module `minecraft_status_playit`; succeeds only on a real status answer with a
+non-zero protocol, `probe_expect_info` carries the server version), and the public SRV
+of `mc.woitzik.dev` checked through 1.1.1.1 (module `dns_mc_srv`). If the playit
+hostname or port changes in `terraform/stacks/cloudflare/variables.tf`, change both
+modules with it. `MinecraftExternalProbeFailed` (warning, 15 minutes) goes to Discord.
+
 ## Extra scrape targets
 
 `scrape-targets.yml` holds PodMonitors for components whose charts ship none: Traefik

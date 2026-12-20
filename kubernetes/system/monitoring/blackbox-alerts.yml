@@ -23,6 +23,17 @@ spec:
           annotations:
             summary: "{{ $labels.instance }} is unreachable from outside the cluster"
             description: "blackbox-exporter's probe of {{ $labels.instance }} has been failing for 10+ minutes, resolved via public DNS (1.1.1.1/8.8.8.8), not the LAN AdGuard rewrite -- this reflects what a real external client would see."
+        # Separate from ExternalProbeFailed: a free playit relay is outside the
+        # 99.9% SLO set, and a game outage is worth a message, not a critical page.
+        - alert: MinecraftExternalProbeFailed
+          expr: |
+            probe_success{job=~"minecraft-external.*"} == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Minecraft is unreachable from outside ({{ $labels.instance }})"
+            description: "{{ $labels.job }} has failed for 15+ minutes. minecraft-external: the playit relay returns no real server status (Paper server or playit agent on ct-dmz-games-01 down, or a playit outage). minecraft-external-dns: the public SRV of mc.woitzik.dev no longer points at the playit address."
         - alert: ExternalProbeSlow
           expr: |
             probe_duration_seconds{job=~"blackbox-.*"} > 5
