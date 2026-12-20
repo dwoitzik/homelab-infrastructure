@@ -4,23 +4,82 @@ Self-hosted git hosting at `https://git.woitzik.dev` (behind Authelia, two facto
 main job is a pull mirror of the GitHub repositories, so the code survives losing the
 GitHub account.
 
-## Why there's no data to restore
-
-Investigated as a genuine Tier-1 concern during the 2026-08-13 disaster recovery: the
-local-path PVC's `gitea-data` was an empty skeleton (config template only, no `gitea.db`,
-no repositories) with a stale mtime predating the disaster by weeks. Checked every
-recovery avenue before concluding anything — the preserved pre-disaster VM disk, the NFS
-server, and the Velero/Garage kopia backup layer all independently showed the exact same
-empty state, going back to at least early August. This predates the disaster entirely;
-it isn't something the rebuild lost.
-
-**Operator-confirmed (2026-08-13): Gitea never had real data worth preserving.** Deployed
-fresh as a normal rebuild, not a data-loss recovery.
-
 ## Storage
 
-Single PVC (`local-path`) holding the SQLite database, repository data, and SSH host
-keys once actually used.
+Single PVC `gitea-data` (`local-path`, 10Gi): the SQLite database at
+`/data/gitea/gitea.db`, repositories under `/data/git/repositories`, avatars, and the SSH
+host keys under `/data/ssh`.
+
+## Backup
+
+Velero backs up the whole PVC with file-system backup: `daily-backup` (Garage, 05:00 UTC,
+kept 7 days) and `daily-offsite` (R2, 04:00 UTC, kept 3 days). The files are copied while
+Gitea runs, so the live `gitea.db` in a backup can be torn mid-write. A Velero pre-backup
+hook on the pod (annotations in `gitea.yml`) therefore writes a consistent copy first:
+`sqlite3 .backup` to `/data/backup/gitea.db.tmp`, `PRAGMA integrity_check`, then a rename
+to `/data/backup/gitea.db`. It runs as user `git`, so no root-owned files end up on the
+volume. If the hook fails, the previous copy stays and the backup ends `PartiallyFailed`,
+which the Velero alerts report.
+
+Repositories are plain git objects and packs, which a file copy handles fine; the GitHub
+mirrors can also be fetched again.
+
+Run the hook by hand (same command as the annotation):
+
+```bash
+kubectl -n apps exec deploy/gitea -c gitea -- su-exec git:git sh -c "mkdir -p /data/backup && \
+  sqlite3 /data/gitea/gitea.db '.timeout 30000' '.backup /data/backup/gitea.db.tmp' && \
+  sqlite3 /data/backup/gitea.db.tmp 'PRAGMA integrity_check' | grep -qx ok && \
+  mv /data/backup/gitea.db.tmp /data/backup/gitea.db"
+```
+
+## Restore
+
+The Deployment carries no `app` label itself, so a Velero restore selected by
+`app=gitea` brings back the pod, its ReplicaSets and the PVC, not the Deployment.
+Restore into a scratch namespace and copy the data over; that keeps the live PVC
+untouched until the copy is known good.
+
+1. Restore the backup into `gitea-restore` (Garage backups on `default`, R2 on
+   `r2-offsite`, both visible as `backups.velero.io` in `velero`):
+
+   ```yaml
+   apiVersion: velero.io/v1
+   kind: Restore
+   metadata:
+     name: gitea-restore
+     namespace: velero
+   spec:
+     backupName: <daily-backup-...>
+     includedNamespaces: [apps]
+     labelSelector:
+       matchLabels:
+         app: gitea
+     namespaceMapping:
+       apps: gitea-restore
+   ```
+
+   The restored pod stays in `CreateContainerConfigError` (no `gitea-secrets` in that
+   namespace), which is fine: Velero's init container still fills the PVC. Wait for
+   `kubectl -n velero get podvolumerestores -l velero.io/restore-name=gitea-restore`
+   to show `Completed`, then `kubectl -n gitea-restore scale rs --all --replicas=0`.
+2. Mount `gitea-data` in both namespaces with a throwaway pod each (`gitea/gitea` image,
+   `sleep`), after turning off auto-sync on the `gitea` Application and scaling
+   `deploy/gitea` in `apps` to 0 (see `DISASTER-RECOVERY.md` section 5 on the
+   ApplicationSet re-enabling auto-sync).
+3. Copy the volume, then put the consistent database copy in place of the live one:
+
+   ```bash
+   kubectl -n gitea-restore exec <src> -- tar -C /data --exclude=./.velero -cf - . \
+     | kubectl -n apps exec -i <dst> -- tar -C /data -xpf -
+   kubectl -n apps exec <dst> -- sh -c 'rm -f /data/gitea/gitea.db-journal \
+     && cp -p /data/backup/gitea.db /data/gitea/gitea.db \
+     && sqlite3 /data/gitea/gitea.db "PRAGMA integrity_check; SELECT count(*) FROM repository;"'
+   ```
+
+4. Delete the throwaway pods, scale `deploy/gitea` back to 1, re-enable auto-sync and
+   check the web UI: sign-in over Authelia, the repository list, a mirror's last sync.
+   Then `kubectl delete namespace gitea-restore`.
 
 ## Login
 
