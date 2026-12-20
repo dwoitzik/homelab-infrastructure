@@ -56,9 +56,19 @@ that keeps it that way.
   stacks, plus a list of router firewall rules that are not in Terraform state.
 - Blackbox external probing checks the 2 hostnames on ADR-033's public allowlist
   (`photos.woitzik.dev`, `headscale.woitzik.dev`) for real external reachability and
-  TLS expiry. `mc.woitzik.dev` (Minecraft, via the playit.gg tunnel — a separate,
-  non-Cloudflare exposure path) is the third genuinely public hostname but isn't
-  probed by this job today. `claude.woitzik.dev`'s ADR-032 tunnel was applied once
+  TLS expiry. `mc.woitzik.dev` (Minecraft, via the playit.gg tunnel, a separate
+  non-Cloudflare exposure path) is the third public hostname. It is probed the way
+  players reach it: a Minecraft server-list ping through the playit relay to
+  `doing-sigma.gl.joinmc.link` on 35252 (the target of `mc.woitzik.dev`'s SRV record,
+  which is where a join lands) and 25565 (the bare playit hostname), with that
+  hostname in the handshake, plus a check through 1.1.1.1 that the public SRV record
+  still points there (jobs `minecraft-external` and `minecraft-external-dns`, alert
+  `MinecraftExternalProbeFailed`). A status ping that names `mc.woitzik.dev` itself is
+  not probed: the playit relay routes on the handshake hostname and does not know that
+  name (an "Offline" placeholder on 25565, a reset on 35252), so the server list likely
+  shows the server offline while a join, which uses the SRV target, works
+  (`docs/ROADMAP.md`). An alert on that would fire permanently until the hostname is
+  registered with playit. `claude.woitzik.dev`'s ADR-032 tunnel was applied once
   and destroyed by the very next apply (ADR-033); it has no public DNS record and no
   running `cloudflared` connector as of 2026-08-23 — corrected here after that stale
   claim was found and verified against live state.
@@ -160,6 +170,7 @@ that keeps it that way.
 | `drift-check` workflow failure (GitHub Actions, every 30 min) | Something declared in `kubernetes/system/` isn't actually live                          | Same day — re-run `kubectl apply` on the named file, or investigate why it won't apply                       |
 | `terraform-drift` workflow failure (ntfy, daily)              | Live network/proxmox differs from `main` or a router firewall rule is outside Terraform | Same day: fix in code via PR (import or remove the rule), never on the router                                |
 | `ExternalProbeFailed` (blackbox)                              | One of the 2 allowlisted public hostnames is unreachable from outside                   | Same day — check Cloudflare Tunnel + the backing service                                                     |
+| `MinecraftExternalProbeFailed` (Discord, 4h repeat)           | Minecraft is unreachable through playit, or `mc.woitzik.dev` lost its SRV record        | Same day: check Paper and the playit agent on ct-dmz-games-01, then the Cloudflare SRV                       |
 | `TLSCertExpiringImminent`                                     | A cert is under 3 days from expiry and cert-manager hasn't renewed it                   | Immediate — renewal should be automatic; if this fires, automatic renewal already failed                     |
 | `NVMeWearWarning`/`Critical`                                  | SSD wear crossed 80%/90% (not live yet — see the firewall gap above)                    | Warning: plan a replacement. Critical: replace now                                                           |
 | `ProxmoxHostHighTemp`                                         | Host CPU/NVMe temp crossed 85°C                                                         | Same day — check for a stuck process, thermal paste isn't the first suspect on a cool-running host like this |

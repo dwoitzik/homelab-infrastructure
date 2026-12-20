@@ -250,10 +250,16 @@ so they get fixed in this repo.
       NS delegation of the subdomain), or give players `doing-sigma.gl.joinmc.link`. ADR-055's
       path for the IPv6 setting is outdated: it is now per agent (Agents, agent, "Allow IPv6"),
       and it is off.
-- [ ] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
+- [x] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
       outage paged nobody. Use a server-list ping with `mc.woitzik.dev` in the handshake (TCP
       connect plus status response); a plain TCP check passes, because the relay accepts the
       connection before resetting it.
+      Done: blackbox `minecraft-external` sends a server-list ping through the relay with the
+      playit hostname in the handshake (35252 and 25565) and passes only on a real status
+      answer; `minecraft-external-dns` checks the public SRV of `mc.woitzik.dev`. Alert
+      `MinecraftExternalProbeFailed` (warning, Discord). A ping naming `mc.woitzik.dev`
+      would fail permanently until the item above is fixed, so it is not alerted on; when
+      that item is fixed, add `mc.woitzik.dev` to the module's handshake.
 - [x] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
       `mc.woitzik.dev` rewrite says NPM's published 25565/25566 ports "have no actual stream
       config behind them". That contradicts #903 and ADR-055, which add the stream proxy.
