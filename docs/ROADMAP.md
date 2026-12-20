@@ -437,9 +437,10 @@ Wrong docs and ADRs:
       059ba84f (2026-08-13) says the k3s pods inherited `woitzik.dev`. Add a note on what
       happened to step 0.
       Done (#1564).
-- [ ] ADR-024: the `vm-211-disk-1` follow-up (attach in `vm.tf`) is still open, and the ADR
+- [x] ADR-024: the `vm-211-disk-1` follow-up (attach in `vm.tf`) is still open, and the ADR
       still describes a hostPath mount; #1176 moved it to a local PV.
       ADR corrected (#1564); attaching `vm-211-disk-1` in `vm.tf` is still open.
+      Done: declared as `scsi1` in `vm.tf`; plan shows no changes (`disk` is ignored).
 - [x] ADR-022 is "Accepted (decision only, migration not yet executed)"; ADR-029 chose a
       warm standby instead. Mark it superseded by ADR-029.
       Done (#1548).
