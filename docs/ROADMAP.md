@@ -609,8 +609,11 @@ read-only live check. Nothing here is fixed yet.
       Done: confirmed live (a burst from one LAN host got a second LAN host 429s, a
       distinct header did not). The Immich, Jellyfin and Rybbit routes now key tunnel
       requests (from the cloudflared pods) by the header and direct ones by address.
-- [ ] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
+- [x] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
       Assistant's own backup (all tars carry the copy's mtime)
+      Done: on the NFS server every tar carries the copy's mtime, while the metric
+      happened to read HA's mtime through the client's attribute cache. The script now
+      reads HA's own backup directory, and `HomeAssistantBackupCopyStale` covers the copy.
 - [x] Renovate Dependency Dashboard (#1119) has not been updated since 2026-12-07.
       Done: updates again since the run-length fix (#1579).
 - [ ] RouterOS rule `fwd_09g` comment still says "promtail push" (Alloy since #1571)
