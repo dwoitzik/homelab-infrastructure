@@ -11,7 +11,21 @@ spec:
     average: 20
     burst: 60
     period: 1s
-    # Behind cloudflared every request comes from the cloudflared pod IP; the
-    # real visitor is in Cf-Connecting-Ip (same as immich/jellyfin-ratelimit).
+    # Tunnel requests all come from the cloudflared pods; the visitor is in
+    # Cloudflare's Cf-Connecting-Ip. Only used on the route for the pod CIDR.
     sourceCriterion:
       requestHeaderName: Cf-Connecting-Ip
+---
+# Requests that reach Traefik directly (LAN, VPN) carry no Cf-Connecting-Ip;
+# keyed by that header they would all share one bucket. No sourceCriterion
+# means Traefik keys on the client address.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rybbit-ratelimit-lan
+  namespace: apps
+spec:
+  rateLimit:
+    average: 20
+    burst: 60
+    period: 1s
