@@ -601,7 +601,8 @@ read-only live check. Nothing here is fixed yet.
       Assistant's own backup (all tars carry the copy's mtime)
 - [x] Renovate Dependency Dashboard (#1119) has not been updated since 2026-12-07.
       Done: updates again since the run-length fix (#1579).
-- [ ] RouterOS rule `fwd_09g` comment still says "promtail push" (Alloy since #1571)
+- [x] RouterOS rule `fwd_09g` comment still says "promtail push" (Alloy since #1571)
+      Done: comment says Alloy now.
 - [x] First Velero pod-volume backup of the `thread-matter-backup` PVC: confirm it is in
       `daily-backup` and `daily-offsite`.
       Done: in both (2026-12-15).
