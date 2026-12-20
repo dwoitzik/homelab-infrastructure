@@ -147,6 +147,13 @@ or 120 % used) pages.
       the Dependency Dashboard. Revisit Nextcloud with Nextcloud 36, which lists 19.
       Done: all five CNPG clusters on 19.0 with identical row counts (#1668, #1672,
       #1673, #1675, #1677), Authelia's Pi standby reseeded on 19, Nextcloud 35 (#1679).
+- [ ] Delete the PostgreSQL 17 barman catalogs in Garage, `s3://cnpg-backups/<name>/postgres-<name>/`
+      for authelia, firefly, n8n, scanopy and synapse (1308 objects, 923 MB, 732 MB of it
+      n8n). Nothing archives there since the upgrades, so the ObjectStore retention no
+      longer prunes them (`kubernetes/system/postgres/README.md`). Due after 2026-12-26 18:41 UTC: with the 7-day recovery
+      window, no PITR target then predates the last upgrade (authelia, first pg19
+      recoverability point 2026-12-19 18:40 UTC). Check `kubectl -n database get
+      objectstore -o yaml` (`status.serverRecoveryWindow`) before deleting.
 
 ### Reliability
 
@@ -591,8 +598,12 @@ read-only live check. Nothing here is fixed yet.
       the raft snapshot.
       Done: 3 shares, threshold 2. The old shares stay as `vault_unseal_key_*_previous`
       because raft snapshots in backups taken before the rekey need them.
-- [ ] Delete `vault_unseal_key_*_previous` from Ansible Vault once no Velero backup from
-      before 2026-12-20 is left (`kubectl -n velero get backups.velero.io`)
+- [ ] Delete `vault_unseal_key_*_previous` from Ansible Vault once no backup from before
+      the rekey (2026-12-19, about 23:00 UTC) is left. Due 2027-01-11: the last pre-rekey
+      Velero backup (`manual-velero-1145-20261219`) expires 2026-12-26 20:02 UTC, but
+      Vault's raft volume is a local-path PVC on vm-srv-k3s-11, so its PBS image holds it
+      too, and `keep-weekly=4` keeps the 2026-12-13 snapshot until the 2027-01-11 run.
+      Check `kubectl -n velero get backups.velero.io` and the PBS list for VM 211 first.
 - [x] RAPL `energy_uj` is world-readable on the host and inside every LXC, the DMZ ones
       included (PLATYPUS side channel, ADR-034 amendment): group-only udev rule.
       Done (#1606): the unprivileged LXCs, DMZ included, can no longer read it.
