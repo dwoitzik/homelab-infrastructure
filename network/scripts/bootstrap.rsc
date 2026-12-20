@@ -5,7 +5,8 @@
 ###############################################################################
 
 # 1. Create a dedicated group for Terraform
-/user group add name=terraform-api policy=read,write,api,rest,test,winbox,password
+# policy: Terraform manages router users (auto_upgrade_user.tf).
+/user group add name=terraform-api policy=read,write,test,winbox,web,api,rest-api,policy
 
 # 2. Create the Terraform user
 # SEC-015: this line previously had a real, live password hardcoded here --
