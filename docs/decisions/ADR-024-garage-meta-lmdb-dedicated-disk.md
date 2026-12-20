@@ -138,3 +138,12 @@ first.
 - **Correction:** the Options section says the 2026-07-12 corruption was "on
   NFS-backed storage". At that time `garage-meta` was on `local-path`; the metadata
   corruption on NFS was the earlier one fixed in f32a8c40 (2026-06-23).
+
+## Amendment: disk declared in `vm.tf`
+
+`vm-211-disk-1` is now a second `disk` block (`scsi1`, 8G, `local-lvm`, `discard`, `ssd`)
+on `vm_srv_k3s_11_master` in `terraform/stacks/proxmox/vm.tf`. `disk` stays in
+`lifecycle.ignore_changes`, so the plan for the change was "No changes" and Terraform does
+not manage the live disk; the block makes a rebuilt VM come back with the disk attached.
+The filesystem (ext4, mounted at `/mnt/garage-meta-dedicated`) and the LMDB data
+still have to be recreated or restored by hand, as described under Consequences.

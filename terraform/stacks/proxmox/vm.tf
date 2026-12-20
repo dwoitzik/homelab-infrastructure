@@ -98,6 +98,17 @@ resource "proxmox_virtual_environment_vm" "vm_srv_k3s_11_master" {
     }
   }
 
+  # Garage metadata (LMDB), mounted at /mnt/garage-meta-dedicated behind the
+  # garage-meta-dedicated local PV (ADR-024).
+  disk {
+    datastore_id = local.storage
+    interface    = "scsi1"
+    size         = 8
+    file_format  = "raw"
+    discard      = "on"
+    ssd          = true
+  }
+
   network_device {
     bridge  = "vmbr0"
     vlan_id = 20
