@@ -604,8 +604,11 @@ read-only live check. Nothing here is fixed yet.
 - [x] `vm.tf`: live `scsi0` on k3s-11 has `mbps_wr=150/200`, the code says 50/75
       (`disk` is in `ignore_changes`)
       Done: code says 150/200; k3s-12/13 match live at 100/150.
-- [ ] Immich rate limit keys on `Cf-Connecting-Ip`; LAN requests carry no such header
+- [x] Immich rate limit keys on `Cf-Connecting-Ip`; LAN requests carry no such header
       and may share one bucket (unverified)
+      Done: confirmed live (a burst from one LAN host got a second LAN host 429s, a
+      distinct header did not). The Immich, Jellyfin and Rybbit routes now key tunnel
+      requests (from the cloudflared pods) by the header and direct ones by address.
 - [ ] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
       Assistant's own backup (all tars carry the copy's mtime)
 - [x] Renovate Dependency Dashboard (#1119) has not been updated since 2026-12-07.
