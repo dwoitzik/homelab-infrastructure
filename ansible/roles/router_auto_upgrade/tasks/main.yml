@@ -1,0 +1,47 @@
+---
+- name: Create the state directory
+  ansible.builtin.file:
+    path: "{{ router_auto_upgrade_state_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Store the router credentials
+  ansible.builtin.copy:
+    dest: /etc/router-auto-upgrade.env
+    content: |
+      ROUTER_PASSWORD={{ router_auto_upgrade_password }}
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Deploy the upgrade script
+  ansible.builtin.template:
+    src: router-auto-upgrade.sh.j2
+    dest: /usr/local/sbin/router-auto-upgrade
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - router-auto-upgrade.service
+    - router-auto-upgrade.timer
+  notify: Reload systemd
+
+- name: Apply unit changes before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the timer
+  ansible.builtin.systemd_service:
+    name: router-auto-upgrade.timer
+    enabled: true
+    state: started

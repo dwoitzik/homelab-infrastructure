@@ -298,6 +298,8 @@
       tags: [ansible_drift_check]
     - role: oci_capacity_claim
       tags: [oci_capacity_claim]
+    - role: router_auto_upgrade
+      tags: [router_auto_upgrade]
 
 # Oracle Cloud Always Free VM (ADR-091), reached over the tailnet via rpi-srv-02.
 - name: Configure the offsite restic target

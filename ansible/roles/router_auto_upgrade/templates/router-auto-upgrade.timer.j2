@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly RouterOS/RouterBOOT upgrade window
+
+[Timer]
+OnCalendar={{ router_auto_upgrade_on_calendar }}
+Persistent=false
+
+[Install]
+WantedBy=timers.target
