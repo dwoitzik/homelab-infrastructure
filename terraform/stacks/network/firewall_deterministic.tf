@@ -317,7 +317,7 @@ resource "routeros_ip_firewall_filter" "fwd_09g_dmz_to_loki_push" {
   dst_port     = "3101"
   protocol     = "tcp"
   place_before = routeros_ip_firewall_filter.fwd_10_srv_to_wan.id
-  comment      = "09g: DMZ - promtail push to traefik-loki-dmz (push route only)"
+  comment      = "09g: DMZ - Alloy log push to traefik-loki-dmz (push route only)"
 
   lifecycle {
     ignore_changes = [place_before]
