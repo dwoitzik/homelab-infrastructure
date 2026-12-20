@@ -621,6 +621,11 @@ read-only live check. Nothing here is fixed yet.
       Done: confirmed live (a burst from one LAN host got a second LAN host 429s, a
       distinct header did not). The Immich, Jellyfin and Rybbit routes now key tunnel
       requests (from the cloudflared pods) by the header and direct ones by address.
+      Limit: the router masquerades Heimnetz, MGMT and Admin traffic to the server VLAN
+      (`srcnat_masquerade_*_to_srv`), so those clients all arrive as 10.0.20.1 and still
+      share one bucket; only server-VLAN hosts get their own (tailnet clients come through
+      the subnet router's SNAT). Before the tests, websecure had served about two 429s in
+      30 days, so the shared bucket is not hurting anyone today.
 - [x] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
       Assistant's own backup (all tars carry the copy's mtime)
       Done: on the NFS server every tar carries the copy's mtime, while the metric

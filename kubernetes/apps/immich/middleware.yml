@@ -22,9 +22,9 @@ spec:
     sourceCriterion:
       requestHeaderName: Cf-Connecting-Ip
 ---
-# Requests that reach Traefik directly (LAN, VPN) carry no Cf-Connecting-Ip;
-# keyed by that header they would all share one bucket. No sourceCriterion
-# means Traefik keys on the client address.
+# Direct (LAN/VPN) requests carry no Cf-Connecting-Ip; without a sourceCriterion
+# Traefik keys on the client address. The router masquerades Heimnetz, MGMT and
+# Admin to 10.0.20.1, so clients from those networks still share one bucket.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
