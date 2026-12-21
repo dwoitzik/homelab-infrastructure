@@ -39,7 +39,7 @@ spec:
       containers:
         - name: scanopy-server
           # Renovate tracks this tag going forward.
-          image: ghcr.io/scanopy/scanopy/server:v0.20.5@sha256:4375a5a53b218e27516ab855b99636ef042871181c347e7effaf062709d594a1
+          image: ghcr.io/scanopy/scanopy/server:v0.20.6@sha256:18e2e6466abd6e06747bc51f38a754bef03a50ea4c4f21b47807c5aaa19f09f3
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
