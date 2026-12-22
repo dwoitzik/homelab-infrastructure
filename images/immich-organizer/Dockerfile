@@ -2,7 +2,7 @@
 
 # Sorts the Immich library into albums (trips, memes, documents); see
 # kubernetes/apps/immich/README.md.
-FROM python:3.14-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
+FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
 
 ARG ORGANIZER_VERSION=1.0.0
 
