@@ -1,8 +1,9 @@
 # Used by router-auto-upgrade on the Proxmox host (ansible/roles/router_auto_upgrade).
 # The terraform user cannot reboot; this one can, but only over REST from that host.
 resource "routeros_system_user_group" "auto_upgrade" {
-  name    = "auto-upgrade"
-  policy  = ["read", "write", "reboot", "api", "rest-api"]
+  name = "auto-upgrade"
+  # RouterOS wants policy for package updates and ftp for writing the export file.
+  policy  = ["read", "write", "reboot", "policy", "ftp", "api", "rest-api"]
   comment = "Managed by Terraform"
 }
 

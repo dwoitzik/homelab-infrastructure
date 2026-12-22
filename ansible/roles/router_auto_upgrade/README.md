@@ -24,7 +24,8 @@ between CNPG's base backups (02:00 to 02:40 UTC) and Velero's R2 upload (04:00 U
    message and leaves the unit failed (`SystemdUnitFailed`); success sends nothing.
 
 Router access is the `auto-upgrade` user (`terraform/stacks/network/auto_upgrade_user.tf`,
-policies read, write, reboot, rest-api, login only from 10.0.10.10), password
+policies read, write, reboot, policy, ftp, api, rest-api, login only from 10.0.10.10; policy
+makes it admin-equivalent, so the source address and the root-only env file matter), password
 `vault_router_auto_upgrade_password`.
 
 ## Metrics

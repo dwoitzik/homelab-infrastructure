@@ -20,10 +20,16 @@ log() { echo "[router-auto-upgrade] $*"; }
 notify() { curl -fsS -m 15 -H "Title: $1" -H "Tags: $2" -H "Priority: high" -d "$3" "$NTFY" >/dev/null || true; }
 
 api() { # api GET|POST path [json]
-  local body="${3:-}" args=(-sk -m "${API_TIMEOUT:-20}" -u "$USER_NAME:$ROUTER_PASSWORD" -X "$1")
+  local body="${3:-}" args=(-fsk -m "${API_TIMEOUT:-20}" -u "$USER_NAME:$ROUTER_PASSWORD" -X "$1")
   [ -n "$body" ] || body='{}'
   [ "$1" = POST ] && args+=(-H "Content-Type: application/json" -d "$body")
   curl "${args[@]}" "$URL/$2"
+}
+# For calls that reboot the router: a dropped connection is expected, an HTTP
+# error (curl 22) means the router refused.
+api_reboot() {
+  api "$@" >/dev/null
+  [ $? -ne 22 ]
 }
 field() { python3 -c 'import json,sys
 try: print(json.load(sys.stdin).get(sys.argv[1], ""))
@@ -116,13 +122,14 @@ wait_for_window() {
   done
 }
 
-# Wait for the reboot triggered by the caller: down (or a fresh uptime), then up.
+# Wait for the reboot triggered by the caller: only an uptime shorter than the
+# wait itself proves it, an earlier reboot in the same run does not.
 wait_reboot() {
   local start=$SECONDS u
   while [ $((SECONDS - start)) -lt 1200 ]; do
     sleep 15
     u=$(uptime_s)
-    if [ "$u" -ge 0 ] && [ "$u" -lt 600 ]; then
+    if [ "$u" -ge 0 ] && [ "$u" -le $((SECONDS - start)) ]; then
       log "router back, uptime ${u}s"
       return 0
     fi
@@ -147,7 +154,7 @@ healthy() {
 mkdir -p "$STATE"
 [ -n "$(api GET system/resource | field version)" ] || fail "RouterOS API nicht erreichbar"
 
-API_TIMEOUT=90 api POST system/package/update/check-for-updates >/dev/null
+API_TIMEOUT=90 api POST system/package/update/check-for-updates >/dev/null || fail "Suche nach RouterOS-Updates fehlgeschlagen"
 upd=$(api GET system/package/update)
 installed=$(field installed-version <<<"$upd")
 latest=$(field latest-version <<<"$upd")
@@ -180,7 +187,7 @@ api POST export '{"file":"pre-auto-upgrade"}' >/dev/null || fail "Export vor dem
 
 if [ "$ros_due" = 1 ]; then
   log "installing RouterOS $latest (from $installed)"
-  API_TIMEOUT=300 api POST system/package/update/install >/dev/null
+  API_TIMEOUT=300 api_reboot POST system/package/update/install || fail "RouterOS-Installation abgelehnt"
   wait_reboot || fail "Router nach RouterOS-Update auf $latest nicht zurück"
   now=$(api GET system/resource | field version | cut -d' ' -f1)
   [ "$now" = "$latest" ] || fail "RouterOS ist $now statt $latest"
@@ -192,9 +199,9 @@ fi
 if [ "$fw_due" = 1 ]; then
   target=$(field upgrade-firmware <<<"$rb")
   log "upgrading RouterBOOT $(field current-firmware <<<"$rb") -> $target"
-  api POST system/routerboard/upgrade >/dev/null
+  api POST system/routerboard/upgrade >/dev/null || fail "RouterBOOT-Update abgelehnt"
   sleep 20
-  API_TIMEOUT=10 api POST system/reboot >/dev/null
+  API_TIMEOUT=10 api_reboot POST system/reboot || fail "Neustart abgelehnt"
   wait_reboot || fail "Router nach RouterBOOT-Update nicht zurück"
   now=$(api GET system/routerboard | field current-firmware)
   [ "$now" = "$target" ] || fail "RouterBOOT ist $now statt $target"
