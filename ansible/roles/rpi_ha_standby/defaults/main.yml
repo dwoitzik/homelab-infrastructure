@@ -11,7 +11,7 @@ rpi_ha_standby_data_root: /mnt/ssd/ha-standby
 rpi_ha_standby_litestream_replica_root: /mnt/ssd/litestream-replicas
 
 # Same tags and digests as kubernetes/apps/{headscale,vaultwarden}; Renovate bumps both.
-rpi_ha_standby_headscale_image: "ghcr.io/juanfont/headscale:v0.29.8@sha256:f549a444481d7ab0ad8b506a7ee43cadb00001a20fbaec34b56f8ccb136735e0"
+rpi_ha_standby_headscale_image: "ghcr.io/juanfont/headscale:v0.29.9@sha256:283bc78297214ae91da36c90ac0ee71c81a98afc2d47e0f4bd1eecde049ae1c8"
 rpi_ha_standby_headscale_host_port: 8082
 
 rpi_ha_standby_vaultwarden_image: "vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f"
