@@ -2,7 +2,7 @@
 # The terraform user cannot reboot; this one can, but only over REST from that host.
 resource "routeros_system_user_group" "auto_upgrade" {
   name    = "auto-upgrade"
-  policy  = ["read", "write", "reboot", "rest-api"]
+  policy  = ["read", "write", "reboot", "api", "rest-api"]
   comment = "Managed by Terraform"
 }
 
