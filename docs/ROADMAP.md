@@ -643,6 +643,50 @@ read-only live check. Nothing here is fixed yet.
       auto-merge replaced a pod during the backup.
       Done: emptyDirs are skipped and nothing auto-merges from 02:00 to 06:00 UTC (#1630).
 
+### Found while fact-checking videos and a reader comment (2026-12-22)
+
+Read-only findings from the blog and YouTube sessions. Nothing was changed.
+
+- [ ] Immich library snapshots on rpi-srv-02 keep one day instead of 30. Live on
+      2026-12-22 `/mnt/ssd/immich-library/snapshots/` holds exactly one snapshot
+      (`20261222-013007`) although the journal shows twelve successful runs. Cause: the
+      prune cron in `ansible/roles/immich_library_mirror_target/tasks/main.yml:23-32`
+      tests `find "$d" -maxdepth 0 -mtime +30`, and `immich-library-backup.sh.j2` copies
+      with `rsync -rltH`, so `-t` gives every snapshot directory the source directory's
+      mtime (2026-10-18). Every snapshot is "older than 30 days" from day one and the
+      05:15 cron removes all but the newest. Fix: take the age from the directory name
+      (`YYYYmmdd-HHMMSS`) instead of the mtime, then add a snapshot-count metric and an
+      alert below 2. The stale alert cannot see this because every run succeeds. The
+      README and script header promise a recovery window that does not exist today.
+- [ ] Same host: `immich_offsite_backup` is not rolled out (`/etc/immich-offsite-backup`
+      missing, no timer; matches #1697) and `/mnt/ssd` is 88 % full (78 of 94 GB, library
+      76 GB). Thirty hardlinked snapshots need headroom for changed files; check before
+      the prune fix lands.
+- [ ] `DOCKER-USER` on ct-dmz-proxy-01 is empty. `iptables -L DOCKER-USER -n` and
+      `nft list chain ip filter DOCKER-USER` show no rules; the role
+      (`ansible/roles/nginx_proxy_manager/tasks/main.yml:96-115`, #603) wants ACCEPT for
+      tcp 80/81 from 10.0.0.0/8 and DROP for the rest. Likely cause: the rules are
+      inserted with `ansible.builtin.iptables` and never persisted; the LXC booted on
+      2026-12-04 17:37 and Docker restarted on 2026-12-12. Only 443 is forwarded from
+      outside (#654), so this is the second layer, not the first. Fix: persist the rules
+      (own nftables table with a unit, as on the Pis, or a unit ordered after
+      docker.service) and add a "DOCKER-USER has rules" check to
+      `crowdsec-healthcheck.sh`. Not checked: whether `ansible_drift_check` reports it.
+      Before fixing, save the empty-chain output: the planned NPM + CrowdSec video uses
+      it as evidence.
+- [ ] No `absent()` alert for `/mnt/ssd` on rpi-srv-02. `HostFilesystemReadOnly`
+      (`kubernetes/system/monitoring/silent-failure-alerts.yml:393`) only fires while the
+      series exists; if the mount disappears, only the 36 h stale alerts remain.
+      Suggested: `absent(node_filesystem_readonly{instance="10.0.20.3:9100",
+      mountpoint="/mnt/ssd"})` with `for: 10m`. Raised by a reader on dev.to.
+- [ ] `kubernetes/apps/immich/README.md` ("Known gotchas") and ADR-061 state as fact that
+      the Immich app refuses sync and upload against an older server ("the app-side
+      guard"). The app source only sets `VersionStatus.serverOutOfDate` for display, and
+      the upstream upgrade docs call the app compatible with the current and prior major.
+      Proven is the observation (twice app ahead of server, twice aligning fixed it).
+      Reword both to "observed twice, mechanism not confirmed upstream". The blog post
+      was corrected on 2026-12-22.
+
 ## Later
 
 - [x] Publication hygiene: provider IDs, WAN details, audit lists and investigation
