@@ -257,7 +257,7 @@ spec:
         # immich's mobile app refuses to sync/upload while the server is older
         # than the app, so keep this and the ML image in step with the app's
         # version -- see ADR-061.
-        image: ghcr.io/immich-app/immich-server:v4.0.0@sha256:88829492f94adbfd74200408039fb0be870ebeff1c374976a55a8bfdc7f90ed0
+        image: ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
         securityContext:
           allowPrivilegeEscalation: false
           readOnlyRootFilesystem: true
@@ -382,7 +382,7 @@ spec:
       # restart.
       initContainers:
       - name: fix-cache-ownership
-        image: ghcr.io/immich-app/immich-machine-learning:v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
+        image: ghcr.io/immich-app/immich-machine-learning:v4.0.1@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5
         command: ["chown", "-R", "65534:65534", "/cache"]
         securityContext:
           allowPrivilegeEscalation: false
@@ -401,7 +401,7 @@ spec:
           mountPath: /cache
       containers:
       - name: immich-ml
-        image: ghcr.io/immich-app/immich-machine-learning:v4.0.0@sha256:bf48002b2d1a0e0a63fd4c9d9f43e554fc92c3f488bcf11952f3efe33fb5ca87
+        image: ghcr.io/immich-app/immich-machine-learning:v4.0.1@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5
         securityContext:
           runAsNonRoot: true
           runAsUser: 65534
