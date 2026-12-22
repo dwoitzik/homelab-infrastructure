@@ -2,7 +2,8 @@
 # The terraform user cannot reboot; this one can, but only over REST from that host.
 resource "routeros_system_user_group" "auto_upgrade" {
   name = "auto-upgrade"
-  # RouterOS wants policy and test for package updates, plus ftp for the export file.
+  # Tested as a set for update checks, export to a file and reboot. REST sessions
+  # keep their old rights, so a change here only shows after a router reboot.
   policy  = ["read", "write", "reboot", "policy", "test", "ftp", "api", "rest-api"]
   comment = "Managed by Terraform"
 }
