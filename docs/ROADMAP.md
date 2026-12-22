@@ -147,6 +147,13 @@ or 120 % used) pages.
       the Dependency Dashboard. Revisit Nextcloud with Nextcloud 36, which lists 19.
       Done: all five CNPG clusters on 19.0 with identical row counts (#1668, #1672,
       #1673, #1675, #1677), Authelia's Pi standby reseeded on 19, Nextcloud 35 (#1679).
+- [ ] Delete the PostgreSQL 17 barman catalogs in Garage, `s3://cnpg-backups/<name>/postgres-<name>/`
+      for authelia, firefly, n8n, scanopy and synapse (1308 objects, 923 MB, 732 MB of it
+      n8n). Nothing archives there since the upgrades, so the ObjectStore retention no
+      longer prunes them (`kubernetes/system/postgres/README.md`). Due after 2026-12-26 18:41 UTC: with the 7-day recovery
+      window, no PITR target then predates the last upgrade (authelia, first pg19
+      recoverability point 2026-12-19 18:40 UTC). Check `kubectl -n database get
+      objectstore -o yaml` (`status.serverRecoveryWindow`) before deleting.
 
 ### Reliability
 
@@ -250,16 +257,24 @@ so they get fixed in this repo.
       NS delegation of the subdomain), or give players `doing-sigma.gl.joinmc.link`. ADR-055's
       path for the IPv6 setting is outdated: it is now per agent (Agents, agent, "Allow IPv6"),
       and it is off.
-- [ ] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
+- [x] Probe `mc.woitzik.dev` from outside. STEADY-STATE.md says it is not probed, so this
       outage paged nobody. Use a server-list ping with `mc.woitzik.dev` in the handshake (TCP
       connect plus status response); a plain TCP check passes, because the relay accepts the
       connection before resetting it.
-- [ ] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
+      Done: blackbox `minecraft-external` sends a server-list ping through the relay with the
+      playit hostname in the handshake (35252 and 25565) and passes only on a real status
+      answer; `minecraft-external-dns` checks the public SRV of `mc.woitzik.dev`. Alert
+      `MinecraftExternalProbeFailed` (warning, Discord). A ping naming `mc.woitzik.dev`
+      would fail permanently until the item above is fixed, so it is not alerted on; when
+      that item is fixed, add `mc.woitzik.dev` to the module's handshake.
+- [x] `ansible/roles/adguard/templates/AdGuardHome.yaml.j2`: the comment above the
       `mc.woitzik.dev` rewrite says NPM's published 25565/25566 ports "have no actual stream
       config behind them". That contradicts #903 and ADR-055, which add the stream proxy.
       Update the comment.
-- [ ] `terraform/stacks/network/qos.tf`: the comment says "68M of the 75 Mbit upload",
+      Done (#1580).
+- [x] `terraform/stacks/network/qos.tf`: the comment says "68M of the 75 Mbit upload",
       while #1068, #1075 and the commit message give 74 Mbit/s measured. Settle the number.
+      Done: 74 Mbit/s measured (#1075), 68M is about 90% of it.
 
 ### Smart home (Home Assistant)
 
@@ -422,9 +437,10 @@ Wrong docs and ADRs:
       059ba84f (2026-08-13) says the k3s pods inherited `woitzik.dev`. Add a note on what
       happened to step 0.
       Done (#1564).
-- [ ] ADR-024: the `vm-211-disk-1` follow-up (attach in `vm.tf`) is still open, and the ADR
+- [x] ADR-024: the `vm-211-disk-1` follow-up (attach in `vm.tf`) is still open, and the ADR
       still describes a hostPath mount; #1176 moved it to a local PV.
       ADR corrected (#1564); attaching `vm-211-disk-1` in `vm.tf` is still open.
+      Done: declared as `scsi1` in `vm.tf`; plan shows no changes (`disk` is ignored).
 - [x] ADR-022 is "Accepted (decision only, migration not yet executed)"; ADR-029 chose a
       warm standby instead. Mark it superseded by ADR-029.
       Done (#1548).
@@ -583,8 +599,12 @@ read-only live check. Nothing here is fixed yet.
       the raft snapshot.
       Done: 3 shares, threshold 2. The old shares stay as `vault_unseal_key_*_previous`
       because raft snapshots in backups taken before the rekey need them.
-- [ ] Delete `vault_unseal_key_*_previous` from Ansible Vault once no Velero backup from
-      before 2026-12-20 is left (`kubectl -n velero get backups.velero.io`)
+- [ ] Delete `vault_unseal_key_*_previous` from Ansible Vault once no backup from before
+      the rekey (2026-12-19, about 23:00 UTC) is left. Due 2027-01-11: the last pre-rekey
+      Velero backup (`manual-velero-1145-20261219`) expires 2026-12-26 20:02 UTC, but
+      Vault's raft volume is a local-path PVC on vm-srv-k3s-11, so its PBS image holds it
+      too, and `keep-weekly=4` keeps the 2026-12-13 snapshot until the 2027-01-11 run.
+      Check `kubectl -n velero get backups.velero.io` and the PBS list for VM 211 first.
 - [x] RAPL `energy_uj` is world-readable on the host and inside every LXC, the DMZ ones
       included (PLATYPUS side channel, ADR-034 amendment): group-only udev rule.
       Done (#1606): the unprivileged LXCs, DMZ included, can no longer read it.
@@ -594,15 +614,28 @@ read-only live check. Nothing here is fixed yet.
       and CI pin 1.10.5. The toolbox is now built from `hashicorp/terraform` (1.17.3),
       CI pins the same version, and `scripts/check-terraform-version.sh` fails CI when
       they differ
-- [ ] `vm.tf`: live `scsi0` on k3s-11 has `mbps_wr=150/200`, the code says 50/75
+- [x] `vm.tf`: live `scsi0` on k3s-11 has `mbps_wr=150/200`, the code says 50/75
       (`disk` is in `ignore_changes`)
-- [ ] Immich rate limit keys on `Cf-Connecting-Ip`; LAN requests carry no such header
+      Done: code says 150/200; k3s-12/13 match live at 100/150.
+- [x] Immich rate limit keys on `Cf-Connecting-Ip`; LAN requests carry no such header
       and may share one bucket (unverified)
-- [ ] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
+      Done: confirmed live (a burst from one LAN host got a second LAN host 429s, a
+      distinct header did not). The Immich, Jellyfin and Rybbit routes now key tunnel
+      requests (from the cloudflared pods) by the header and direct ones by address.
+      Limit: the router masquerades Heimnetz, MGMT and Admin traffic to the server VLAN
+      (`srcnat_masquerade_*_to_srv`), so those clients all arrive as 10.0.20.1 and still
+      share one bucket; only server-VLAN hosts get their own (tailnet clients come through
+      the subnet router's SNAT). Before the tests, websecure had served about two 429s in
+      30 days, so the shared bucket is not hurting anyone today.
+- [x] `HomeAssistantBackupStale` may measure the copy to NFS rather than Home
       Assistant's own backup (all tars carry the copy's mtime)
+      Done: on the NFS server every tar carries the copy's mtime, while the metric
+      happened to read HA's mtime through the client's attribute cache. The script now
+      reads HA's own backup directory, and `HomeAssistantBackupCopyStale` covers the copy.
 - [x] Renovate Dependency Dashboard (#1119) has not been updated since 2026-12-07.
       Done: updates again since the run-length fix (#1579).
-- [ ] RouterOS rule `fwd_09g` comment still says "promtail push" (Alloy since #1571)
+- [x] RouterOS rule `fwd_09g` comment still says "promtail push" (Alloy since #1571)
+      Done: comment says Alloy now.
 - [x] First Velero pod-volume backup of the `thread-matter-backup` PVC: confirm it is in
       `daily-backup` and `daily-offsite`.
       Done: in both (2026-12-15).

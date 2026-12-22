@@ -1,6 +1,7 @@
 # WAN upload shaping (bufferbloat). A queue tree on ether1 also shapes
-# FastTrack'ed packets and never sees inter-VLAN traffic; 68M of the 75 Mbit
-# upload keeps this queue, not the modem's buffer, as the bottleneck.
+# FastTrack'ed packets and never sees inter-VLAN traffic; 68M (about 90% of the
+# measured 74 Mbit/s upload) keeps this queue, not the modem's buffer, as the
+# bottleneck.
 resource "routeros_queue_type" "cake_wan_up" {
   name          = "cake-wan-up"
   kind          = "cake"

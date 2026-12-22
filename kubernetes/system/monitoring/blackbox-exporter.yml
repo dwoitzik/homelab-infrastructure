@@ -66,6 +66,32 @@ data:
           query_response:
             - expect: "^SSH-2.0-"
           preferred_ip_protocol: ip4
+      # Minecraft server-list ping (handshake, status request, ping) with the
+      # playit hostname in the handshake: the relay routes on that name and
+      # answers protocol 0 "Offline" when the tunnel or server is down.
+      minecraft_status_playit:
+        prober: tcp
+        timeout: 10s
+        tcp:
+          preferred_ip_protocol: ip4
+          query_response:
+            - send: "\x20\x00\x00\x1adoing-sigma.gl.joinmc.link\x63\x63\x01\x01\x00\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00"
+            - expect: '"version":\{"name":"([^"]+)","protocol":[1-9]'
+              labels:
+                - name: version
+                  value: "${1}"
+      # Public SRV of mc.woitzik.dev must point at the playit address probed above
+      # (terraform/stacks/cloudflare, mc_playit_hostname and mc_playit_port).
+      dns_mc_srv:
+        prober: dns
+        timeout: 5s
+        dns:
+          query_name: _minecraft._tcp.mc.woitzik.dev
+          query_type: SRV
+          preferred_ip_protocol: ip4
+          validate_answer_rrs:
+            fail_if_none_matches_regexp:
+              - '\s35252\s+doing-sigma\.gl\.joinmc\.link\.$'
       http_2xx_skip_tls:
         prober: http
         timeout: 5s

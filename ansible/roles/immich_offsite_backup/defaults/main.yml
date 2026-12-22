@@ -16,3 +16,8 @@ immich_offsite_backup_limit_upload: 4000
 immich_offsite_backup_keep_daily: 7
 immich_offsite_backup_keep_weekly: 5
 immich_offsite_backup_keep_monthly: 12
+# Recovery copies on the SSD that go offsite alongside the photos (tag host-state).
+immich_offsite_backup_state_paths:
+  - /mnt/ssd/critical-state
+  - /mnt/ssd/k3s-kine
+  - /mnt/ssd/host-state

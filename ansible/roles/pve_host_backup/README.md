@@ -15,6 +15,13 @@ On `pve_hosts`:
   `pve-host-config-<UTC timestamp>.tar.gz` to the `pve-host-config` bucket, then deletes
   objects older than `pve_host_backup_retention_days` (30). Pruning only runs after a
   successful upload.
+- After the upload it copies the archive and a tarball of the whole `terraform-state`
+  bucket (read with the runner's state key) to `/var/lib/host-state` and rsyncs that to
+  rpi-srv-02, `/mnt/ssd/host-state` (user `host-state-backup`, write-only `rrsync`, own
+  key `/root/.ssh/host_state_backup_ed25519`), keeping the newest
+  `pve_host_backup_copy_keep` (14) of each. Both otherwise live only in Garage on the
+  archive disk. `host_state_copy_last_success_timestamp_seconds` feeds
+  `HostStateCopyStale`; the Pi's offsite restic run takes the directory further.
 - On success it writes `pve_config_backup_last_success_timestamp_seconds` to
   `pve_config_backup.prom` in the textfile collector.
 - `pve-config-backup.service` (oneshot) and `pve-config-backup.timer`: daily 04:00, one

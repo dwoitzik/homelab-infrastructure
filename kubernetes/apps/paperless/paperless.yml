@@ -80,6 +80,10 @@ spec:
         ports:
         - containerPort: 8000
         env:
+        # The image's init-compile-bytecode step skips itself on this flag;
+        # otherwise compileall logs ~5000 lines of EROFS errors on every start.
+        - name: S6_READ_ONLY_ROOT
+          value: "1"
         - name: PAPERLESS_REDIS
           value: redis://redis-paperless:6379
         - name: PAPERLESS_DBHOST

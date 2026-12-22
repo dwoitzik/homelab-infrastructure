@@ -228,85 +228,88 @@ data:
     mv "/tmp/velero-${VELERO_VERSION}-linux-amd64/velero" /usr/local/bin/velero
     chmod +x /usr/local/bin/velero
 
-    log "clearing any leftovers from a previous run in $NS (pure scratch space, safe to blanket-clear)"
-    # serviceaccounts included: the restore recreates the source namespace's
-    # default SA here, and leaving it behind gives the ArgoCD app that owns that
-    # SA a phantom extra resource (permanent OutOfSync).
-    timeout 130 kubectl delete pods,deployments,replicasets,statefulsets,pvc,services,configmaps,secrets,serviceaccounts,ingressroutes.traefik.io \
-      --all -n "$NS" --ignore-not-found --wait=true --timeout=120s || true
-    # Restored copies of the source namespace's NetworkPolicies; Velero skips
-    # existing names, so leftovers would pin a stale policy set forever.
-    timeout 30 kubectl delete networkpolicies -l velero.io/restore-name -n "$NS" --ignore-not-found || true
+    # Run against both locations: the R2 copy is what is left when the archive disk dies.
+    vault_restore_test() {
+      log "clearing any leftovers from a previous run in $NS (pure scratch space, safe to blanket-clear)"
+      # serviceaccounts included: the restore recreates the source namespace's
+      # default SA here, and leaving it behind gives the ArgoCD app that owns that
+      # SA a phantom extra resource (permanent OutOfSync).
+      timeout 130 kubectl delete pods,deployments,replicasets,statefulsets,pvc,services,configmaps,secrets,serviceaccounts,ingressroutes.traefik.io \
+        --all -n "$NS" --ignore-not-found --wait=true --timeout=120s || true
+      # Restored copies of the source namespace's NetworkPolicies; Velero skips
+      # existing names, so leftovers would pin a stale policy set forever.
+      timeout 30 kubectl delete networkpolicies -l velero.io/restore-name -n "$NS" --ignore-not-found || true
 
-    log "finding latest completed backup"
-    LATEST=$(timeout 30 velero backup get -o json \
-      | jq -r '[.items[] | select(.status.phase=="Completed")] | sort_by(.metadata.creationTimestamp) | last | .metadata.name') \
-      || fail "listing Velero backups timed out or failed"
-    if [ -z "$LATEST" ] || [ "$LATEST" = "null" ]; then
-      fail "no completed Velero backup found"
-    fi
-    log "using backup: $LATEST"
+      log "finding latest completed backup in $1"
+      LATEST=$(timeout 30 velero backup get -o json \
+        | jq -r --arg l "$1" '[.items[] | select(.status.phase=="Completed" and .spec.storageLocation==$l)] | sort_by(.metadata.creationTimestamp) | last | .metadata.name') \
+        || fail "listing Velero backups timed out or failed"
+      if [ -z "$LATEST" ] || [ "$LATEST" = "null" ]; then
+        fail "no completed Velero backup found in $1"
+      fi
+      log "using backup: $LATEST"
 
-    RESTORE_NAME="restore-test-$(date -u +%Y%m%d%H%M)"
-    log "creating restore $RESTORE_NAME from $LATEST (namespace-mapping ${SRC_NS}:${NS})"
-    # `velero restore create --wait` has no timeout of its own -- it blocks
-    # until the Restore reaches a terminal phase, however long that takes.
-    # 900s leaves comfortable room in the 1800s Job deadline for every other
-    # step, while still being long enough for a real, healthy restore.
-    timeout 900 velero restore create "$RESTORE_NAME" \
-      --from-backup "$LATEST" \
-      --include-namespaces "$SRC_NS" \
-      --namespace-mappings "${SRC_NS}:${NS}" \
-      --wait \
-      || fail "restore create --wait timed out after 900s (restore $RESTORE_NAME may still be in progress -- check 'velero restore describe $RESTORE_NAME')"
+      RESTORE_NAME="restore-test-$1-$(date -u +%Y%m%d%H%M)"
+      log "creating restore $RESTORE_NAME from $LATEST (namespace-mapping ${SRC_NS}:${NS})"
+      # `velero restore create --wait` never times out by itself; 900s per location
+      # still fits both restores and the Postgres test into the Job deadline.
+      timeout 900 velero restore create "$RESTORE_NAME" \
+        --from-backup "$LATEST" --include-namespaces "$SRC_NS" \
+        --namespace-mappings "${SRC_NS}:${NS}" \
+        --wait \
+        || fail "restore create --wait timed out after 900s (restore $RESTORE_NAME may still be in progress -- check 'velero restore describe $RESTORE_NAME')"
 
-    PHASE=$(velero restore get "$RESTORE_NAME" -o json | jq -r '.status.phase')
-    ERRORS=$(velero restore get "$RESTORE_NAME" -o json | jq -r '.status.errors // 0')
-    log "restore phase=$PHASE errors=$ERRORS"
-    if [ "$PHASE" != "Completed" ]; then
-      fail "restore phase was $PHASE (expected Completed)"
-    fi
-    if [ "$ERRORS" != "0" ]; then
-      fail "restore reported $ERRORS errors"
-    fi
+      PHASE=$(velero restore get "$RESTORE_NAME" -o json | jq -r '.status.phase')
+      ERRORS=$(velero restore get "$RESTORE_NAME" -o json | jq -r '.status.errors // 0')
+      log "restore phase=$PHASE errors=$ERRORS"
+      if [ "$PHASE" != "Completed" ]; then
+        fail "restore phase was $PHASE (expected Completed)"
+      fi
+      if [ "$ERRORS" != "0" ]; then
+        fail "restore reported $ERRORS errors"
+      fi
 
-    # vault-0's data volume is excluded from Velero; the raft snapshot in the
-    # vault-snapshots PVC is what a Vault restore would use.
-    log "waiting for the restored vault-snapshot pod"
-    if ! kubectl wait --for=condition=Ready pod -l app=vault-snapshot -n "$NS" --timeout=180s; then
-      fail "restored vault-snapshot pod never became Ready"
-    fi
-    SNAP_POD=$(kubectl get pod -l app=vault-snapshot -n "$NS" -o jsonpath='{.items[0].metadata.name}')
+      # vault-0's data volume is excluded from Velero; the raft snapshot in the
+      # vault-snapshots PVC is what a Vault restore would use.
+      log "waiting for the restored vault-snapshot pod"
+      if ! kubectl wait --for=condition=Ready pod -l app=vault-snapshot -n "$NS" --timeout=180s; then
+        fail "restored vault-snapshot pod never became Ready"
+      fi
+      SNAP_POD=$(kubectl get pod -l app=vault-snapshot -n "$NS" -o jsonpath='{.items[0].metadata.name}')
 
-    log "checking the restored raft snapshot against its own SHA256SUMS"
-    SUMS_OUT=$(timeout 60 kubectl exec -n "$NS" "$SNAP_POD" -c vault-snapshot -- sh -c '
-      set -eu
-      f=/snapshots/vault.snap
-      tar -xzOf "$f" SHA256SUMS > /tmp/sums
-      grep -q " state.bin$" /tmp/sums
-      while read -r sum member; do
-        [ "$(tar -xzOf "$f" "$member" | sha256sum | cut -d" " -f1)" = "$sum" ] || { echo "MISMATCH $member"; exit 1; }
-      done < /tmp/sums
-      echo "SUMS_OK $(wc -c < "$f")"
-      cat /snapshots/.last-run') || fail "restored Vault raft snapshot is missing or corrupt: $SUMS_OUT"
-    echo "$SUMS_OUT"
-    SNAP_BYTES=$(echo "$SUMS_OUT" | awk '/^SUMS_OK/ {print $2}')
-    SNAP_TIME=$(echo "$SUMS_OUT" | tail -1)
-    SNAP_EPOCH=$(date -u -d "$(echo "$SNAP_TIME" | sed 's/T/ /; s/Z$//')" +%s) \
-      || fail "restored Vault snapshot has no readable .last-run ($SNAP_TIME)"
-    SNAP_AGE_H=$(( ($(date +%s) - SNAP_EPOCH) / 3600 ))
-    # Daily backup at 05:00, test at 06:00: anything past two days means the hook stopped.
-    if [ "$SNAP_AGE_H" -gt 48 ]; then
-      fail "restored Vault raft snapshot is ${SNAP_AGE_H}h old (taken $SNAP_TIME)"
-    fi
+      log "checking the restored raft snapshot against its own SHA256SUMS"
+      SUMS_OUT=$(timeout 60 kubectl exec -n "$NS" "$SNAP_POD" -c vault-snapshot -- sh -c '
+        set -eu
+        f=/snapshots/vault.snap
+        tar -xzOf "$f" SHA256SUMS > /tmp/sums
+        grep -q " state.bin$" /tmp/sums
+        while read -r sum member; do
+          [ "$(tar -xzOf "$f" "$member" | sha256sum | cut -d" " -f1)" = "$sum" ] || { echo "MISMATCH $member"; exit 1; }
+        done < /tmp/sums
+        echo "SUMS_OK $(wc -c < "$f")"
+        cat /snapshots/.last-run') || fail "restored Vault raft snapshot is missing or corrupt: $SUMS_OUT"
+      echo "$SUMS_OUT"
+      SNAP_BYTES=$(echo "$SUMS_OUT" | awk '/^SUMS_OK/ {print $2}')
+      SNAP_TIME=$(echo "$SUMS_OUT" | tail -1)
+      SNAP_EPOCH=$(date -u -d "$(echo "$SNAP_TIME" | sed 's/T/ /; s/Z$//')" +%s) \
+        || fail "restored Vault snapshot has no readable .last-run ($SNAP_TIME)"
+      SNAP_AGE_H=$(( ($(date +%s) - SNAP_EPOCH) / 3600 ))
+      # Daily backup at 05:00, test at 06:00: anything past two days means the hook stopped.
+      if [ "$SNAP_AGE_H" -gt 48 ]; then
+        fail "restored Vault raft snapshot is ${SNAP_AGE_H}h old (taken $SNAP_TIME)"
+      fi
 
-    log "PASS: Vault raft snapshot from backup $LATEST is intact (${SNAP_BYTES} bytes, ${SNAP_AGE_H}h old)"
+      log "PASS: Vault raft snapshot from backup $LATEST is intact (${SNAP_BYTES} bytes, ${SNAP_AGE_H}h old)"
 
-    log "cleaning up"
-    timeout 30 velero restore delete "$RESTORE_NAME" --confirm || true
-    timeout 30 kubectl delete pods,deployments,replicasets,statefulsets,pvc,services,configmaps,secrets,serviceaccounts,ingressroutes.traefik.io \
-      --all -n "$NS" --ignore-not-found --wait=false || true
-    timeout 30 kubectl delete networkpolicies -l velero.io/restore-name -n "$NS" --ignore-not-found || true
+      log "cleaning up"
+      timeout 30 velero restore delete "$RESTORE_NAME" --confirm || true
+      timeout 30 kubectl delete pods,deployments,replicasets,statefulsets,pvc,services,configmaps,secrets,serviceaccounts,ingressroutes.traefik.io \
+        --all -n "$NS" --ignore-not-found --wait=false || true
+      timeout 30 kubectl delete networkpolicies -l velero.io/restore-name -n "$NS" --ignore-not-found || true
+    }
+
+    vault_restore_test default
+    vault_restore_test r2-offsite
 
     PG_NS=cnpg-restore-test
     PG_SRC=postgres-firefly
@@ -379,7 +382,7 @@ spec:
     spec:
       ttlSecondsAfterFinished: 604800
       # Vault restore (~2 min) plus the Postgres recovery (~5 min, up to 16 min waits).
-      activeDeadlineSeconds: 2700
+      activeDeadlineSeconds: 3600
       backoffLimit: 0
       template:
         spec:

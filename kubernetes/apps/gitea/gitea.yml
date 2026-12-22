@@ -26,6 +26,18 @@ spec:
     metadata:
       labels:
         app: gitea
+      annotations:
+        # Velero copies files while Gitea writes, so gitea.db in a backup can be
+        # torn. This writes a consistent copy to /data/backup first (as git, so
+        # Gitea's own files keep their owner); a failed check keeps the last copy.
+        pre.hook.backup.velero.io/container: gitea
+        pre.hook.backup.velero.io/command: >-
+          ["su-exec", "git:git", "sh", "-c", "mkdir -p /data/backup &&
+          sqlite3 /data/gitea/gitea.db '.timeout 30000' '.backup /data/backup/gitea.db.tmp' &&
+          sqlite3 /data/backup/gitea.db.tmp 'PRAGMA integrity_check' | grep -qx ok &&
+          mv /data/backup/gitea.db.tmp /data/backup/gitea.db"]
+        pre.hook.backup.velero.io/on-error: Continue
+        pre.hook.backup.velero.io/timeout: 2m
     spec:
       priorityClassName: node-pinned-stateful
       dnsConfig:

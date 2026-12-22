@@ -1,6 +1,7 @@
 #!/bin/bash
 # Copies Home Assistant's own nightly backups to the nfs-client PVC that
-# Velero takes daily and offsite, then reports the newest copy's age.
+# Velero takes daily and offsite. Reports the newest backup HA wrote and the
+# time of the last good copy; the copies' mtimes on the NFS server are not reliable.
 set -euo pipefail
 
 SRC="{{ home_assistant_config_dir }}/backups/"
@@ -10,9 +11,9 @@ PROM="{{ home_assistant_textfile_dir }}/home_assistant_backup.prom"
 mountpoint -q "{{ home_assistant_backup_mount }}"
 rsync -a --delete "$SRC" "$DST"
 
-newest=$(find "$DST" -maxdepth 1 -name '*.tar' -printf '%T@\n' | sort -n | tail -1)
+newest=$(find "$SRC" -maxdepth 1 -name '*.tar' -printf '%T@\n' | sort -n | tail -1)
 {
-  echo "# HELP home_assistant_backup_newest_timestamp_seconds mtime of the newest HA backup on the NFS copy"
+  echo "# HELP home_assistant_backup_newest_timestamp_seconds mtime of the newest backup Home Assistant wrote"
   echo "# TYPE home_assistant_backup_newest_timestamp_seconds gauge"
   echo "home_assistant_backup_newest_timestamp_seconds ${newest:-0}"
   echo "# HELP home_assistant_backup_copy_last_success_seconds time of the last successful copy"

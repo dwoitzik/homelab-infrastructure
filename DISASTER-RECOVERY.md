@@ -296,6 +296,21 @@ and Vaultwarden are not in it: litestream replicates them to the same SSD contin
    Vault. The snapshot is sealed with the old cluster's keys, so it still needs the old
    unseal keys (section 4).
 
+## 5d. Terraform state and the Proxmox host config from rpi-srv-02
+
+Both normally live in Garage, on the archive disk. `pve-config-backup` on the Proxmox
+host also copies them daily to rpi-srv-02, `/mnt/ssd/host-state/` (`pve-host-config/`
+and `terraform-state/terraform-state-<UTC time>.tar.gz` with every stack's state, 14 of
+each). Once the Oracle VM exists, the Pi's offsite restic run (tag `host-state`) also
+carries `/mnt/ssd/host-state`, `/mnt/ssd/critical-state` and `/mnt/ssd/k3s-kine` out of
+the house.
+
+1. Copy the newest tarball off the Pi as root (directory 0700, user `host-state-backup`).
+2. Recreate the `terraform-state` bucket in Garage and upload each
+   `<stack>/terraform.tfstate` under the same key, or point a stack at a local backend
+   for a one-off plan.
+3. `terraform plan` per stack must show no changes before anything is applied.
+
 ## 6. Backup layer, then bulk workload rollout
 
 1. Confirm a PBS backup job actually exists (`pvesh get /cluster/backup`) — this

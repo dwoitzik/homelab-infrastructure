@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
 
   nzbhydra2:
-    image: lscr.io/linuxserver/nzbhydra2:latest@sha256:d52ce7b5706f9b18367508fe8b6f2f492107f6b0387b8f619eae14319330240f
+    image: lscr.io/linuxserver/nzbhydra2:latest@sha256:d482d360d9d18b348dc990f0a4b8975a8cba13de6b2a43b4e72b29b2617e4ac6
     container_name: nzbhydra2
     networks:
       - media-acq-net

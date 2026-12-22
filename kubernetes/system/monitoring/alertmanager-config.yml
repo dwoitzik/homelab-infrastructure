@@ -135,7 +135,7 @@ spec:
         matchers:
           - matchType: "=~"
             name: alertname
-            value: "KubeNodeNotReady|CertManagerCertExpirySoon|VeleroBackupPartialFailure"
+            value: "KubeNodeNotReady|CertManagerCertExpirySoon|VeleroBackupPartialFailure|MinecraftExternalProbeFailed"
       # 2026-08-16: ProxmoxStorageCapacityHigh (severity: warning, 85% threshold,
       # storage-capacity-alerts.yml) was NOT reaching Discord at all -- only the
       # 93% Critical variant was, via the generic severity=critical route above.
@@ -183,7 +183,7 @@ spec:
         matchers:
           - matchType: "=~"
             name: alertname
-            value: "ZFSPoolMetricsStale|ZFSScrubOverdue|PBSVerifyStale|CNPGBackupCatalogUnknown|ExternalSecretsMetricsMissing|LXCMemoryMetricsStale|SmartNvmeMetricsStale|CrowdSecAcquisitionSourceMissing|HomeAssistantBackupStale|WlanPresenceStale"
+            value: "ZFSPoolMetricsStale|ZFSScrubOverdue|PBSVerifyStale|CNPGBackupCatalogUnknown|ExternalSecretsMetricsMissing|LXCMemoryMetricsStale|SmartNvmeMetricsStale|CrowdSecAcquisitionSourceMissing|HomeAssistantBackupStale|HomeAssistantBackupCopyStale|WlanPresenceStale"
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
