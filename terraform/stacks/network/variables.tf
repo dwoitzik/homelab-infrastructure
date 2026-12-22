@@ -19,3 +19,9 @@ variable "mikrotik_insecure" {
   default     = true
   description = "Whether to allow insecure (self-signed) SSL certificates"
 }
+
+variable "router_auto_upgrade_password" {
+  type        = string
+  sensitive   = true
+  description = "Password of the auto-upgrade user that the Proxmox host uses for RouterOS and RouterBOOT upgrades"
+}

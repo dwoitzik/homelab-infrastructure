@@ -608,7 +608,8 @@ read-only live check. Nothing here is fixed yet.
 - [x] RAPL `energy_uj` is world-readable on the host and inside every LXC, the DMZ ones
       included (PLATYPUS side channel, ADR-034 amendment): group-only udev rule.
       Done (#1606): the unprivileged LXCs, DMZ included, can no longer read it.
-- [ ] Router RouterBOOT firmware is 7.19.4 while RouterOS is 7.24.1
+- [x] Router RouterBOOT firmware is 7.19.4 while RouterOS is 7.24.1
+      Done: `router_auto_upgrade` keeps RouterOS and RouterBOOT current at night
 - [x] Terraform: the network state was written by 1.14.9, `atlantis_terraform_version`
       and CI pin 1.10.5. The toolbox is now built from `hashicorp/terraform` (1.17.3),
       CI pins the same version, and `scripts/check-terraform-version.sh` fails CI when

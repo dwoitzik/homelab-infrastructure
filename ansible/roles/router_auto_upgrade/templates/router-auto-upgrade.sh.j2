@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+# Upgrades RouterOS (once a release is old enough) and then RouterBOOT on the
+# MikroTik, inside a night window with nothing else crossing the router.
+set -uo pipefail
+exec 9>/run/router-auto-upgrade.lock
+flock -n 9 || exit 0
+
+URL="{{ router_auto_upgrade_url }}/rest"
+USER_NAME="{{ router_auto_upgrade_user }}"
+STATE="{{ router_auto_upgrade_state_dir }}"
+PROM="{{ router_auto_upgrade_textfile_dir }}/router_auto_upgrade.prom"
+NTFY="https://ntfy.sh/{{ router_auto_upgrade_ntfy_topic }}"
+MIN_AGE_DAYS={{ router_auto_upgrade_min_release_age_days }}
+LATEST_START="{{ router_auto_upgrade_latest_start_utc }}"
+VMID={{ router_auto_upgrade_k3s_server_vmid }}
+KEY="{{ router_auto_upgrade_ssh_key }}"
+PI="{{ router_auto_upgrade_pi }}"
+
+log() { echo "[router-auto-upgrade] $*"; }
+notify() { curl -fsS -m 15 -H "Title: $1" -H "Tags: $2" -H "Priority: high" -d "$3" "$NTFY" >/dev/null || true; }
+
+api() { # api GET|POST path [json]
+  local body="${3:-}" args=(-fsk -m "${API_TIMEOUT:-20}" -u "$USER_NAME:$ROUTER_PASSWORD" -X "$1")
+  [ -n "$body" ] || body='{}'
+  [ "$1" = POST ] && args+=(-H "Content-Type: application/json" -d "$body")
+  curl "${args[@]}" "$URL/$2"
+}
+# For calls that reboot the router: a dropped connection is expected, an HTTP
+# error (curl 22) means the router refused.
+api_reboot() {
+  api "$@" >/dev/null
+  [ $? -ne 22 ]
+}
+field() { python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get(sys.argv[1], ""))
+except Exception: print("")' "$1"; }
+uptime_s() { # RouterOS uptime like 1w2d3h4m5s -> seconds
+  local u; u=$(api GET system/resource | field uptime)
+  [ -n "$u" ] || { echo -1; return; }
+  python3 -c 'import re,sys
+m={"w":604800,"d":86400,"h":3600,"m":60,"s":1}
+print(sum(int(n)*m[k] for n,k in re.findall(r"(\d+)([wdhms])", sys.argv[1])))' "$u"
+}
+
+metrics() { # metrics <result> ; result 1 ok/nothing due, 0 failed
+  local tmp="$PROM.$$" ros fw
+  ros=$(api GET system/resource | field version | cut -d' ' -f1)
+  fw=$(api GET system/routerboard | field current-firmware)
+  {
+    echo "# HELP router_auto_upgrade_last_run_timestamp_seconds When the router upgrade check last ran."
+    echo "# TYPE router_auto_upgrade_last_run_timestamp_seconds gauge"
+    echo "router_auto_upgrade_last_run_timestamp_seconds $(date +%s)"
+    echo "# HELP router_auto_upgrade_success 1 if the last run finished without a failed step."
+    echo "# TYPE router_auto_upgrade_success gauge"
+    echo "router_auto_upgrade_success $1"
+    echo "# HELP router_auto_upgrade_info Installed RouterOS and RouterBOOT versions."
+    echo "# TYPE router_auto_upgrade_info gauge"
+    echo "router_auto_upgrade_info{routeros=\"${ros:-unknown}\",routerboot=\"${fw:-unknown}\"} 1"
+  } > "$tmp" && mv "$tmp" "$PROM"
+}
+
+# ---- cluster access through the guest agent (independent of the router) ----
+kc() {
+  local out i
+  for i in 1 2 3; do
+    out=$(qm guest exec "$VMID" --timeout 90 -- k3s kubectl "$@" 2>&1) && break
+    sleep 10
+  done
+  jq -r '."out-data" // empty' <<<"$out" 2>/dev/null
+}
+silence_id=""
+AMTOOL="amtool --alertmanager.url=http://localhost:9093"
+silence() {
+  local am
+  am=$(kc -n monitoring get pod -l app.kubernetes.io/name=alertmanager -o 'jsonpath={.items[0].metadata.name}')
+  [ -n "$am" ] || { log "no Alertmanager pod, no silence"; return; }
+  silence_id=$(kc -n monitoring exec "$am" -c alertmanager -- $AMTOOL silence add -d 45m -a router-auto-upgrade \
+    -c "router upgrade" 'alertname!~"Watchdog|InfoInhibitor"' | tr -d '\r\n')
+  log "silence ${silence_id:-none}"
+}
+unsilence() {
+  [ -n "$silence_id" ] || return 0
+  local am
+  am=$(kc -n monitoring get pod -l app.kubernetes.io/name=alertmanager -o 'jsonpath={.items[0].metadata.name}')
+  # Give alerts from the reboot time to resolve before notifications resume.
+  sleep 300
+  [ -n "$am" ] && kc -n monitoring exec "$am" -c alertmanager -- $AMTOOL silence expire "$silence_id" >/dev/null
+  silence_id=""
+}
+
+fail() {
+  log "FAILED: $*"
+  metrics 0
+  notify "Router-Update fehlgeschlagen" "warning" "$*. Details: journalctl -u router-auto-upgrade auf pve-mgmt-01."
+  exit 1
+}
+
+busy() {
+  local u
+  for u in {{ router_auto_upgrade_busy_units | join(' ') }}; do
+    systemctl is-active -q "$u" && { echo "$u"; return 0; }
+  done
+  for u in {{ router_auto_upgrade_pi_busy_units | join(' ') }}; do
+    ssh -q -o BatchMode=yes -o ConnectTimeout=10 -i "$KEY" "$PI" systemctl is-active -q "$u" && { echo "rpi:$u"; return 0; }
+  done
+  if kc get backups.velero.io -n velero -o 'jsonpath={range .items[*]}{.status.phase}{"\n"}{end}' | grep -qx InProgress; then
+    echo "velero backup"; return 0
+  fi
+  return 1
+}
+
+wait_for_window() {
+  local why
+  while why=$(busy); do
+    if [ "$(date -u +%H:%M)" \> "$LATEST_START" ]; then
+      log "still busy ($why) at $(date -u +%H:%M) UTC, trying again next night"
+      metrics 1
+      exit 0
+    fi
+    log "waiting: $why"
+    sleep 120
+  done
+}
+
+# Wait for the reboot triggered by the caller: only an uptime shorter than the
+# wait itself proves it, an earlier reboot in the same run does not.
+wait_reboot() {
+  local start=$SECONDS u
+  while [ $((SECONDS - start)) -lt 1200 ]; do
+    sleep 15
+    u=$(uptime_s)
+    if [ "$u" -ge 0 ] && [ "$u" -le $((SECONDS - start)) ]; then
+      log "router back, uptime ${u}s"
+      return 0
+    fi
+  done
+  return 1
+}
+
+healthy() {
+  local start=$SECONDS
+  while [ $((SECONDS - start)) -lt 600 ]; do
+    if ping -c 2 -W 2 {{ router_auto_upgrade_dns }} >/dev/null 2>&1 \
+      && [ -n "$(dig +short +time=3 +tries=1 @{{ router_auto_upgrade_dns }} github.com 2>/dev/null)" ] \
+      && curl -fsS -o /dev/null -m 10 https://api.github.com \
+      && [ "$(curl -sk -o /dev/null -w '%{http_code}' -m 10 --resolve photos.woitzik.dev:443:{{ router_auto_upgrade_ingress_lb }} https://photos.woitzik.dev/)" != 000 ]; then
+      return 0
+    fi
+    sleep 20
+  done
+  return 1
+}
+
+mkdir -p "$STATE"
+[ -n "$(api GET system/resource | field version)" ] || fail "RouterOS API nicht erreichbar"
+
+API_TIMEOUT=90 api POST system/package/update/check-for-updates >/dev/null || fail "Suche nach RouterOS-Updates fehlgeschlagen"
+upd=$(api GET system/package/update)
+installed=$(field installed-version <<<"$upd")
+latest=$(field latest-version <<<"$upd")
+ros_due=0
+if [ -n "$latest" ] && [ "$latest" != "$installed" ]; then
+  [ -e "$STATE/seen-$latest" ] || date +%s > "$STATE/seen-$latest"
+  age_days=$(( ($(date +%s) - $(cat "$STATE/seen-$latest")) / 86400 ))
+  if [ "$age_days" -ge "$MIN_AGE_DAYS" ]; then
+    ros_due=1
+  else
+    log "RouterOS $latest offered for ${age_days}d, waiting for ${MIN_AGE_DAYS}d"
+  fi
+fi
+rb=$(api GET system/routerboard)
+fw_due=0
+[ "$(field current-firmware <<<"$rb")" != "$(field upgrade-firmware <<<"$rb")" ] && fw_due=1
+
+if [ "$ros_due" = 0 ] && [ "$fw_due" = 0 ]; then
+  log "nothing due (RouterOS $installed, RouterBOOT $(field current-firmware <<<"$rb"))"
+  metrics 1
+  exit 0
+fi
+
+wait_for_window
+silence
+trap unsilence EXIT
+
+# Fallback copies on the router itself; the configuration of record is Terraform.
+api POST export '{"file":"pre-auto-upgrade"}' >/dev/null || fail "Export vor dem Update fehlgeschlagen"
+
+if [ "$ros_due" = 1 ]; then
+  log "installing RouterOS $latest (from $installed)"
+  API_TIMEOUT=300 api_reboot POST system/package/update/install || fail "RouterOS-Installation abgelehnt"
+  wait_reboot || fail "Router nach RouterOS-Update auf $latest nicht zurück"
+  now=$(api GET system/resource | field version | cut -d' ' -f1)
+  [ "$now" = "$latest" ] || fail "RouterOS ist $now statt $latest"
+  healthy || fail "Netz nach RouterOS $latest nicht gesund"
+  rb=$(api GET system/routerboard)
+  [ "$(field current-firmware <<<"$rb")" != "$(field upgrade-firmware <<<"$rb")" ] && fw_due=1
+fi
+
+if [ "$fw_due" = 1 ]; then
+  target=$(field upgrade-firmware <<<"$rb")
+  log "upgrading RouterBOOT $(field current-firmware <<<"$rb") -> $target"
+  api POST system/routerboard/upgrade >/dev/null || fail "RouterBOOT-Update abgelehnt"
+  sleep 20
+  API_TIMEOUT=10 api_reboot POST system/reboot || fail "Neustart abgelehnt"
+  wait_reboot || fail "Router nach RouterBOOT-Update nicht zurück"
+  now=$(api GET system/routerboard | field current-firmware)
+  [ "$now" = "$target" ] || fail "RouterBOOT ist $now statt $target"
+  healthy || fail "Netz nach RouterBOOT $target nicht gesund"
+fi
+
+log "done: RouterOS $(api GET system/resource | field version), RouterBOOT $(api GET system/routerboard | field current-firmware)"
+metrics 1

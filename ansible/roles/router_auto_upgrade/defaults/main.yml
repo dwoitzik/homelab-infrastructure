@@ -1,0 +1,30 @@
+---
+# Nightly RouterOS and RouterBOOT upgrade of the MikroTik, run from the Proxmox host.
+router_auto_upgrade_url: https://10.0.10.1
+router_auto_upgrade_user: auto-upgrade
+router_auto_upgrade_password: "{{ vault_router_auto_upgrade_password }}"
+# UTC so the window never moves into Velero's 04:00 UTC R2 upload or CNPG's
+# 02:xx UTC base backups: 04:05 CET, 05:05 CEST.
+router_auto_upgrade_on_calendar: "*-*-* 03:05:00 UTC"
+# No upgrade starts after this time of day (UTC); a run kept waiting by busy
+# jobs gives up and tries again the next night.
+router_auto_upgrade_latest_start_utc: "03:30"
+# A RouterOS release is installed only after it was offered this many days, so
+# a broken release is usually pulled or fixed before it lands here.
+router_auto_upgrade_min_release_age_days: 7
+# Systemd units on this host whose traffic crosses the router.
+router_auto_upgrade_busy_units:
+  - immich-library-backup.service
+  - pve-config-backup.service
+  - k3s-auto-upgrade.service
+  - oci-capacity-claim.service
+router_auto_upgrade_pi: dw@10.0.20.3
+router_auto_upgrade_pi_busy_units:
+  - immich-offsite-backup.service
+router_auto_upgrade_ssh_key: /root/.ssh/ansible_drift_check_ed25519
+router_auto_upgrade_k3s_server_vmid: 211
+router_auto_upgrade_ingress_lb: 10.0.20.200
+router_auto_upgrade_dns: 10.0.20.5
+router_auto_upgrade_ntfy_topic: "{{ vault_ntfy_topic }}"
+router_auto_upgrade_state_dir: /var/lib/router-auto-upgrade
+router_auto_upgrade_textfile_dir: /var/lib/node_exporter/textfile_collector

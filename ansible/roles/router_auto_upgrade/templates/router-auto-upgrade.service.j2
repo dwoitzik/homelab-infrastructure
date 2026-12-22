@@ -1,0 +1,10 @@
+[Unit]
+Description=Upgrade RouterOS and RouterBOOT on the MikroTik when an update is due
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/router-auto-upgrade.env
+ExecStart=/usr/local/sbin/router-auto-upgrade
+TimeoutStartSec=90min
