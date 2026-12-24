@@ -181,7 +181,7 @@ data:
             )
             self.entries = OrderedDict()
             self.lock = threading.Lock()
-            self.current = None
+            self.running = {}
 
         def init(self, app):
             app.add_url_rule("/ai_answer/<token>", "ai_answer", self.stream, methods=["GET"])
@@ -226,16 +226,19 @@ data:
             if entry.text:
                 return flask.Response(entry.text, mimetype="text/plain")
             headers = {"X-Accel-Buffering": "no", "Cache-Control": "no-store"}
-            return flask.Response(self.generate(entry), mimetype="text/plain", headers=headers)
+            tab = flask.request.args.get("tab", "")[:40]
+            return flask.Response(self.generate(entry, tab), mimetype="text/plain", headers=headers)
 
-        def generate(self, entry):
+        def generate(self, entry, tab):
             conn = http.client.HTTPConnection(*OLLAMA, timeout=120)
             try:
                 conn.connect()
-                # The CPU serves one answer at a time: a newer search cancels the
-                # older one, which Ollama notices through the closed socket.
+                # A new search in the same tab cancels the old answer, which Ollama
+                # notices through the closed socket. Other tabs and devices keep theirs.
                 with self.lock:
-                    previous, self.current = self.current, conn
+                    previous = self.running.get(tab) if tab else None
+                    if tab:
+                        self.running[tab] = conn
                 if previous and previous.sock:
                     try:
                         previous.sock.shutdown(2)
@@ -267,8 +270,8 @@ data:
                 self.log.warning("no AI answer: %s", exc)
             finally:
                 with self.lock:
-                    if self.current is conn:
-                        self.current = None
+                    if self.running.get(tab) is conn:
+                        del self.running[tab]
                 conn.close()
   ai.html: |
     <div class="ai-answer" data-src="{{ url_for('ai_answer', token=answer.token) }}" data-auto="{{ answer.auto|int }}" data-sources="{{ answer.sources|tojson|forceescape }}">
@@ -301,13 +304,14 @@ data:
               });
             });
           };
+          const tab = sessionStorage.aiTab ||= Math.random().toString(36).slice(2);
           const run = async () => {
             button.hidden = true;
             label.hidden = false;
             label.textContent = "KI-Antwort wird geschrieben …";
             let text = "";
             try {
-              const resp = await fetch(box.dataset.src);
+              const resp = await fetch(`${box.dataset.src}?tab=${tab}`);
               if (!resp.ok) throw new Error(resp.status);
               const reader = resp.body.getReader();
               const decoder = new TextDecoder();
@@ -319,6 +323,8 @@ data:
               }
             } catch (e) { /* handled by the empty check below */ }
             label.textContent = text ? "KI-Antwort (lokales Modell, kann falsch sein)" : "Keine KI-Antwort verfügbar";
+            button.textContent = "Nochmal versuchen";
+            button.hidden = Boolean(text);
           };
           button.addEventListener("click", run);
           if (box.dataset.auto === "1") run();
