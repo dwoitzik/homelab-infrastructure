@@ -185,22 +185,7 @@ data:
 
         def init(self, app):
             app.add_url_rule("/ai_answer/<token>", "ai_answer", self.stream, methods=["GET"])
-            threading.Thread(target=self.keep_loaded, daemon=True).start()
             return True
-
-        def keep_loaded(self):
-            """Loading takes over a minute, and other clients set a 5 minute unload timer."""
-            while True:
-                conn = http.client.HTTPConnection(*OLLAMA, timeout=300)
-                try:
-                    body = {"model": MODEL, "keep_alive": -1}
-                    conn.request("POST", "/api/generate", json.dumps(body), {"Content-Type": "application/json"})
-                    conn.getresponse().read()
-                except (OSError, http.client.HTTPException) as exc:
-                    self.log.warning("model not loaded: %s", exc)
-                finally:
-                    conn.close()
-                time.sleep(240)
 
         def post_search(self, request, search):
             results = EngineResults()
@@ -260,7 +245,6 @@ data:
                     "model": MODEL,
                     "messages": [{"role": "user", "content": entry.prompt}],
                     "think": False,
-                    "keep_alive": -1,
                     "options": {"num_predict": 120, "temperature": 0.2},
                 }
                 conn.request("POST", "/api/chat", json.dumps(body), {"Content-Type": "application/json"})

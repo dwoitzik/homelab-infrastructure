@@ -17,10 +17,11 @@ cd ansible && ansible-playbook site.yml --limit ai_nodes --tags ollama
 ## What it does
 
 - Installs Ollama with the upstream script when it is missing, and the systemd
-  override (`OLLAMA_HOST=0.0.0.0`, two parallel requests). No GPU: see the comment in `tasks/main.yml`.
+  override: all interfaces, two parallel requests, one model that stays loaded. No GPU: see the comment in `tasks/main.yml`.
 - Creates the alias `homelab-chat` from `ollama_initial_model` when it does not
   exist. An existing alias is left alone, because the timer may have moved it.
 - Removes `ollama_absent_models`.
+- `ollama-preload.service` loads the model after every start of Ollama.
 - Installs `/usr/local/sbin/ollama-maintain` and its monthly timer.
 
 ## Automatic updates

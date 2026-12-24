@@ -121,7 +121,7 @@ def fetch(url):
 def ask(model, prompt, limit):
     start = time.time()
     out = call("/api/chat", {
-        "model": model, "stream": False, "think": False, "keep_alive": "10m",
+        "model": model, "stream": False, "think": False,
         "messages": [{"role": "user", "content": prompt}],
         "options": {"num_predict": limit, **PARAMETERS, "temperature": 0, "seed": 1},
     })

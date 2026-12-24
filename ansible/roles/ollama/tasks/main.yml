@@ -50,6 +50,10 @@
       Environment="OLLAMA_HOST=0.0.0.0"
       # A search answer must not queue behind a Paperless document.
       Environment="OLLAMA_NUM_PARALLEL=2"
+      # Two models do not fit into the LXC's memory; one stays loaded because
+      # reading it from disk takes over a minute.
+      Environment="OLLAMA_MAX_LOADED_MODELS=1"
+      Environment="OLLAMA_KEEP_ALIVE=-1"
   notify: Restart Ollama
 
 - name: Flush handlers
@@ -105,15 +109,22 @@
   loop:
     - ollama-maintain.service
     - ollama-maintain.timer
+    - ollama-preload.service
   notify: Reload systemd
 
 - name: Flush handlers
   ansible.builtin.meta: flush_handlers
+
+- name: Load the model whenever Ollama starts
+  ansible.builtin.systemd:
+    name: ollama-preload.service
+    enabled: true
+  # The unit does not exist yet in the first check run.
+  ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Enable the maintenance timer
   ansible.builtin.systemd:
     name: ollama-maintain.timer
     state: started
     enabled: true
-  # The unit does not exist yet in the first check run.
   ignore_errors: "{{ ansible_check_mode }}"
