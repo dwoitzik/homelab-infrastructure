@@ -92,6 +92,7 @@ These aren't part of `site.yml` — run them individually when needed:
 
 | Playbook                        | Hosts                 | Purpose                                                                                                                                  |
 | ------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `searxng-ai-worker-secret.yml`  | localhost             | (Re-)creates the `searxng-ai-worker` k8s Secret (URL and token of the AI answer Worker)                                                  |
 | `vault-unseal-secret.yml`       | localhost             | (Re-)creates the `vault-unseal-keys` k8s Secret from the Ansible Vault unseal keys; run after key rotation                               |
 | `tailscale.yml`                 | `rpi_nodes`           | Role `tailscale`: connects the Pis to Headscale (and removes the old MetalLB VIP DNAT workaround)                                        |
 | `rpi-ha-standby.yml`            | rpi-srv-02            | Role `rpi_ha_standby`: warm-standby headscale and vaultwarden and its TLS front end (ADR-029, ADR-088)                                   |
