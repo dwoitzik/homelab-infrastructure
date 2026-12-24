@@ -33,8 +33,10 @@ directory) puts a short answer with source links above the results.
 
 - The results page is not delayed: it only carries a token, and the browser then
   streams the text from `/ai_answer/<token>`.
-- The answer is written by the local model `homelab-chat` on the Ollama LXC from the
-  top four result snippets. Nothing leaves the network, and it can be wrong.
+- The pod loads the top four result pages (1.5 s limit, public addresses only) and picks
+  the passages that match the query. The local model `homelab-chat` on the Ollama LXC
+  writes the answer from them. It can be wrong.
+- Those four sites see a request from the home IP even if nobody clicks the result.
 - Queries of three words or more are answered on their own; shorter ones show a
   button, because they are mostly site names.
 - A newer search cancels the older answer of the same browser tab only. Ollama writes two
