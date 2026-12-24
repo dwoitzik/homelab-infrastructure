@@ -37,7 +37,9 @@ directory) puts a short answer with source links above the results.
   top four result snippets. Nothing leaves the network, and it can be wrong.
 - Queries of three words or more are answered on their own; shorter ones show a
   button, because they are mostly site names.
-- Only one answer is generated at a time. A newer search cancels the older one.
+- A newer search cancels the older answer of the same browser tab only. Ollama writes two
+  answers at once and queues the rest, so parallel searches are slower, not lost.
+- If no answer arrives, the box offers a retry button.
 - To turn it off, disable "KI-Antwort" in the SearXNG preferences (per browser), or
   set `active: false` in `settings.yml`.
 
