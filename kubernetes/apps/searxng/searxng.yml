@@ -123,6 +123,11 @@ spec:
           capabilities:
             drop: ["ALL"]
             add: ["SETGID", "SETUID", "CHOWN"]
+        # An image search proxies 60-100 thumbnails, each holding a thread while it
+        # waits on the remote host; the image default of 4 makes them queue.
+        env:
+        - name: GRANIAN_BLOCKING_THREADS
+          value: "32"
         ports:
         - containerPort: 8080
         volumeMounts:
