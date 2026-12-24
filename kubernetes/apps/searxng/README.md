@@ -25,3 +25,21 @@ Two general-web engines are enabled:
 
 The robust long-term fix remains SearXNG's official `braveapi` engine (a real API,
 not scraped) -- needs a paid Brave Search API key, not wired up here.
+
+## AI answer
+
+`ai_answer.py` (ConfigMap `searxng-ai-answer`, mounted into the image's plugin
+directory) puts a short answer with source links above the results.
+
+- The results page is not delayed: it only carries a token, and the browser then
+  streams the text from `/ai_answer/<token>`.
+- The answer is written by the local model `homelab-chat` on the Ollama LXC from the
+  top five result snippets. Nothing leaves the network, and it can be wrong.
+- Queries of three words or more are answered on their own; shorter ones show a
+  button, because they are mostly site names.
+- Only one answer is generated at a time. A newer search cancels the older one.
+- To turn it off, disable "KI-Antwort" in the SearXNG preferences (per browser), or
+  set `active: false` in `settings.yml`.
+
+If an image update breaks it, SearXNG fails at start or shows no box; remove the
+`searx.plugins.ai_answer.SXNGPlugin` entry and both `ai-answer` mounts.

@@ -94,7 +94,7 @@ resource "proxmox_virtual_environment_container" "ct_srv_ai_01" {
   vm_id     = 201
   node_name = local.target_node
   tags      = ["ai", "llm", "server"]
-  # Serves Ollama for paperless-gpt and open-webui, so it runs and boots with the host.
+  # Serves Ollama for SearXNG, paperless-gpt and Open WebUI, so it runs and boots with the host.
   started               = true
   unprivileged          = true
   environment_variables = {}
