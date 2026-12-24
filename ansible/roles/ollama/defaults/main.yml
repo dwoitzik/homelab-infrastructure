@@ -3,7 +3,7 @@
 # ollama-maintain timer moves it to a better model on its own.
 ollama_alias: homelab-chat
 # Model behind the alias on a fresh install.
-ollama_initial_model: "gemma4:e2b"
+ollama_initial_model: "gemma4:e2b-it-qat"
 # Models of earlier setups, removed to free disk space.
 ollama_absent_models:
   - minicpm-v:latest

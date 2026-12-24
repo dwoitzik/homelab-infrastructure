@@ -50,7 +50,7 @@ ollama cp homelab-chat:previous homelab-chat    # go back to the previous model
 | Variable                   | Default                | Meaning                                |
 | -------------------------- | ---------------------- | -------------------------------------- |
 | `ollama_alias`             | `homelab-chat`         | Name the clients use                   |
-| `ollama_initial_model`     | `gemma4:e2b`           | Model behind the alias on a fresh host |
+| `ollama_initial_model`     | `gemma4:e2b-it-qat`    | Model behind the alias on a fresh host |
 | `ollama_absent_models`     | earlier models         | Removed when present                   |
 | `ollama_num_thread`        | `4`                    | Must match the LXC's core count        |
 | `ollama_num_ctx`           | `8192`                 | Context size set in the alias          |
