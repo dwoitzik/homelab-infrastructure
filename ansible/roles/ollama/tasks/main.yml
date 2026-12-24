@@ -50,6 +50,10 @@
       Environment="OLLAMA_HOST=0.0.0.0"
       # A search answer must not queue behind a Paperless document.
       Environment="OLLAMA_NUM_PARALLEL=2"
+      # Two models do not fit into the LXC's memory; one stays loaded because
+      # reading it from disk takes over a minute.
+      Environment="OLLAMA_MAX_LOADED_MODELS=1"
+      Environment="OLLAMA_KEEP_ALIVE=-1"
   notify: Restart Ollama
 
 - name: Flush handlers
@@ -67,12 +71,13 @@
   changed_when: false
   check_mode: false
 
-# The alias carries thread count and context size, so clients need not pass options.
+# The alias carries the options, so clients need not pass any. draft_num_predict 0
+# turns off the draft model, which more than halves the speed on this CPU.
 - name: Create the model alias on a fresh install
   ansible.builtin.shell: |
     set -o pipefail
     ollama pull {{ ollama_initial_model }}
-    printf 'FROM {{ ollama_initial_model }}\nPARAMETER num_thread {{ ollama_num_thread }}\nPARAMETER num_ctx {{ ollama_num_ctx }}\n' > /tmp/ollama-alias.Modelfile
+    printf 'FROM {{ ollama_initial_model }}\nPARAMETER num_thread {{ ollama_num_thread }}\nPARAMETER num_ctx {{ ollama_num_ctx }}\nPARAMETER draft_num_predict 0\n' > /tmp/ollama-alias.Modelfile
     ollama create {{ ollama_alias }} -f /tmp/ollama-alias.Modelfile
     ollama rm {{ ollama_initial_model }}
   args:
@@ -104,15 +109,22 @@
   loop:
     - ollama-maintain.service
     - ollama-maintain.timer
+    - ollama-preload.service
   notify: Reload systemd
 
 - name: Flush handlers
   ansible.builtin.meta: flush_handlers
+
+- name: Load the model whenever Ollama starts
+  ansible.builtin.systemd:
+    name: ollama-preload.service
+    enabled: true
+  # The unit does not exist yet in the first check run.
+  ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Enable the maintenance timer
   ansible.builtin.systemd:
     name: ollama-maintain.timer
     state: started
     enabled: true
-  # The unit does not exist yet in the first check run.
   ignore_errors: "{{ ansible_check_mode }}"

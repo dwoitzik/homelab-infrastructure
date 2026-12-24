@@ -17,10 +17,11 @@ cd ansible && ansible-playbook site.yml --limit ai_nodes --tags ollama
 ## What it does
 
 - Installs Ollama with the upstream script when it is missing, and the systemd
-  override (`OLLAMA_HOST=0.0.0.0`, two parallel requests). No GPU: see the comment in `tasks/main.yml`.
+  override: all interfaces, two parallel requests, one model that stays loaded. No GPU: see the comment in `tasks/main.yml`.
 - Creates the alias `homelab-chat` from `ollama_initial_model` when it does not
   exist. An existing alias is left alone, because the timer may have moved it.
 - Removes `ollama_absent_models`.
+- `ollama-preload.service` loads the model after every start of Ollama.
 - Installs `/usr/local/sbin/ollama-maintain` and its monthly timer.
 
 ## Automatic updates
@@ -49,7 +50,7 @@ ollama cp homelab-chat:previous homelab-chat    # go back to the previous model
 | Variable                   | Default                | Meaning                                |
 | -------------------------- | ---------------------- | -------------------------------------- |
 | `ollama_alias`             | `homelab-chat`         | Name the clients use                   |
-| `ollama_initial_model`     | `gemma4:e2b`           | Model behind the alias on a fresh host |
+| `ollama_initial_model`     | `gemma4:e2b-it-qat`    | Model behind the alias on a fresh host |
 | `ollama_absent_models`     | earlier models         | Removed when present                   |
 | `ollama_num_thread`        | `4`                    | Must match the LXC's core count        |
 | `ollama_num_ctx`           | `8192`                 | Context size set in the alias          |

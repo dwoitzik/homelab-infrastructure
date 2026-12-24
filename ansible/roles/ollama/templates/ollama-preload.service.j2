@@ -1,0 +1,12 @@
+[Unit]
+Description=Load the default Ollama model
+After=ollama.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl -sf --retry 10 --retry-connrefused --retry-delay 2 -m 300 \
+  -o /dev/null -d '{"model": "{{ ollama_alias }}"}' http://127.0.0.1:11434/api/generate
+TimeoutStartSec=10min
+
+[Install]
+WantedBy=ollama.service
