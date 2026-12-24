@@ -189,11 +189,11 @@ data:
         - Open WebUI:
             icon: open-webui.png
             href: https://ai.woitzik.dev
-            description: Local LLM · qwen2.5 7B, minicpm-v
+            description: Local LLM Chat
         - SearXNG:
             icon: searxng.png
             href: https://search.woitzik.dev
-            description: Private Search Engine
+            description: Private Search · AI Answers
         - n8n:
             icon: n8n.png
             href: https://n8n.woitzik.dev

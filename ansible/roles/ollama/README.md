@@ -1,8 +1,8 @@
 # ollama
 
-Ollama LLM server on the AI LXC, CPU-only, with the models its clients use pulled
-and pinned to the LXC's thread count. Clients named in the defaults: paperless-gpt
-(text and vision), Open WebUI, Vane.
+Ollama LLM server on the AI LXC, CPU-only. Clients: SearXNG (AI answer above the
+results), paperless-gpt (titles) and Open WebUI. SearXNG and paperless-gpt use the
+alias `homelab-chat`, never a concrete model.
 
 ## Hosts
 
@@ -16,35 +16,47 @@ cd ansible && ansible-playbook site.yml --limit ai_nodes --tags ollama
 
 ## What it does
 
-- Installs `curl` and `zstd`; runs the upstream `https://ollama.com/install.sh`
-  only when `/usr/local/bin/ollama` is missing, so later runs do not upgrade Ollama.
-- Adds the `ollama` user to `video` and `render`.
-- `/etc/systemd/system/ollama.service.d/override.conf` sets
-  `OLLAMA_HOST=0.0.0.0` (listens on all interfaces, default port 11434). No GPU
-  variables: the iGPU paths crashed under sustained load, see the comment in
-  `tasks/main.yml` before re-enabling one.
-- Enables and starts `ollama`.
-- Pulls each model in `ollama_models` that `ollama list` does not show yet.
-- Re-creates each model under the same tag with `PARAMETER num_thread
-  <ollama_num_thread>` when its parameters do not already contain that value, so
-  every client gets the thread count without passing options.
+- Installs Ollama with the upstream script when it is missing, and the systemd
+  override (`OLLAMA_HOST=0.0.0.0`, two parallel requests). No GPU: see the comment in `tasks/main.yml`.
+- Creates the alias `homelab-chat` from `ollama_initial_model` when it does not
+  exist. An existing alias is left alone, because the timer may have moved it.
+- Removes `ollama_absent_models`.
+- Installs `/usr/local/sbin/ollama-maintain` and its monthly timer.
+
+## Automatic updates
+
+`ollama-maintain.timer` runs on the 8th of each month at 10:00:
+
+1. **Ollama:** installs the newest release that is at least 7 days old, after
+   checking its SHA-256. If the model then answers worse or over 30% slower, the
+   old version is restored and the unit fails, which raises `SystemdUnitFailed`.
+2. **Model:** reads the newest models from the Ollama library, skips special-purpose
+   ones and anything over `ollama_max_model_gb`, and runs up to four new ones
+   through 14 fixed tests (search answers with sources, document title, sender,
+   date, type, a prompt injection). The alias moves only if a model is at least 20%
+   faster at equal score, or two tests better at about the same speed.
+
+A model is tested once; results are in `/var/lib/ollama-model-select/state.json`.
+
+```sh
+ollama-maintain eval homelab-chat               # score the current model
+journalctl -u ollama-maintain                   # what the last run did
+ollama cp homelab-chat:previous homelab-chat    # go back to the previous model
+```
 
 ## Variables
 
-| Variable            | Default                                   |
-| ------------------- | ----------------------------------------- |
-| `ollama_models`     | `qwen2.5:7b-instruct`, `minicpm-v:latest` |
-| `ollama_num_thread` | `4` (must match the LXC's core count)     |
-
-## Verify
-
-```sh
-systemctl status ollama
-ollama list
-ollama show qwen2.5:7b-instruct --parameters   # num_thread 4
-curl -s http://localhost:11434/api/tags
-```
+| Variable                   | Default                | Meaning                                |
+| -------------------------- | ---------------------- | -------------------------------------- |
+| `ollama_alias`             | `homelab-chat`         | Name the clients use                   |
+| `ollama_initial_model`     | `gemma4:e2b`           | Model behind the alias on a fresh host |
+| `ollama_absent_models`     | earlier models         | Removed when present                   |
+| `ollama_num_thread`        | `4`                    | Must match the LXC's core count        |
+| `ollama_num_ctx`           | `8192`                 | Context size set in the alias          |
+| `ollama_max_model_gb`      | `5.5`                  | Largest model the timer tries          |
+| `ollama_maintain_schedule` | 8th of the month 10:00 | systemd calendar expression            |
 
 ## State
 
-Models are re-downloadable; the role pulls anything missing on the next run.
+Models are re-downloadable. After a rebuild the role starts from
+`ollama_initial_model` and the timer picks again.

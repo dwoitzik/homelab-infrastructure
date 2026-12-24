@@ -5,7 +5,7 @@ Document management, deployed as a few separate pieces rather than one big conta
 ## What's running
 
 - **Paperless-ngx** — the main webserver
-- **paperless-gpt** — AI-generated titles/tags via Ollama (model: `qwen2.5:7b`)
+- **paperless-gpt** — titles and correspondents from the local Ollama model `homelab-chat`
 - **PostgreSQL 16** — document metadata
 - **Redis 7** — task queue
 - **Tika + Gotenberg** — OCR and document conversion
@@ -13,6 +13,18 @@ Document management, deployed as a few separate pieces rather than one big conta
 ## Auth
 
 Goes through Authelia via the `Remote-User` header, not its own login.
+
+## AI titles
+
+A workflow in the Paperless database (Settings > Workflows > "KI-Titel") puts the tag
+`paperless-gpt` on every added document. paperless-gpt then sets title and
+correspondent and removes the tag, usually within half a minute. Add the tag by hand to
+run it on an older document. Tags and document types stay manual: the model picks
+unrelated ones too often. Nothing leaves the network.
+
+Paperless' own AI suggestions stay off. They mix five similar documents into one large
+prompt, which made the small model mistitle documents, and the Ollama client in that
+version drops `think=False`, so the JSON answer never parses.
 
 ## Storage
 

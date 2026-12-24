@@ -12,6 +12,7 @@
     path: /usr/local/bin/ollama
   register: ollama_check_bin
 
+# Later versions come from the ollama-maintain timer.
 - name: Download and execute official Ollama install script
   ansible.builtin.shell: |
     set -o pipefail
@@ -36,18 +37,9 @@
     mode: '0755'
 
 - name: Configure Ollama environment variables
-  # CPU-only by deliberate choice (2026-06-23 incident): this AMD Barcelo iGPU
-  # (gfx90c) has no official ROCm support. Both GPU paths tried so far crashed
-  # Ollama's inference backend constantly under real load:
-  #   - HSA_OVERRIDE_GFX_VERSION=9.0.0 (ROCm, spoofing gfx900) - never actually
-  #     stable on this chip, abandoned before this comment was written.
-  #   - OLLAMA_IGPU_ENABLE=1 (Vulkan/radv path) - 451 "vk::DeviceLostError" /
-  #     "context is lost" crashes in a single day under paperless-gpt's
-  #     auto-tagging backlog, ~1 crash per request under concurrent load.
-  # Do not re-enable GPU acceleration here without first confirming a fix
-  # actually holds up under several minutes of concurrent generate calls
-  # (the failure only shows up under sustained/parallel load, not single
-  # isolated requests, which is why both regressions went unnoticed at first).
+  # CPU-only: both GPU paths (ROCm and Vulkan) crashed on this iGPU under
+  # several minutes of parallel requests, not in single ones. Test that load
+  # before enabling one.
   ansible.builtin.copy:
     dest: /etc/systemd/system/ollama.service.d/override.conf
     owner: root
@@ -56,6 +48,8 @@
     content: |
       [Service]
       Environment="OLLAMA_HOST=0.0.0.0"
+      # A search answer must not queue behind a Paperless document.
+      Environment="OLLAMA_NUM_PARALLEL=2"
   notify: Restart Ollama
 
 - name: Flush handlers
@@ -73,31 +67,52 @@
   changed_when: false
   check_mode: false
 
-# Pull only what is missing: a pull on every run once caused a host I/O storm.
-- name: Pull missing models
-  ansible.builtin.command: "ollama pull {{ item }}"
-  loop: "{{ ollama_models }}"
-  when: item not in ollama_list_result.stdout
-  changed_when: true
-
-- name: Read each model's parameters
-  ansible.builtin.command: "ollama show {{ item }} --parameters"
-  loop: "{{ ollama_models }}"
-  register: ollama_params
-  changed_when: false
-  check_mode: false
-
-# Bake the thread count into the model under the same tag, so every client
-# gets it without passing options.
-- name: Pin the thread count in each model
+# The alias carries thread count and context size, so clients need not pass options.
+- name: Create the model alias on a fresh install
   ansible.builtin.shell: |
     set -o pipefail
-    printf 'FROM {{ item.item }}\nPARAMETER num_thread {{ ollama_num_thread }}\n' > /tmp/ollama-threads.Modelfile
-    ollama create {{ item.item }} -f /tmp/ollama-threads.Modelfile
+    ollama pull {{ ollama_initial_model }}
+    printf 'FROM {{ ollama_initial_model }}\nPARAMETER num_thread {{ ollama_num_thread }}\nPARAMETER num_ctx {{ ollama_num_ctx }}\n' > /tmp/ollama-alias.Modelfile
+    ollama create {{ ollama_alias }} -f /tmp/ollama-alias.Modelfile
+    ollama rm {{ ollama_initial_model }}
   args:
     executable: /bin/bash
-  loop: "{{ ollama_params.results }}"
-  loop_control:
-    label: "{{ item.item }}"
-  when: item.stdout is not search('num_thread\\s+' ~ ollama_num_thread ~ '\\b')
+  when: (ollama_alias ~ ':latest') not in ollama_list_result.stdout
   changed_when: true
+
+- name: Remove models no client uses
+  ansible.builtin.command: "ollama rm {{ item }}"
+  loop: "{{ ollama_absent_models }}"
+  when: item in ollama_list_result.stdout
+  changed_when: true
+
+- name: Install the maintenance script
+  ansible.builtin.copy:
+    src: ollama-maintain.py
+    dest: /usr/local/sbin/ollama-maintain
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the maintenance units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - ollama-maintain.service
+    - ollama-maintain.timer
+  notify: Reload systemd
+
+- name: Flush handlers
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the maintenance timer
+  ansible.builtin.systemd:
+    name: ollama-maintain.timer
+    state: started
+    enabled: true
+  # The unit does not exist yet in the first check run.
+  ignore_errors: "{{ ansible_check_mode }}"

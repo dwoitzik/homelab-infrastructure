@@ -1,0 +1,10 @@
+[Unit]
+Description=Update Ollama and pick the best small model
+After=ollama.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root ALIAS={{ ollama_alias }} NUM_THREAD={{ ollama_num_thread }} NUM_CTX={{ ollama_num_ctx }} MAX_GB={{ ollama_max_model_gb }}
+ExecStart=/usr/local/sbin/ollama-maintain auto
+TimeoutStartSec=4h

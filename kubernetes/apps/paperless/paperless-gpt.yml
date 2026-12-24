@@ -56,53 +56,48 @@ spec:
           value: ollama
         - name: OLLAMA_HOST
           value: http://10.0.20.251:11434
-        # WRK-005 follow-up: minicpm-v (vision model) also produced garbage German
-        # titles in practice, which led to disabling auto-tag entirely. Switched to
-        # qwen2.5:7b-instruct (the GENERAL instruct variant, NOT the coder variant
-        # that caused WRK-005) — significantly better instruction following for
-        # multilingual text tasks. minicpm-v kept for VISION_LLM_MODEL only (image
-        # input), where it performs well. 2026-07-01.
+        # Alias kept current by the ollama role's monthly timer.
         - name: LLM_MODEL
-          value: qwen2.5:7b-instruct
+          value: homelab-chat
         - name: VISION_LLM_PROVIDER
           value: ollama
         - name: VISION_LLM_MODEL
-          value: minicpm-v
+          value: homelab-chat
+        # Without this the model spends its output on reasoning.
+        - name: OLLAMA_THINK
+          value: "false"
+        - name: OLLAMA_KEEP_ALIVE
+          value: "-1"
+        - name: LLM_TEMPERATURE
+          value: "0"
+        - name: LLM_LANGUAGE
+          value: German
+        # TOKEN_LIMIT cuts the document text, LLM_MAX_TOKENS the answer.
+        - name: TOKEN_LIMIT
+          value: "2500"
+        - name: LLM_MAX_TOKENS
+          value: "200"
+        # A Paperless workflow puts this tag on every new document.
+        - name: AUTO_TAG
+          value: paperless-gpt
+        # The local model picks unrelated tags and types too often.
+        - name: AUTO_GENERATE_TAGS
+          value: "false"
+        - name: AUTO_GENERATE_DOCUMENT_TYPE
+          value: "false"
+        - name: AUTO_GENERATE_CREATED_DATE
+          value: "false"
         - name: IMAGE_MAX_RENDER_DPI
           value: "300"
         - name: IMAGE_MAX_PIXEL_DIMENSION
           value: "4000"
         - name: IMAGE_MAX_TOTAL_PIXELS
           value: "16000000"
-        # WRK-005 follow-up 2026-07-01: switched to qwen2.5:7b-instruct which
-        # has solid German instruction following. Re-enabled AUTO_TAG pointing
-        # at "paperless-gpt" tag: docs tagged paperless-gpt get AI title+tags
-        # applied automatically and the tag is removed. Tag new documents with
-        # "paperless-gpt" on import to trigger the same pipeline.
-        - name: AUTO_TAG
-          value: paperless-gpt
-        - name: LANGUAGE
-          value: German
         - name: LOG_LEVEL
           value: info
-        # REL-027: qwen2.5:7b-instruct occasionally ignored the title_prompt's
-        # 60-char limit and generated a full multi-thousand-token document
-        # instead of a title (task ran >2h on ai_nodes LXC, swapped it to a
-        # crawl, dragged the whole mini host into overcommit). TOKEN_LIMIT
-        # hard-caps generation length regardless of what the model decides to do.
-        # 512 is enough for any single-value output (title/tag/correspondent/date).
-        # Previous 1000 was set to cap runaway generation; keeping at 512 is
-        # safer — the prompts now explicitly forbid reasoning, so output is short.
-        - name: TOKEN_LIMIT
-          value: "512"
         volumeMounts:
-        # SEC-012: at startup the app creates any *missing* default prompt
-        # files (tag_prompt.tmpl etc.) directly under /app/prompts -- a
-        # plain subPath mount only covers title_prompt.tmpl, leaving the
-        # rest of the directory read-only. Mounting the whole directory as
-        # a writable emptyDir instead, seeded by the initContainer below
-        # (copies the image's defaults, then overlays the ConfigMap's
-        # custom title_prompt.tmpl on top).
+        # The app writes missing default prompts into this directory at start, so
+        # it is a writable emptyDir filled by the initContainer below.
         - name: prompts
           mountPath: /app/prompts
         - name: tmp
@@ -114,7 +109,6 @@ spec:
           mountPath: /app/db
         ports:
         - containerPort: 8080
-        # Live-tested via Pod IP: "/" returns 200 with the frontend HTML.
         readinessProbe:
           httpGet:
             path: /
@@ -141,9 +135,7 @@ spec:
         command:
         - sh
         - -c
-        # Copy image defaults first, then overlay ALL ConfigMap templates on top.
-        # Previously only title_prompt.tmpl was overlaid; tag/correspondent/
-        # document_type/created_date used untuned defaults.
+        # Image defaults first, then the ConfigMap templates on top.
         - cp -a /app/prompts/. /writable-prompts/ 2>/dev/null; for f in /configmap/*.tmpl; do cp "$f" /writable-prompts/; done
         resources:
           requests:

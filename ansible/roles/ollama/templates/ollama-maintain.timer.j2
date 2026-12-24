@@ -1,0 +1,9 @@
+[Unit]
+Description=Monthly Ollama and model update
+
+[Timer]
+OnCalendar={{ ollama_maintain_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target
