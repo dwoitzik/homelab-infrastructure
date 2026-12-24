@@ -289,16 +289,16 @@ data:
           const sources = JSON.parse(box.dataset.sources);
           const render = (text) => {
             out.replaceChildren();
-            text.split(/(\[\d+\])/).forEach((part) => {
-              const m = part.match(/^\[(\d+)\]$/);
-              const url = m && sources[m[1] - 1];
-              if (url && /^https?:/.test(url)) {
+            // Sources come as [1] or [1, 2]; every number becomes a link.
+            text.replaceAll("**", "").split(/(\[\d+(?:, ?\d+)*\])/).forEach((part, i) => {
+              if (i % 2 === 0) { out.append(part); return; }
+              part.split(/(\d+)/).forEach((bit) => {
+                const url = /^\d+$/.test(bit) && sources[bit - 1];
+                if (!url || !/^https?:/.test(url)) { out.append(bit); return; }
                 const a = document.createElement("a");
-                a.href = url; a.rel = "noreferrer"; a.textContent = part;
+                a.href = url; a.rel = "noreferrer"; a.textContent = bit;
                 out.append(a);
-              } else {
-                out.append(part.replaceAll("**", ""));
-              }
+              });
             });
           };
           const run = async () => {
