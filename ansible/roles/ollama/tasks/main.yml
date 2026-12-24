@@ -67,12 +67,13 @@
   changed_when: false
   check_mode: false
 
-# The alias carries thread count and context size, so clients need not pass options.
+# The alias carries the options, so clients need not pass any. draft_num_predict 0
+# turns off the draft model, which more than halves the speed on this CPU.
 - name: Create the model alias on a fresh install
   ansible.builtin.shell: |
     set -o pipefail
     ollama pull {{ ollama_initial_model }}
-    printf 'FROM {{ ollama_initial_model }}\nPARAMETER num_thread {{ ollama_num_thread }}\nPARAMETER num_ctx {{ ollama_num_ctx }}\n' > /tmp/ollama-alias.Modelfile
+    printf 'FROM {{ ollama_initial_model }}\nPARAMETER num_thread {{ ollama_num_thread }}\nPARAMETER num_ctx {{ ollama_num_ctx }}\nPARAMETER draft_num_predict 0\n' > /tmp/ollama-alias.Modelfile
     ollama create {{ ollama_alias }} -f /tmp/ollama-alias.Modelfile
     ollama rm {{ ollama_initial_model }}
   args:

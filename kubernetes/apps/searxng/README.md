@@ -34,7 +34,7 @@ directory) puts a short answer with source links above the results.
 - The results page is not delayed: it only carries a token, and the browser then
   streams the text from `/ai_answer/<token>`.
 - The answer is written by the local model `homelab-chat` on the Ollama LXC from the
-  top five result snippets. Nothing leaves the network, and it can be wrong.
+  top four result snippets. Nothing leaves the network, and it can be wrong.
 - Queries of three words or more are answered on their own; shorter ones show a
   button, because they are mostly site names.
 - Only one answer is generated at a time. A newer search cancels the older one.
