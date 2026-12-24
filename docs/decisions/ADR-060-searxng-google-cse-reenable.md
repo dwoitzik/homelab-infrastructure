@@ -56,3 +56,19 @@ markers, so it remains disabled.
   regress without notice, as the `google` engine already did.
 - The robust long-term fix is still SearXNG's official `braveapi` engine (a real
   API, not scraped), which needs a paid Brave Search API key and is not wired up here.
+
+## Update (2026-12-24): tonline and s1search added next to google cse
+
+`google cse` answers "unusual traffic from your network" after a burst of searches.
+Until it recovers, only `bing` was left, and bing returns dictionary pages for many
+multi-word queries. All bundled keyless engines were tested from the cluster:
+
+- `tonline` (suche.t-online.de) and `s1search` relay Google results and answered all
+  test queries in under 0.5 s. Both are enabled, and either one alone keeps the page
+  usable.
+- `gmx` asks for a CAPTCHA after the first query. `dogpile`, `swisscows`, `luxxle`,
+  `metacrawler`, `privacywall` and `tusksearch` deny access.
+- `yandex` works, but it would send every query to a Russian provider, so it stays off.
+
+`bing` keeps running as a last resort with a low weight. A rate-limited engine now pauses
+for an hour instead of three minutes.
