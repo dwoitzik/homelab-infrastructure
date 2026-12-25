@@ -16,7 +16,7 @@ services:
 
   clickhouse:
     container_name: clickhouse
-    image: clickhouse/clickhouse-server:26.3.82.2@sha256:14849583f06e339de058ac85a111379dc45620c61e231106009a2efe1669532e
+    image: clickhouse/clickhouse-server:26.3.83.10@sha256:14fd78f6c843ad07e4c889829590e0ce4f9f9cf29ddb92d74452d5d2450e0e91
     volumes:
       - clickhouse-data:/var/lib/clickhouse
     configs:
@@ -44,7 +44,7 @@ services:
       - "127.0.0.1:8123:8123"
 
   postgres:
-    image: postgres:17.12@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a
+    image: postgres:17.12@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
     container_name: postgres
     environment:
       - POSTGRES_USER=rybbit
