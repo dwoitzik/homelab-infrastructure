@@ -99,6 +99,17 @@ spec:
         env:
         - name: OLLAMA_BASE_URL
           value: http://10.0.20.251:11434
+        # The built-in tool descriptions alone exceed the local model's 8k context, so
+        # with them every message fails.
+        - name: DEFAULT_MODEL_METADATA
+          value: '{"capabilities":{"builtin_tools":false}}'
+        # Thinking and extra background prompts take too long on the CPU.
+        - name: DEFAULT_MODEL_PARAMS
+          value: '{"think":false}'
+        - name: ENABLE_FOLLOW_UP_GENERATION
+          value: "false"
+        - name: ENABLE_TAGS_GENERATION
+          value: "false"
         - name: WEBUI_AUTH
           value: "true"
         # Auth is delegated to the Authelia forwardAuth middleware via the
