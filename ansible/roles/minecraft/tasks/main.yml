@@ -5,33 +5,133 @@
     state: directory
     mode: '0755'
   loop:
-    - /opt/minecraft
-    - /opt/minecraft/data-4
+    - "{{ minecraft_dir }}"
+    - "{{ minecraft_data_dir }}"
+    - "{{ minecraft_dir }}/patches"
+
+- name: Deploy the plugin config patches
+  ansible.builtin.copy:
+    src: patches/
+    dest: "{{ minecraft_dir }}/patches/"
+    mode: '0644'
+  register: minecraft_patches
+
+# AutoReplant does not declare its permission, so Bukkit would grant it to operators only.
+- name: Deploy permissions.yml
+  ansible.builtin.copy:
+    dest: "{{ minecraft_data_dir }}/permissions.yml"
+    content: |
+      autoReplant.use:
+        default: true
+    owner: "1000"
+    group: "1000"
+    mode: '0644'
+  register: minecraft_permissions
+
+- name: Read the whitelist for the MOTD
+  ansible.builtin.slurp:
+    src: "{{ minecraft_data_dir }}/whitelist.json"
+  register: minecraft_whitelist
+
+- name: Deploy the plugin list
+  ansible.builtin.copy:
+    dest: "{{ minecraft_dir }}/plugins.txt"
+    content: "{{ minecraft_plugins | join('\n') }}\n"
+    mode: '0644'
 
 - name: Deploy Minecraft docker-compose.yml
   ansible.builtin.copy:
-    dest: /opt/minecraft/docker-compose.yml
+    dest: "{{ minecraft_dir }}/docker-compose.yml"
     content: |
       services:
         minecraft-4:
           image: itzg/minecraft-server:latest@sha256:0958b55bc7300884b8453d9755aafa7f7122c216bd01d1c8dd3e4db9fabf260e
-          container_name: mc-server-4
+          container_name: {{ minecraft_container }}
           environment:
             EULA: "TRUE"
             TYPE: "PAPER"
             INIT_MEMORY: "2G"
             MAX_MEMORY: "4G"
-            VERSION: "LATEST"
+            # Versions come from .env, which minecraft-update.py writes.
+            VERSION: "${MC_VERSION:?run minecraft-update.service}"
+            PAPER_BUILD: "${PAPER_BUILD}"
+            MODRINTH_PROJECTS: "${MODRINTH_PROJECTS}"
+            PATCH_DEFINITIONS: "/patches"
+            RCON_CMDS_STARTUP: "gamerule players_sleeping_percentage 1"
+            MOTD: "{{ minecraft_motd_line1 }}\n{{ minecraft_motd_line2 }}"
             TZ: "Europe/Berlin"
           ports:
             - "25565:25565"
           volumes:
-            - ./data-4:/data
+            - ./{{ minecraft_data_dir | basename }}:/data
+            - ./patches:/patches:ro
           restart: unless-stopped
     mode: '0644'
 
+- name: Deploy the update script
+  ansible.builtin.copy:
+    src: minecraft-update.py
+    dest: /usr/local/sbin/minecraft-update.py
+    mode: '0755'
+
+- name: Deploy the update units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: '0644'
+  loop:
+    - name: minecraft-update.service
+      content: |
+        [Unit]
+        Description=Update the Minecraft server and its plugins
+        After=network-online.target docker.service
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/minecraft-update.py {{ minecraft_dir }} {{ minecraft_container }} {{ minecraft_data_dir }}
+        TimeoutStartSec=3600
+    - name: minecraft-update.timer
+      content: |
+        [Unit]
+        Description=Nightly Minecraft update window
+
+        [Timer]
+        # After the nightly container backup; the later runs are retries while someone is playing.
+        OnCalendar=*-*-* 04..07:40
+        RandomizedDelaySec=60
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Enable the update timer
+  ansible.builtin.systemd_service:
+    name: minecraft-update.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  # The unit files do not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Install a changed plugin list and pending updates (waits for the timer while players are online)
+  ansible.builtin.systemd_service:
+    name: minecraft-update.service
+    state: started
+  # A finished oneshot unit is inactive again, so the module always reports a change.
+  changed_when: false
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Check whether the versions are pinned yet
+  ansible.builtin.stat:
+    path: "{{ minecraft_dir }}/.env"
+  register: minecraft_env
+
 - name: Start Minecraft server containers
   community.docker.docker_compose_v2:
-    project_src: /opt/minecraft
+    project_src: "{{ minecraft_dir }}"
     state: present
     remove_orphans: true
+    recreate: "{{ 'always' if minecraft_patches is changed or minecraft_permissions is changed else 'auto' }}"
+  when: minecraft_env.stat.exists

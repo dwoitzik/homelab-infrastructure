@@ -1,0 +1,11 @@
+{
+  "file": "/data/plugins/VillagerInABukkit/config.yml",
+  "ops": [
+    {
+      "$set": {
+        "path": "$.resource-pack",
+        "value": false
+      }
+    }
+  ]
+}

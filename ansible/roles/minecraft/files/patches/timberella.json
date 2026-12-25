@@ -1,0 +1,23 @@
+{
+  "file": "/data/plugins/Timberella/config.yml",
+  "ops": [
+    {
+      "$set": {
+        "path": "$.language",
+        "value": "de_DE"
+      }
+    },
+    {
+      "$set": {
+        "path": "$.update_check.enabled",
+        "value": false
+      }
+    },
+    {
+      "$set": {
+        "path": "$.metrics_enabled",
+        "value": false
+      }
+    }
+  ]
+}
