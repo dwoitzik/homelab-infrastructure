@@ -402,6 +402,25 @@
       ]
     },
     {
+      "description": "Monitoring charts release minors several times a week. They hold no user-facing service, so minors merge themselves after the soak once every check, including the Helm render, is green. Majors stay PR-only.",
+      "matchManagers": [
+        "argocd"
+      ],
+      "matchPackageNames": [
+        "kube-prometheus-stack",
+        "loki"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "automerge": true,
+      "platformAutomerge": false,
+      "labels": [
+        "helm-chart",
+        "auto-merge"
+      ]
+    },
+    {
       "description": "0.x Helm charts: any bump is potentially breaking, keep it PR-only.",
       "matchManagers": [
         "argocd"
@@ -459,6 +478,24 @@
         "major"
       ],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Nextcloud 35 supports PostgreSQL up to 18 and paperless-ngx's reference compose ships 18, so 19 is not offered for their databases. Raise the cap once both support it, then follow the dump and restore in kubernetes/apps/nextcloud/README.md.",
+      "matchFileNames": [
+        "kubernetes/apps/nextcloud/nextcloud.yml",
+        "kubernetes/apps/paperless/stack.yml"
+      ],
+      "matchPackageNames": [
+        "postgres"
+      ],
+      "allowedVersions": "<19"
+    },
+    {
+      "description": "docs/wazuh is a reference compose file that is not deployed. Wazuh 5 needs a reworked configuration, so the example stays on 4.x until someone deploys and tests it.",
+      "matchFileNames": [
+        "docs/wazuh/docker-compose.yml"
+      ],
+      "allowedVersions": "<5"
     },
     {
       "description": "k3s: patch releases merge themselves after a week; minors come as one PR per step and need a manual merge.",
