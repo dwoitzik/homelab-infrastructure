@@ -1,0 +1,24 @@
+---
+minecraft_dir: /opt/minecraft
+minecraft_data_dir: "{{ minecraft_dir }}/data-4"
+minecraft_container: mc-server-4
+
+# Whitelisted players, read from the host so that their names stay out of this repo.
+minecraft_players: "{{ minecraft_whitelist.content | b64decode | from_json | map(attribute='name') | sort }}"
+minecraft_motd_line1: "§6§l⚔ Woitzik Survival ⚔ §r§aShift + Axt = Baum weg"
+minecraft_motd_line2: >-
+  §b{{ minecraft_players[:-1] | join('§7, §b') }} §7& §b{{ minecraft_players[-1] }} §7bauen wieder Mist
+
+# Modrinth slugs. Dependencies are listed too, so that the updater checks and pins them.
+minecraft_plugins:
+  - timberella            # fell whole trees while sneaking
+  - veinminer             # mine whole ore veins
+  - essentialsx           # /home, /tpa, /back, /spawn
+  - coreprotect           # block log and rollback
+  - stairsit              # sit on stairs and slabs
+  - craftableinvframes    # invisible item frames
+  - villager-in-a-bucket  # carry villagers
+  - mob-heads             # mobs drop their heads
+  - lib-5555ff            # library for mob-heads
+  - auto-replant          # right-click harvest
+  - viaversion            # clients newer than the server can join

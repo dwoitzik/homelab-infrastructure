@@ -1,0 +1,76 @@
+{
+  "file": "/data/plugins/Essentials/config.yml",
+  "ops": [
+    {
+      "$set": {
+        "path": "$.use-bukkit-permissions",
+        "value": false
+      }
+    },
+    {
+      "$set": {
+        "path": "$.player-commands",
+        "value": [
+          "afk",
+          "afk.auto",
+          "back",
+          "back.ondeath",
+          "compass",
+          "delhome",
+          "depth",
+          "getpos",
+          "help",
+          "home",
+          "ignore",
+          "info",
+          "list",
+          "mail",
+          "mail.send",
+          "me",
+          "motd",
+          "msg",
+          "ping",
+          "r",
+          "realname",
+          "renamehome",
+          "rules",
+          "seen",
+          "sethome",
+          "signs.create.trade",
+          "signs.break.trade",
+          "signs.use.trade",
+          "spawn",
+          "suicide",
+          "tpa",
+          "tpaccept",
+          "tpahere",
+          "tpdeny"
+        ]
+      }
+    },
+    {
+      "$set": {
+        "path": "$.teleport-delay",
+        "value": 3
+      }
+    },
+    {
+      "$set": {
+        "path": "$.change-displayname",
+        "value": false
+      }
+    },
+    {
+      "$set": {
+        "path": "$.update-check",
+        "value": false
+      }
+    },
+    {
+      "$set": {
+        "path": "$.newbies.kit",
+        "value": ""
+      }
+    }
+  ]
+}
