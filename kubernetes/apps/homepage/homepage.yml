@@ -313,6 +313,8 @@ data:
             description: Metrics · k3s Cluster
             widget:
               type: grafana
+              version: 2
+              alerts: alertmanager
               url: http://kube-prometheus-stack-grafana.monitoring.svc.cluster.local
               username: admin
               password: "{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}"

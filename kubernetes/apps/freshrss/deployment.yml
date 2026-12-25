@@ -32,6 +32,14 @@ spec:
           value: Europe/Berlin
         - name: CRON_MIN
           value: "1,31"
+        # Login comes from Authelia: only Traefik's pod network may set Remote-User.
+        - name: TRUSTED_PROXY
+          value: "10.42.0.0/16"
+        # Both only run while the data volume has no installation yet.
+        - name: FRESHRSS_INSTALL
+          value: "--api-enabled --base-url https://rss.woitzik.dev --default-user david --language de --auth-type http_auth"
+        - name: FRESHRSS_USER
+          value: "--user david --language de"
         # Kubelet's default 1s HTTP timeout is shorter than this app's real
         # response time under load, so probes failed on latency, not health.
         readinessProbe:

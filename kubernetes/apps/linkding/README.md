@@ -2,6 +2,11 @@
 
 Self-hosted bookmark manager (`links.woitzik.dev`).
 
+## Auth
+
+Single sign-on: Traefik's Authelia middleware sets `Remote-User`, and the app trusts it.
+The user is created on the first visit. The `admin` account is only for the Django admin.
+
 ## Storage
 
 Single `nfs-client` PVC — SQLite database of bookmarks/tags.

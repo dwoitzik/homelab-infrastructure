@@ -14,6 +14,14 @@ Document management, deployed as a few separate pieces rather than one big conta
 
 Goes through Authelia via the `Remote-User` header, not its own login.
 
+Paperless creates a user on the first visit, but without any permission: the page loads and every
+API call answers 403. After a rebuild, open the site once and then run:
+
+```sh
+kubectl -n apps exec -i deploy/paperless -c paperless -- sh -c \
+  'cd src && python3 manage.py shell -c "from django.contrib.auth.models import User; User.objects.filter(username=\"david\").update(is_superuser=True, is_staff=True)"'
+```
+
 ## AI titles
 
 A workflow in the Paperless database (Settings > Workflows > "KI-Titel") puts the tag
