@@ -105,8 +105,13 @@ spec:
                   key: DB_PASSWORD
             - name: APP_URL
               value: https://finance.woitzik.dev
+            # Login comes from Authelia; the first user becomes the owner.
             - name: AUTHENTICATION_GUARD
-              value: web
+              value: remote_user_guard
+            - name: AUTHENTICATION_GUARD_HEADER
+              value: HTTP_REMOTE_USER
+            - name: AUTHENTICATION_GUARD_EMAIL
+              value: HTTP_REMOTE_EMAIL
           volumeMounts:
             - name: data
               mountPath: /var/www/html/storage/upload

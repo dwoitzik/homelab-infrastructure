@@ -3,6 +3,11 @@
 Personal finance manager. Own `postgres-firefly` StatefulSet (`database` namespace),
 not CNPG — plain Postgres.
 
+## Auth
+
+Single sign-on: Traefik's Authelia middleware sets `Remote-User`, and the app trusts it.
+The user is created on the first visit; the first one becomes the owner.
+
 ## Storage
 
 `nfs-client` PVCs: `firefly-data` (app state/attachments) and `postgres-firefly-data`

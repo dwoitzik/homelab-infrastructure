@@ -28,6 +28,11 @@ spec:
         - containerPort: 9090
           name: http
         env:
+        # Login comes from Authelia; the user is created on the first visit.
+        - name: LD_ENABLE_AUTH_PROXY
+          value: "True"
+        - name: LD_AUTH_PROXY_USERNAME_HEADER
+          value: HTTP_REMOTE_USER
         - name: LD_SUPERUSER_NAME
           value: admin
         - name: LD_SUPERUSER_PASSWORD
