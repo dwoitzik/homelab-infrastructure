@@ -1,0 +1,294 @@
+# Re-patches the phone's YouTube apps when Morphe publishes new patches and puts the
+# result into private Gitea releases, where Obtainium picks it up (ADR-097).
+# Secrets: ansible/morphe-secret.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: morphe
+  namespace: apps
+data:
+  # <app> <package name of the original>
+  apps: |
+    youtube com.google.android.youtube
+    ytmusic com.google.android.apps.youtube.music
+  common.py: |
+    import json, os, re, urllib.error, urllib.request
+
+    GITEA = "http://gitea.apps.svc:3000/api/v1/repos/morphe-bot"
+    WORK = "/work"
+
+    def apps():
+        with open("/config/apps") as f:
+            return [line.split() for line in f if line.strip()]
+
+    def gitea(method, path, body=None, ctype="application/json", ok404=False):
+        with open("/secrets/gitea-token") as f:
+            headers = {"Authorization": "token " + f.read().strip()}
+        if body is not None:
+            headers["Content-Type"] = ctype
+            if ctype == "application/json":
+                body = json.dumps(body).encode()
+        req = urllib.request.Request(GITEA + path, data=body, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                data = r.read()
+        except urllib.error.HTTPError as e:
+            if ok404 and e.code == 404:
+                return None
+            raise SystemExit(f"{method} {path}: HTTP {e.code} {e.read()[:300]!r}")
+        return json.loads(data) if data else None
+
+    def version(text):
+        return tuple(int(n) for n in re.findall(r"\d+", text))
+
+    def releases(repo):
+        return gitea("GET", f"/{repo}/releases?limit=50") or []
+  fetch.py: |
+    import hashlib, os, shutil, urllib.request
+    from common import GITEA, WORK, apps, releases, version
+    import json
+
+    def download(url, path, headers=None, sha256=None):
+        req = urllib.request.Request(url, headers=headers or {})
+        digest = hashlib.sha256()
+        with urllib.request.urlopen(req, timeout=300) as r, open(path, "wb") as f:
+            while chunk := r.read(1 << 20):
+                digest.update(chunk)
+                f.write(chunk)
+        if sha256 and digest.hexdigest() != sha256:
+            raise SystemExit(f"checksum mismatch: {url}")
+
+    def latest(repo, suffix):
+        url = f"https://api.github.com/repos/MorpheApp/{repo}/releases/latest"
+        with urllib.request.urlopen(url, timeout=60) as r:
+            rel = json.load(r)
+        asset = next(a for a in rel["assets"] if a["name"].endswith(suffix))
+        algo, _, digest = (asset.get("digest") or "").partition(":")
+        if algo != "sha256" or not digest:
+            raise SystemExit(f"{repo}: no sha256 digest for {asset['name']}")
+        return rel["tag_name"].lstrip("v"), asset["browser_download_url"], digest
+
+    patches, patches_url, patches_sha = latest("morphe-patches", ".mpp")
+    with open("/secrets/gitea-token") as f:
+        auth = {"Authorization": "token " + f.read().strip()}
+
+    originals = {}
+    for rel in releases("originals"):
+        for a in rel["assets"]:
+            app, _, rest = a["name"].partition("-")
+            if rest.endswith(".apk"):
+                originals.setdefault(app, []).append((version(rest[:-4]), rest[:-4], rel["id"], a["id"], a["browser_download_url"]))
+
+    todo = []
+    for app, package in apps():
+        have = sorted(originals.get(app, []), reverse=True)
+        if not have:
+            raise SystemExit(f"{app}: no original APK in morphe-bot/originals")
+        published = [r["tag_name"] for r in releases(app)]
+        if f"{have[0][1]}-p{patches}" in published:
+            print(f"{app}: {have[0][1]}-p{patches} is current")
+            continue
+        os.makedirs(f"{WORK}/in/{app}", exist_ok=True)
+        for _, ver, _, _, url in have:
+            # Release links carry the public host name; inside the cluster use the Service.
+            path = url.split("/", 3)[3]
+            download(f"http://gitea.apps.svc:3000/{path}", f"{WORK}/in/{app}/{ver}.apk", auth)
+        with open(f"{WORK}/in/{app}/published", "w") as f:
+            f.write("\n".join(published) + "\n")
+        todo.append(f"{app} {package}")
+
+    if todo:
+        _, url, sha = latest("morphe-desktop", "-all.jar")
+        download(url, f"{WORK}/morphe.jar", sha256=sha)
+        download(patches_url, f"{WORK}/patches.mpp", sha256=patches_sha)
+    with open(f"{WORK}/patches-version", "w") as f:
+        f.write(patches)
+    with open(f"{WORK}/todo", "w") as f:
+        f.write("".join(t + "\n" for t in todo))
+  patch.sh: |
+    #!/bin/bash
+    # A failing app is recorded, not fatal, so the other one still gets published.
+    set -uo pipefail
+    export MORPHE_DATA_DIR=/work/data
+    patches=$(cat /work/patches-version)
+    mkdir -p /work/out /work/data
+    : > /work/failed
+    morphe() { java -Xmx1536m -Djava.io.tmpdir=/tmp -jar /work/morphe.jar "$@"; }
+    while read -r app package <&3; do
+      supported=$(morphe list-versions --patches /work/patches.mpp -f "$package" 2>&1 \
+        | grep -oE '^\s+[0-9]+(\.[0-9]+)+' | tr -d ' \t')
+      version=""
+      for v in $(cd "/work/in/$app" && ls ./*.apk | sed 's|^\./||; s|\.apk$||' | sort -rV); do
+        if grep -qxF "$v" <<< "$supported"; then version=$v; break; fi
+      done
+      if [ -z "$version" ]; then
+        echo "$app: no stored original is supported by patches $patches, wanted one of:" $supported
+        echo "$app" >> /work/failed
+        continue
+      fi
+      tag="$version-p$patches"
+      if grep -qxF "$tag" "/work/in/$app/published"; then
+        echo "$app: $tag already published"
+        continue
+      fi
+      if morphe patch -p /work/patches.mpp --striplibs arm64-v8a \
+          --keystore /keys/keystore.p12 --keystore-password "$KEYSTORE_PASSWORD" \
+          --keystore-entry-alias Morphe --keystore-entry-password "$KEYSTORE_PASSWORD" \
+          -t "/work/tmp-$app" -r "/work/$app.json" -o "/work/out/$app-$tag.apk" \
+          "/work/in/$app/$version.apk" > "/work/$app.log" 2>&1; then
+        echo "$app: patched $tag"
+      else
+        tail -n 15 "/work/$app.log"
+        rm -f "/work/out/$app-$tag.apk"
+        echo "$app" >> /work/failed
+      fi
+      rm -rf "/work/tmp-$app"
+    done 3< /work/todo
+  publish.py: |
+    import json, os
+    from common import WORK, apps, gitea, releases, version
+
+    KEEP = 2
+    with open(f"{WORK}/failed") as f:
+        failed = f.read().split()
+    for app, package in apps():
+        for name in sorted(os.listdir(f"{WORK}/out")):
+            if not name.startswith(app + "-"):
+                continue
+            tag = name[len(app) + 1:-4]
+            with open(f"{WORK}/{app}.json") as f:
+                report = json.load(f)
+            if not report["success"] or report.get("failedPatches") or report["packageName"] != package:
+                print(f"{app}: not published, failed patches: {report.get('failedPatches')}")
+                failed.append(app)
+                continue
+            current = releases(app)
+            # Android refuses a lower version, so an older original must never win.
+            if any(version(r["tag_name"].split("-p")[0]) > version(tag.split("-p")[0]) for r in current):
+                print(f"{app}: {tag} is older than the published release")
+                failed.append(app)
+                continue
+            rel = gitea("POST", f"/{app}/releases", {"tag_name": tag, "name": tag, "draft": True})
+            with open(f"{WORK}/out/{name}", "rb") as f:
+                gitea("POST", f"/{app}/releases/{rel['id']}/assets?name={name}", f.read(), "application/octet-stream")
+            gitea("PATCH", f"/{app}/releases/{rel['id']}", {"draft": False})
+            print(f"{app}: published {tag}")
+            old = sorted(current, key=lambda r: r["created_at"], reverse=True)[KEEP - 1:]
+            for r in old:
+                gitea("DELETE", f"/{app}/releases/{r['id']}")
+                gitea("DELETE", f"/{app}/tags/{r['tag_name']}", ok404=True)
+    if failed:
+        raise SystemExit("failed: " + ", ".join(sorted(set(failed))))
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: morphe
+  namespace: apps
+spec:
+  schedule: "40 3 * * *"
+  timeZone: Europe/Berlin
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 2700
+      template:
+        metadata:
+          labels:
+            app: morphe
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # Only the patch step sees the signing key, only the other two the Gitea token.
+          initContainers:
+            - name: fetch
+              image: python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+              command: ["python3", "-B", "/config/fetch.py"]
+              securityContext: &restricted
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources: &small
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 512Mi
+              volumeMounts: &python-mounts
+                - name: config
+                  mountPath: /config
+                - name: gitea-token
+                  mountPath: /secrets
+                - name: work
+                  mountPath: /work
+            - name: patch
+              image: eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
+              command: ["bash", "/config/patch.sh"]
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: KEYSTORE_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: morphe
+                      key: keystore-password
+              securityContext: *restricted
+              resources:
+                requests:
+                  cpu: 200m
+                  memory: 1Gi
+                limits:
+                  cpu: "2"
+                  memory: 2560Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: keystore
+                  mountPath: /keys
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          containers:
+            - name: publish
+              image: python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+              command: ["python3", "-B", "/config/publish.py"]
+              securityContext: *restricted
+              resources: *small
+              volumeMounts: *python-mounts
+          volumes:
+            - name: config
+              configMap:
+                name: morphe
+            - name: keystore
+              secret:
+                secretName: morphe
+                defaultMode: 0440
+                items:
+                  - key: keystore.p12
+                    path: keystore.p12
+            - name: gitea-token
+              secret:
+                secretName: morphe
+                defaultMode: 0440
+                items:
+                  - key: gitea-token
+                    path: gitea-token
+            - name: work
+              emptyDir:
+                sizeLimit: 4Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 1Gi

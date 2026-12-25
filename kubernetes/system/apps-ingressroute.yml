@@ -327,6 +327,11 @@ metadata:
 spec:
   entryPoints: [websecure]
   routes:
+  # Obtainium cannot follow the Authelia redirect; Gitea still wants a token (ADR-097).
+  - match: Host(`git.woitzik.dev`) && Method(`GET`, `HEAD`) && PathRegexp(`^/(api/v1/repos/)?morphe-bot/(youtube|ytmusic)/releases(/|$)`) && !ClientIP(`10.42.0.0/16`)
+    kind: Rule
+    middlewares: [{name: crowdsec-bouncer}]
+    services: [{name: gitea, port: 3000}]
   - match: Host(`git.woitzik.dev`)
     kind: Rule
     middlewares: [{name: crowdsec-bouncer}, {name: authelia}]

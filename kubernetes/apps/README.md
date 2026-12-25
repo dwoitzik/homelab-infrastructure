@@ -27,6 +27,7 @@ Longhorn — migrated off it, see ROADMAP.md for why.
 - `immich` — photo/video backup (v2.7.5) at `https://photos.woitzik.dev` via Cloudflare Tunnel. Stack: VectorChord postgres PG14, Valkey in-memory cache, immich-server port 2283, immich-ml. Uses own auth (no Authelia ForwardAuth). See ADR-011.
 - `jellyfin` — media server (k8s Service + Endpoints pointing to `ct-srv-jellyfin-01` LXC)
 - `mealie` — recipe manager
+- `morphe` — nightly job that patches the phone's YouTube apps and publishes them to Gitea
 - `nextcloud` — files, CalDAV, CardDAV
 - `open-webui` — local LLM frontend for Ollama
 - `paperless` — document management (with paperless-gpt for AI titling)
