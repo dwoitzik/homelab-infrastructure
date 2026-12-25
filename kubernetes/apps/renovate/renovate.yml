@@ -80,7 +80,7 @@ spec:
           restartPolicy: Never
           initContainers:
             - name: app-token
-              image: ghcr.io/renovatebot/renovate:45.49.13@sha256:12d1ab8d802d50c5232c592a40ae1df628d00ae6ada74b56c0fa53a9e383de73
+              image: ghcr.io/renovatebot/renovate:45.52.0@sha256:3d0dc5c3bd2a87dec65df7c7077b3f11d4218454db54036dedbbb47f5ec552d9
               command: ["node", "/scripts/mint.js"]
               securityContext:
                 allowPrivilegeEscalation: false
@@ -106,7 +106,7 @@ spec:
                   mountPath: /run/gh
           containers:
             - name: renovate
-              image: ghcr.io/renovatebot/renovate:45.49.13@sha256:12d1ab8d802d50c5232c592a40ae1df628d00ae6ada74b56c0fa53a9e383de73
+              image: ghcr.io/renovatebot/renovate:45.52.0@sha256:3d0dc5c3bd2a87dec65df7c7077b3f11d4218454db54036dedbbb47f5ec552d9
               # SEC-012: runAsNonRoot reverted after the same admission
               # failure pattern hit other images in this pass (image's
               # default user turned out to be root, not assumed non-root) --
