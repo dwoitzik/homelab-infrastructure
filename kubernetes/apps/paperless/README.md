@@ -27,8 +27,15 @@ kubectl -n apps exec -i deploy/paperless -c paperless -- sh -c \
 A workflow in the Paperless database (Settings > Workflows > "KI-Titel") puts the tag
 `paperless-gpt` on every added document. paperless-gpt then sets title and
 correspondent and removes the tag, usually within half a minute. Add the tag by hand to
-run it on an older document. Tags and document types stay manual: the model picks
-unrelated ones too often. Nothing leaves the network.
+run it on an older document. Nothing leaves the network.
+
+## Tags and document types
+
+paperless-gpt does not set these: with a free choice the model picks unrelated ones too
+often. Instead, the topic tags and document types use Paperless' own matching mode
+"Automatic", which learns from the documents that already carry them. Correcting a wrong
+tag by hand improves later guesses. Rarely used tags are guessed poorly until they have
+more examples. Tags and types live only in the Paperless database.
 
 Paperless' own AI suggestions stay off. They mix five similar documents into one large
 prompt, which made the small model mistitle documents, and the Ollama client in that
