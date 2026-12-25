@@ -15,8 +15,8 @@ rather than deleted immediately after each migration.
 
 Nextcloud's and Paperless's databases are plain `postgres` images, not CNPG, and stay on
 the newest major their app supports upstream (Nextcloud 35: up to 18; Paperless's
-reference compose ships 18). Renovate holds these majors on the Dependency Dashboard
-until approved, because a plain image bump is not an upgrade: with the volume at
+reference compose ships 18). Renovate caps them at 18 (`allowedVersions` in `renovate.json`)
+because a plain image bump is not an upgrade: with the volume at
 `/var/lib/postgresql`, the new image initialises an empty `/var/lib/postgresql/<major>/docker`
 next to the old directory and the app comes up on an empty database.
 
