@@ -85,7 +85,7 @@ services:
       retries: 5
 
   wazuh.dashboard:
-    image: wazuh/wazuh-dashboard:4.14.12@sha256:c4e3395ac49013d4d948ddbe90614927e6753462a6796c7deda393af94c3caf8
+    image: wazuh/wazuh-dashboard:5.0.0@sha256:8cada682eeda00c522f2926ee7e4a944db0a8e145c72d4021f251da09fea2db1
     container_name: wazuh.dashboard
     hostname: wazuh-dashboard
     restart: unless-stopped
