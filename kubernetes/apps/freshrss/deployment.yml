@@ -40,18 +40,19 @@ spec:
           value: "--api-enabled --base-url https://rss.woitzik.dev --default-user david --language de --auth-type http_auth"
         - name: FRESHRSS_USER
           value: "--user david --language de"
+        # /api/ because / answers 403 without a logged-in user.
         # Kubelet's default 1s HTTP timeout is shorter than this app's real
         # response time under load, so probes failed on latency, not health.
         readinessProbe:
           httpGet:
-            path: /
+            path: /api/
             port: 80
           initialDelaySeconds: 15
           periodSeconds: 15
           timeoutSeconds: 5
         livenessProbe:
           httpGet:
-            path: /
+            path: /api/
             port: 80
           initialDelaySeconds: 30
           periodSeconds: 30
