@@ -437,7 +437,7 @@ spec:
               command: ["python3", "-B", "-u", "/config/install.py"]
               env:
                 - name: PHONE
-                  value: 192.168.178.32
+                  value: 192.168.178.61
                 - name: ADB_URL
                   value: https://dl.google.com/android/repository/platform-tools_r37.0.4-linux.zip
                 - name: ADB_SHA256
@@ -511,7 +511,7 @@ spec:
   egress:
     - to:
         - ipBlock:
-            cidr: 192.168.178.32/32
+            cidr: 192.168.178.61/32
       ports:
         - protocol: TCP
           port: 32768

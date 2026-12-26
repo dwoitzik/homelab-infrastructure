@@ -29,8 +29,9 @@ app is not playing. The job then writes `installed` into the release text.
 It fails, and the generic CronJob alert fires, when an install is refused or a release waits
 for more than three days. Check in this order:
 
-1. The phone is in the home WLAN and still has the address in `PHONE` (`morphe.yml`). The
-   FritzBox should always give it the same one.
+1. The phone is in the 5 GHz home WLAN and still has the address in `PHONE` (`morphe.yml`),
+   which is reserved in the FritzBox. In the 2.4 GHz network it uses another MAC and so
+   another address, and the job waits until it is back.
 2. Developer options, Wireless debugging is on. Android switches it off in other networks
    and on again at home, if "Always allow on this network" was chosen.
 3. `morphe@homelab` is listed there as a paired device. If not, pair again:
