@@ -1,7 +1,7 @@
 # ADR-097: Patch the phone's YouTube apps nightly in the cluster
 
 **Date:** 2026-12-25
-**Status:** Accepted.
+**Status:** Accepted. Installing moved from Obtainium to a cluster job in ADR-098.
 
 ## Context
 

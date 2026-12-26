@@ -1,6 +1,6 @@
 # Re-patches the phone's YouTube apps when Morphe publishes new patches and puts the
-# result into private Gitea releases, where Obtainium picks it up (ADR-097).
-# Secrets: ansible/morphe-secret.yml.
+# result into private Gitea releases (ADR-097). A second job installs them on the phone
+# over wireless debugging (ADR-098). Secrets: ansible/morphe-secret.yml.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -12,7 +12,7 @@ data:
     youtube com.google.android.youtube
     ytmusic com.google.android.apps.youtube.music
   common.py: |
-    import json, os, re, urllib.error, urllib.request
+    import hashlib, json, os, re, urllib.error, urllib.request
 
     GITEA = "http://gitea.apps.svc:3000/api/v1/repos/morphe-bot"
     WORK = "/work"
@@ -43,10 +43,6 @@ data:
 
     def releases(repo):
         return gitea("GET", f"/{repo}/releases?limit=50") or []
-  fetch.py: |
-    import hashlib, os, shutil, urllib.request
-    from common import GITEA, WORK, apps, releases, version
-    import json
 
     def download(url, path, headers=None, sha256=None):
         req = urllib.request.Request(url, headers=headers or {})
@@ -57,6 +53,16 @@ data:
                 f.write(chunk)
         if sha256 and digest.hexdigest() != sha256:
             raise SystemExit(f"checksum mismatch: {url}")
+
+    def download_asset(asset, path, sha256=None):
+        # Release links carry the public host name; inside the cluster use the Service.
+        with open("/secrets/gitea-token") as f:
+            auth = {"Authorization": "token " + f.read().strip()}
+        url = "http://gitea.apps.svc:3000/" + asset["browser_download_url"].split("/", 3)[3]
+        download(url, path, auth, sha256)
+  fetch.py: |
+    import json, os, urllib.request
+    from common import WORK, apps, download, download_asset, releases, version
 
     def latest(repo, suffix):
         url = f"https://api.github.com/repos/MorpheApp/{repo}/releases/latest"
@@ -69,15 +75,13 @@ data:
         return rel["tag_name"].lstrip("v"), asset["browser_download_url"], digest
 
     patches, patches_url, patches_sha = latest("morphe-patches", ".mpp")
-    with open("/secrets/gitea-token") as f:
-        auth = {"Authorization": "token " + f.read().strip()}
 
     originals = {}
     for rel in releases("originals"):
         for a in rel["assets"]:
             app, _, rest = a["name"].partition("-")
             if rest.endswith(".apk"):
-                originals.setdefault(app, []).append((version(rest[:-4]), rest[:-4], rel["id"], a["id"], a["browser_download_url"]))
+                originals.setdefault(app, []).append((version(rest[:-4]), rest[:-4], a["id"], a))
 
     todo = []
     for app, package in apps():
@@ -89,10 +93,8 @@ data:
             print(f"{app}: {have[0][1]}-p{patches} is current")
             continue
         os.makedirs(f"{WORK}/in/{app}", exist_ok=True)
-        for _, ver, _, _, url in have:
-            # Release links carry the public host name; inside the cluster use the Service.
-            path = url.split("/", 3)[3]
-            download(f"http://gitea.apps.svc:3000/{path}", f"{WORK}/in/{app}/{ver}.apk", auth)
+        for _, ver, _, asset in have:
+            download_asset(asset, f"{WORK}/in/{app}/{ver}.apk")
         with open(f"{WORK}/in/{app}/published", "w") as f:
             f.write("\n".join(published) + "\n")
         todo.append(f"{app} {package}")
@@ -145,7 +147,7 @@ data:
       rm -rf "/work/tmp-$app"
     done 3< /work/todo
   publish.py: |
-    import json, os
+    import hashlib, json, os
     from common import WORK, apps, gitea, releases, version
 
     KEEP = 2
@@ -168,9 +170,12 @@ data:
                 print(f"{app}: {tag} is older than the published release")
                 failed.append(app)
                 continue
-            rel = gitea("POST", f"/{app}/releases", {"tag_name": tag, "name": tag, "draft": True})
             with open(f"{WORK}/out/{name}", "rb") as f:
-                gitea("POST", f"/{app}/releases/{rel['id']}/assets?name={name}", f.read(), "application/octet-stream")
+                apk = f.read()
+            # install.py reads the checksum from the release text.
+            body = "sha256:" + hashlib.sha256(apk).hexdigest()
+            rel = gitea("POST", f"/{app}/releases", {"tag_name": tag, "name": tag, "body": body, "draft": True})
+            gitea("POST", f"/{app}/releases/{rel['id']}/assets?name={name}", apk, "application/octet-stream")
             gitea("PATCH", f"/{app}/releases/{rel['id']}", {"draft": False})
             print(f"{app}: published {tag}")
             old = sorted(current, key=lambda r: r["created_at"], reverse=True)[KEEP - 1:]
@@ -179,6 +184,108 @@ data:
                 gitea("DELETE", f"/{app}/tags/{r['tag_name']}", ok404=True)
     if failed:
         raise SystemExit("failed: " + ", ".join(sorted(set(failed))))
+  install.py: |
+    import asyncio, datetime, os, re, subprocess, time, zipfile
+    from common import WORK, download, download_asset, gitea, releases
+
+    PHONE = os.environ["PHONE"]
+    PACKAGES = {
+        "youtube": "app.morphe.android.youtube",
+        "ytmusic": "app.morphe.android.apps.youtube.music",
+    }
+    OVERDUE = datetime.timedelta(days=3)
+
+    def adb(*args, timeout=30):
+        try:
+            p = subprocess.run([f"{WORK}/platform-tools/adb", *args], capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return "timeout"
+        return (p.stdout + p.stderr).strip()
+
+    async def open_ports():
+        # Wireless debugging listens on a new random port after every restart.
+        limit = asyncio.Semaphore(400)
+        async def probe(port):
+            async with limit:
+                try:
+                    _, w = await asyncio.wait_for(asyncio.open_connection(PHONE, port), 1.5)
+                except (OSError, TimeoutError):
+                    return None
+                w.close()
+                return port
+        return [p for p in await asyncio.gather(*(probe(p) for p in range(32768, 61000))) if p]
+
+    def connect():
+        ports = asyncio.run(open_ports())
+        if not ports:
+            return None
+        download(os.environ["ADB_URL"], f"{WORK}/adb.zip", sha256=os.environ["ADB_SHA256"])
+        zipfile.ZipFile(f"{WORK}/adb.zip").extract("platform-tools/adb", WORK)
+        os.chmod(f"{WORK}/platform-tools/adb", 0o700)
+        adb("start-server")
+        for port in ports:
+            serial = f"{PHONE}:{port}"
+            print(adb("connect", serial, timeout=15).splitlines()[-1])
+            for _ in range(5):
+                if adb("-s", serial, "get-state") == "device":
+                    return serial
+                time.sleep(1)
+        return None
+
+    def checksum(serial, package):
+        path = re.search(r"package:(\S+/base\.apk)", adb("-s", serial, "shell", "pm", "path", package))
+        return adb("-s", serial, "shell", "sha256sum", path[1]).split()[0] if path else None
+
+    def busy(serial, package):
+        power = adb("-s", serial, "shell", "dumpsys", "power")
+        if not re.search(r"mWakefulness=(Asleep|Dozing)", power):
+            return "the screen is on"
+        # An update kills the app, so leave it alone while it plays in the background.
+        sessions = adb("-s", serial, "shell", "dumpsys", "media_session").split("package=")
+        if any(s.startswith(package + "\n") and "state=PLAYING" in s for s in sessions):
+            return "it is playing"
+
+    pending = {}
+    for app in PACKAGES:
+        rel = max(releases(app), key=lambda r: r["created_at"])
+        if "installed" not in rel["body"]:
+            pending[app] = rel
+
+    # Android forgets a key that has not connected for a week, so one run a day always connects.
+    if not pending and time.localtime().tm_hour != int(os.environ["DAILY_HOUR"]):
+        print("nothing to install")
+        raise SystemExit
+    serial = connect()
+    if not serial:
+        print("phone not reachable")
+    for app, rel in list(pending.items()) if serial else []:
+        package, wanted = PACKAGES[app], re.search(r"sha256:(\w{64})", rel["body"])[1]
+        current = checksum(serial, package)
+        if current is None:
+            print(f"{app}: not installed on the phone, left alone")
+            del pending[app]
+            continue
+        if current != wanted:
+            if reason := busy(serial, package):
+                print(f"{app}: {rel['tag_name']} waits, {reason}")
+                continue
+            apk = f"{WORK}/{app}.apk"
+            download_asset(rel["assets"][0], apk, wanted)
+            out = adb("-s", serial, "install", "-r", "-i", "dev.imranr.obtainium", apk, timeout=300)
+            os.remove(apk)
+            if checksum(serial, package) != wanted:
+                raise SystemExit(f"{app}: install failed: {out[-500:]}")
+        print(f"{app}: {rel['tag_name']} is installed")
+        gitea("PATCH", f"/{app}/releases/{rel['id']}", {"body": rel["body"] + "\ninstalled"})
+        del pending[app]
+    if serial:
+        adb("disconnect")
+        adb("kill-server")
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    late = [a for a, r in pending.items() if now - datetime.datetime.fromisoformat(r["created_at"]) > OVERDUE]
+    if late:
+        raise SystemExit("not installed for more than three days: " + ", ".join(late))
 ---
 apiVersion: batch/v1
 kind: CronJob
@@ -292,3 +399,120 @@ spec:
             - name: tmp
               emptyDir:
                 sizeLimit: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: morphe-install
+  namespace: apps
+spec:
+  # The first run follows the patch job; later ones catch a phone that was away or in use.
+  schedule: "55 1-23/2 * * *"
+  timeZone: Europe/Berlin
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            app: morphe-install
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: install
+              # Debian based, adb needs glibc.
+              image: python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
+              command: ["python3", "-B", "-u", "/config/install.py"]
+              env:
+                - name: PHONE
+                  value: 192.168.178.32
+                - name: ADB_URL
+                  value: https://dl.google.com/android/repository/platform-tools_r37.0.4-linux.zip
+                - name: ADB_SHA256
+                  value: dc3b78d8707b2163a510bc6a4715315e7735df71282d5112544fceeb96ad9ec8
+                - name: ADB_VENDOR_KEYS
+                  value: /adb/adbkey
+                - name: DAILY_HOUR
+                  value: "3"
+                # The slim image has no zone database.
+                - name: TZ
+                  value: CET-1CEST,M3.5.0,M10.5.0/3
+                - name: HOME
+                  value: /work
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  cpu: "1"
+                  memory: 512Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                - name: gitea-token
+                  mountPath: /secrets
+                - name: adb-key
+                  mountPath: /adb
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: config
+              configMap:
+                name: morphe
+            - name: gitea-token
+              secret:
+                secretName: morphe
+                defaultMode: 0440
+                items:
+                  - key: gitea-token
+                    path: gitea-token
+            - name: adb-key
+              secret:
+                secretName: morphe-adb
+                defaultMode: 0440
+            - name: work
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: tmp
+              emptyDir:
+                sizeLimit: 64Mi
+---
+# The phone's wireless debugging port is random within the ephemeral range.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-morphe-install-phone
+  namespace: apps
+spec:
+  podSelector:
+    matchLabels:
+      app: morphe-install
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.178.32/32
+      ports:
+        - protocol: TCP
+          port: 32768
+          endPort: 60999
