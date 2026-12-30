@@ -36,6 +36,18 @@
     - "{{ media_acquisition_base_dir }}/nzbhydra2/config"
     - "{{ media_acquisition_base_dir }}/jellyseerr/config"
 
+# On the archive HDD (docs/HARDWARE.md, "fourth pass"); hidden from the media library.
+- name: Ensure the NZBHydra2 database directory exists on the HDD
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: '1000'
+    group: '1000'
+    mode: '0755'
+  loop:
+    - /media/.appdata
+    - /media/.appdata/nzbhydra2-database
+
 # Seerr runs as the node user (UID 1000) and needs read/write on its config;
 # the directory loop above creates it root-owned.
 - name: Ensure Seerr config directory is owned by UID 1000

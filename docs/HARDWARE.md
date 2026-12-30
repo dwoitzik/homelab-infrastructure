@@ -400,6 +400,37 @@ rate held all day (it will not, daytime has Hydra searches and backups). Re-chec
   Garage metadata 13 GB/day average with bursts above 100, media-acq 7 to 30 GB/day
   (NZBHydra2 searches).
 
+### Write-rate reduction, fourth pass (2026-12-30, 97% used)
+
+SMART also reports `Critical Warning: 0x04` (reliability degraded) now; spare is 100%
+and media errors are 0. Host writes before: 132 GB/day (7 d), 109 GB/day (24 h).
+
+| Change                                                                                     | Before (24 h)                                  |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| NZBHydra2 H2 database on the archive HDD (`/media/.appdata/nzbhydra2-database`)            | `vm-202-disk-0` 21.2 GB/day, nearly all of it  |
+| Garage metadata disk (`vm-srv-k3s-11` scsi1) on the archive HDD (`archive-vm`)             | `vm-211-disk-1` 8.7 GB/day                     |
+| 8 GiB zstd zram swap ahead of the swap LV (`pve_power_zram_size_mib`)                      | `pve-swap` 4.0 GB/day                          |
+
+Garage's objects were already on that HDD, so its metadata now shares their failure
+domain instead of depending on two disks. The 6-hourly metadata snapshots are on the
+same HDD; the restore path is unchanged. NZBHydra2 keeps its config and weekly backup
+zip on the container disk; the database holds only search history and statistics.
+
+What remains is mostly kine (`vm-211-disk-0`, 28 GB/day). It stays on the NVMe: it is
+the datastore of the whole cluster (ADR-019).
+
+**Undo after the NVMe is replaced** (reverting the PR alone does not move data back):
+
+1. Garage: `qm disk move 211 scsi1 local-lvm` on `pve-mgmt-01` (online), then remove the
+   `vmid: 211` entry from `pve_host_mounts_vm_disks`.
+2. NZBHydra2: stop the container, copy `/media/.appdata/nzbhydra2-database/` to
+   `/opt/media-acq/nzbhydra2/config/database/`, remove the bind mount from the compose
+   file and the directory task from `media_acquisition`, start it again.
+3. zram: set `pve_power_zram_size_mib: 0` and run `pve_power`; the role removes it.
+   Keeping it is also fine on a healthy drive.
+
+The third pass moved Prometheus, Loki and Uptime Kuma; ADR-089 describes that move.
+
 **Honesty note on the earlier Section G right-sizing pass**: that work
 (`feat/section-g-right-sizing`) bumped four Kubernetes pod memory *requests* --
 a scheduling hint inside the k3s guests, not a change to actual memory consumption,

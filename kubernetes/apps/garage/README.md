@@ -14,7 +14,8 @@ infrastructure, not just an app.
   circumstances.
 - **Metadata (LMDB, ~1.5 GB): a `hostPath` on a dedicated 8G disk of `vm-srv-k3s-11`**
   (`/mnt/garage-meta-dedicated`, ADR-024). This *does* need restoring after a node
-  rebuild, and it lives on the host NVMe like every other VM disk.
+  rebuild. The disk is a zvol on the archive HDD (`archive-vm`), not on the host NVMe,
+  because of the NVMe's wear (`docs/HARDWARE.md`, fourth pass).
 - **Metadata snapshots: `meta-snapshots/` on the `garage-data` volume.** Garage copies
   the LMDB file there every 6h (`metadata_auto_snapshot_interval`) and keeps the two
   newest. Keeping them on the archive HDD means a lost NVMe or VM disk still leaves a

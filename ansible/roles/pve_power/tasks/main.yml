@@ -235,6 +235,51 @@
     state: absent
   notify: Apply sysctl settings
 
+- name: Install the zram generator
+  ansible.builtin.apt:
+    name: systemd-zram-generator
+    state: present
+  when: pve_power_zram_size_mib | int > 0
+
+- name: Configure zram swap ahead of the NVMe swap LV
+  ansible.builtin.copy:
+    dest: /etc/systemd/zram-generator.conf
+    mode: '0644'
+    content: |
+      [zram0]
+      zram-size = {{ pve_power_zram_size_mib }}
+      compression-algorithm = zstd
+      swap-priority = 100
+  when: pve_power_zram_size_mib | int > 0
+
+- name: Start zram swap
+  ansible.builtin.systemd:
+    name: systemd-zram-setup@zram0.service
+    state: started
+    daemon_reload: true
+  when:
+    - pve_power_zram_size_mib | int > 0
+    - not ansible_check_mode
+
+- name: Remove zram swap when disabled
+  when: pve_power_zram_size_mib | int == 0
+  block:
+    - name: Look for an active zram device
+      ansible.builtin.stat:
+        path: /dev/zram0
+      register: pve_power_zram_device
+
+    - name: Stop zram swap
+      ansible.builtin.systemd:
+        name: systemd-zram-setup@zram0.service
+        state: stopped
+      when: pve_power_zram_device.stat.exists
+
+    - name: Remove the zram configuration
+      ansible.builtin.file:
+        path: /etc/systemd/zram-generator.conf
+        state: absent
+
 # Same owner as node_exporter_native, which manages this directory too; with
 # different owners the two roles flipped it on every run.
 - name: Create node_exporter textfile-collector directory
