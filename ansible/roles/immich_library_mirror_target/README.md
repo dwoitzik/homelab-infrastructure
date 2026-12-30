@@ -19,11 +19,12 @@ The SSH key itself is authorized by `immich_library_backup`, which owns it, with
 
 ## Variables
 
-| Variable                                      | Default                   |
-| --------------------------------------------- | ------------------------- |
-| `immich_library_mirror_target_user`           | `immich-backup`           |
-| `immich_library_mirror_target_root`           | `/mnt/ssd/immich-library` |
-| `immich_library_mirror_target_retention_days` | `30`                      |
+| Variable                                        | Default                   |
+| ----------------------------------------------- | ------------------------- |
+| `immich_library_mirror_target_user`             | `immich-backup`           |
+| `immich_library_mirror_target_root`             | `/mnt/ssd/immich-library` |
+| `immich_library_mirror_target_retention_days`   | `7`                       |
+| `immich_library_mirror_target_reserved_percent` | `1`                       |
 
 Keep `immich_library_backup_target_user` and `immich_library_backup_target_root` in
 `immich_library_backup` in step with these.
@@ -46,7 +47,8 @@ sudo crontab -l -u immich-backup
 ```
 
 `ImmichMirrorSSDFull` (`kubernetes/system/monitoring/silent-failure-alerts.yml`) fires
-when `/mnt/ssd` is over 90% full: shorten the retention here or replace the SSD.
+when `/mnt/ssd` is over 90% full: the library itself has outgrown the disk. Older versions are in
+the restic repository on oci-fra-01, not here.
 
 ## Restore
 
