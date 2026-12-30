@@ -99,7 +99,8 @@ resource "proxmox_virtual_environment_vm" "vm_srv_k3s_11_master" {
   }
 
   # Garage metadata (LMDB), mounted at /mnt/garage-meta-dedicated behind the
-  # garage-meta-dedicated local PV (ADR-024).
+  # garage-meta-dedicated local PV (ADR-024). Lives on the archive HDD as
+  # archive-vm:vm-211-disk-0 (ansible pve_host_mounts); `disk` is in ignore_changes.
   disk {
     datastore_id = local.storage
     interface    = "scsi1"

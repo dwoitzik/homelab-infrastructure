@@ -34,6 +34,13 @@ services:
       - TZ=Europe/Berlin
     volumes:
       - /opt/media-acq/nzbhydra2/config:/config
+      # The H2 file is rewritten on every search; on the archive HDD it does not
+      # wear the boot NVMe. A missing directory must fail, not start empty.
+      - type: bind
+        source: /media/.appdata/nzbhydra2-database
+        target: /config/database
+        bind:
+          create_host_path: false
     ports:
       - "5076:5076"
     depends_on:

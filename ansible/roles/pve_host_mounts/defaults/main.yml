@@ -40,3 +40,10 @@ pve_host_mounts_vm_disks:
     vmid: 213
     slot: scsi1
     serial: uptime-kuma
+  # Garage metadata (LMDB), moved off the NVMe with `qm disk move`. The attach step
+  # only applies to a VM without this slot, where the disk needs restoring first.
+  - zvol: archive/vm/vm-211-disk-0
+    size: "8589934592"  # bytes (8 GiB)
+    vmid: 211
+    slot: scsi1
+    serial: garage-meta

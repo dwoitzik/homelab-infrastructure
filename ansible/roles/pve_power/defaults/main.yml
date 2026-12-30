@@ -22,6 +22,9 @@ pve_power_zfs_dirty_data_max_bytes: 268435456
 pve_power_zfs_txg_timeout: 5
 pve_power_zfs_vdev_async_write_max_active: 3
 
+# Compressed swap in RAM, used before the swap LV on the NVMe. 0 removes it.
+pve_power_zram_size_mib: 8192
+
 # vzdump global throttle -- backup I/O yields to everything else sharing
 # this host's one disk. See ADR-034.
 pve_power_vzdump_bwlimit_kbps: 51200

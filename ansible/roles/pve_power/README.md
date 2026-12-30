@@ -35,6 +35,8 @@ Memory and storage:
   (ADR-037, ADR-042).
 - `vm.swappiness=5` in `/etc/sysctl.d/99-pve-power-swappiness.conf`; the older
   `/etc/sysctl.d/99-swappiness.conf` is removed.
+- `pve_power_zram_size_mib` of zstd-compressed swap in RAM (`systemd-zram-generator`,
+  priority 100), so the swap LV on the NVMe is only the overflow. `0` removes it.
 - `/etc/lvm/lvm.conf`: `thin_pool_autoextend_threshold` raised to
   `pve_power_lvm_thin_autoextend_threshold` (ADR-044).
 - `/etc/vzdump.conf` managed block: `bwlimit`, `ionice` and `tmpdir`. The tmpdir is the
