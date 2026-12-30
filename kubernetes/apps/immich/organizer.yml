@@ -67,7 +67,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: organizer
-              image: ghcr.io/dwoitzik/immich-organizer:1.0.0@sha256:2c7b5b210e421e38c7db3db949f31bff5d723a9199ad7415daa190dc2ab4d2bf
+              image: ghcr.io/dwoitzik/immich-organizer:1.0.0@sha256:b4674a9e49e4b02e27fda587a6966f86e0bef257babff44818a4123ffe10c6c2
               env:
                 - name: POD_NAMESPACE
                   valueFrom:
