@@ -19,7 +19,8 @@
     - "{{ immich_library_mirror_target_root }}/snapshots"
 
 # Hard-linked snapshots: removing an old one frees only what no newer snapshot
-# still references. The newest snapshot is never removed.
+# still references. The newest snapshot is never removed. The age comes from the name:
+# rsync copies the source's old mtime onto the snapshot directory.
 - name: Prune snapshots older than the retention window
   ansible.builtin.cron:
     name: immich-library-mirror-prune
@@ -28,5 +29,6 @@
     minute: "15"
     job: >-
       cd {{ immich_library_mirror_target_root }}/snapshots &&
-      ls -1d */ 2>/dev/null | sort | head -n -1 |
-      while read -r d; do [ -n "$(find "$d" -maxdepth 0 -mtime +{{ immich_library_mirror_target_retention_days }})" ] && rm -rf "$d"; done
+      cutoff=$(date -d "-{{ immich_library_mirror_target_retention_days }} days" +\%Y\%m\%d) &&
+      ls -1d [0-9]*/ 2>/dev/null | sort | head -n -1 |
+      while read -r d; do [ "${d\%\%-*}" -lt "$cutoff" ] && rm -rf "$d"; done
