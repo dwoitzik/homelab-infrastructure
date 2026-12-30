@@ -32,3 +32,30 @@
       cutoff=$(date -d "-{{ immich_library_mirror_target_retention_days }} days" +\%Y\%m\%d) &&
       ls -1d [0-9]*/ 2>/dev/null | sort | head -n -1 |
       while read -r d; do [ "${d\%\%-*}" -lt "$cutoff" ] && rm -rf "$d"; done
+
+- name: Find the filesystem behind the mirror
+  ansible.builtin.command:
+    argv: [findmnt, -no, SOURCE, --target, "{{ immich_library_mirror_target_root }}"]
+  register: immich_library_mirror_target_device
+  changed_when: false
+  check_mode: false
+
+- name: Read the ext4 reservation
+  ansible.builtin.command:
+    argv: [tune2fs, -l, "{{ immich_library_mirror_target_device.stdout }}"]
+  register: immich_library_mirror_target_tune2fs
+  changed_when: false
+  check_mode: false
+
+- name: Shrink the ext4 reservation
+  ansible.builtin.command:
+    argv:
+      - tune2fs
+      - -m
+      - "{{ immich_library_mirror_target_reserved_percent }}"
+      - "{{ immich_library_mirror_target_device.stdout }}"
+  when: >-
+    (immich_library_mirror_target_tune2fs.stdout | regex_search('Reserved block count:\\s+(\\d+)', '\\1') | first | int)
+    > (immich_library_mirror_target_tune2fs.stdout | regex_search('\\nBlock count:\\s+(\\d+)', '\\1') | first | int)
+    * (immich_library_mirror_target_reserved_percent | int + 0.5) / 100
+  changed_when: true
