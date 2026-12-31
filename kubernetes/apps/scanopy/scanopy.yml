@@ -148,7 +148,7 @@ spec:
       containers:
         - name: scanopy-daemon
           # Renovate tracks this tag going forward.
-          image: ghcr.io/scanopy/scanopy/daemon:v0.20.8@sha256:08567d671200d63c1c69c0c90c8799524bf3ec3ca7a922146c79b29dc7dde709
+          image: ghcr.io/scanopy/scanopy/daemon:v0.20.9@sha256:d1dfd19f703b82cfb60c2115e20493b8dade4f8e403f67dc6f4db701029d9df3
           securityContext:
             allowPrivilegeEscalation: false
             # NOT readOnlyRootFilesystem -- the daemon writes its own log
