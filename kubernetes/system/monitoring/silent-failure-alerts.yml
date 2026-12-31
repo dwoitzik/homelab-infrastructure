@@ -343,10 +343,10 @@ spec:
           labels:
             severity: critical
           annotations:
-            summary: "Immich library has not been copied to the archive pool for 36h+"
+            summary: "Immich library has not been backed up for 36h+"
             description: >
               The photo library lives on a single USB stick; immich-library-backup.timer on
-              the Proxmox host snapshots it to rpi-srv-02's SSD and is its only copy. Check:
+              the Proxmox host copies it to rpi-srv-02's SSD and archive/immich-large, its only copies. Check:
               systemctl status immich-library-backup.service; journalctl -u immich-library-backup.service
         - alert: ImmichOffsiteBackupStale
           expr: |
@@ -373,8 +373,8 @@ spec:
           annotations:
             summary: "rpi-srv-02's SSD holding the Immich snapshots is over 90% full"
             description: >
-              The next snapshot may fail. Shorten the retention in the
-              immich_library_mirror_target role or replace the SSD with a larger one.
+              The next snapshot may fail. Lower immich_library_backup_large_file_limit_mib
+              so more files go to the archive pool instead.
         # BOOT_ORDER 0xf14 falls back to the SD card silently when the SSD's boot
         # partition cannot be read; the SD root is an old snapshot.
         - alert: RpiSrv02BootedFromSdCard
@@ -592,6 +592,7 @@ spec:
           expr: |
             node_filesystem_avail_bytes{job=~"node-exporter-.+", fstype!~"tmpfs|overlay|squashfs|ramfs|nsfs|nfs4?|fuse.*|vfat", mountpoint!~"/run.*|/boot.*|/var/lib/docker/.+"}
               / node_filesystem_size_bytes < 0.10
+            unless on(instance, mountpoint) node_filesystem_size_bytes{instance="10.0.20.3:9100", mountpoint="/mnt/ssd"}
             and node_filesystem_readonly == 0
           for: 30m
           labels:
@@ -600,7 +601,8 @@ spec:
             summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} has under 10% free"
             description: >
               The upstream NodeFilesystem rules only cover the k3s nodes (job node-exporter).
-              This covers the Pis, LXCs, the DMZ hosts and the Proxmox host.
+              This covers the Pis, LXCs, the DMZ hosts and the Proxmox host, except
+              rpi-srv-02's /mnt/ssd, which has ImmichMirrorSSDFull.
 
         # rpi-srv-02's root is a 16 GB partition, so 80% leaves about 3 GB: one
         # Home Assistant image bump.

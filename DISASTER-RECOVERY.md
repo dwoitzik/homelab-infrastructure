@@ -197,9 +197,10 @@ PBS and Garage.
 
 If the Immich library itself is lost, its daily hard-link snapshots live on rpi-srv-02
 under `/mnt/ssd/immich-library/snapshots/<date>/` (role `immich_library_backup`). Copy the
-newest snapshot back to the library path, start Immich, then run the thumbnail and video
-transcoding jobs (Administration > Jobs): `thumbs/` and `encoded-video/` are not in the
-mirror because Immich regenerates them from the originals.
+newest snapshot back to the library path, then copy `/mnt/pbs-storage/immich-large/` (files
+over 100 MiB, Proxmox host) over it with the same layout. Start Immich, then run the
+thumbnail and video transcoding jobs (Administration > Jobs): `thumbs/` and
+`encoded-video/` are not in the mirror because Immich regenerates them from the originals.
 
 ## 5a. Postgres from the barman backups on Garage (PITR)
 
