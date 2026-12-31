@@ -46,7 +46,8 @@ spec:
   # cases below. The two real routes are children with their own matchers.
   # groupInterval stays at 15m on every route: Alertmanager garbage-collects
   # resolved alerts well before a 4h group flush, so longer intervals silently
-  # drop every RESOLVED message. repeatInterval controls how often firing repeats.
+  # drop every RESOLVED message. repeatInterval is a year: one
+  # message per alert, no reminders (needs retention and storage in application.yml).
   route:
     receiver: "null"
     groupBy: [alertname, namespace]
@@ -65,29 +66,26 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 4h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
             value: "ProxmoxHostHighTemp|RpiHighTemp"
-      # Drive wear only pages at the critical threshold, and once a day: it moves
-      # slowly, and the warning level is tracked in the weekly report instead.
-      # The weekly Ansible drift check only changes state once a week, so a
-      # daily reminder is enough.
+      # Drive wear only pages at the critical threshold: it moves slowly, and the
+      # warning level is tracked in the weekly report instead.
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 24h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
             value: "NVMeWearCritical|AnsibleDriftCheckStale"
-      # Persistent conditions that need a manual fix, not a retry: page once, then
-      # again only if still unresolved after a week.
+      # Persistent conditions that need a manual fix, not a retry.
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 168h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
@@ -98,7 +96,7 @@ spec:
         groupBy: [alertname]
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 4h
+        repeatInterval: 8760h
         matchers:
           - matchType: "="
             name: alertname
@@ -106,7 +104,7 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 4h
+        repeatInterval: 8760h
         matchers:
           - matchType: "="
             name: severity
@@ -131,7 +129,7 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 4h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
@@ -147,7 +145,7 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 4h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
@@ -157,7 +155,7 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 24h
+        repeatInterval: 8760h
         matchers:
           - matchType: "="
             name: alertname
@@ -166,11 +164,11 @@ spec:
             name: namespace
             value: velero
       # A failed unit or a stale host-config backup is worth fixing but never
-      # urgent: one ping a day.
+      # urgent.
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 24h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
@@ -179,7 +177,7 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 24h
+        repeatInterval: 8760h
         matchers:
           - matchType: "=~"
             name: alertname
@@ -187,7 +185,7 @@ spec:
       - receiver: discord
         groupWait: 30s
         groupInterval: 15m
-        repeatInterval: 24h
+        repeatInterval: 8760h
         matchers:
           - matchType: "="
             name: alertname
