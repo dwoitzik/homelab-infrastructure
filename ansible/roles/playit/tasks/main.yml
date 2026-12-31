@@ -1,0 +1,74 @@
+---
+- name: Install the playit repository key
+  ansible.builtin.copy:
+    src: playit.gpg
+    dest: /usr/share/keyrings/playit.gpg
+    mode: '0644'
+
+- name: Add the playit repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/playit.list
+    content: "deb [signed-by=/usr/share/keyrings/playit.gpg] https://packages.playit.gg/data/debian ./\n"
+    mode: '0644'
+
+# playit-update.sh does the upgrades, because an upgrade drops everyone on the tunnel.
+- name: Install the playit agent
+  ansible.builtin.apt:
+    name: playit
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable the playit agent
+  ansible.builtin.systemd_service:
+    name: playit.service
+    enabled: true
+    state: started
+
+- name: Deploy the update script
+  ansible.builtin.copy:
+    src: playit-update.sh
+    dest: /usr/local/sbin/playit-update.sh
+    mode: '0755'
+
+- name: Deploy the update units
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.name }}"
+    content: "{{ item.content }}"
+    mode: '0644'
+  notify: Reload systemd for playit
+  loop:
+    - name: playit-update.service
+      content: |
+        [Unit]
+        Description=Update the playit tunnel agent
+        After=network-online.target docker.service
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/sbin/playit-update.sh {{ playit_minecraft_container }}
+        TimeoutStartSec=900
+    - name: playit-update.timer
+      content: |
+        [Unit]
+        Description=Nightly playit update window
+
+        [Timer]
+        # Between the Minecraft update runs; the later runs are retries while someone is playing.
+        OnCalendar=*-*-* 04..07:10
+        RandomizedDelaySec=60
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Enable the update timer
+  ansible.builtin.systemd_service:
+    name: playit-update.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  # The unit files do not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"

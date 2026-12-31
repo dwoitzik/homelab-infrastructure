@@ -1,0 +1,3 @@
+---
+# Container whose player count decides whether the agent may restart.
+playit_minecraft_container: mc-server-4

@@ -137,6 +137,8 @@
       tags: [minecraft]
     - role: enshrouded
       tags: [enshrouded]
+    - role: playit
+      tags: [playit]
 
 - name: Provision AI & LLM Services
   hosts: ai_nodes

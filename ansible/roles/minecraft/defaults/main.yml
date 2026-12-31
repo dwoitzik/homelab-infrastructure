@@ -2,6 +2,7 @@
 minecraft_dir: /opt/minecraft
 minecraft_data_dir: "{{ minecraft_dir }}/data-4"
 minecraft_container: mc-server-4
+minecraft_keepalive_seconds: 120
 
 # Whitelisted players, read from the host so that their names stay out of this repo.
 minecraft_players: "{{ minecraft_whitelist.content | b64decode | from_json | map(attribute='name') | sort }}"
