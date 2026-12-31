@@ -47,8 +47,8 @@ sudo crontab -l -u immich-backup
 ```
 
 `ImmichMirrorSSDFull` (`kubernetes/system/monitoring/silent-failure-alerts.yml`) fires
-when `/mnt/ssd` is over 90% full: the library itself has outgrown the disk. Older versions are in
-the restic repository on oci-fra-01, not here.
+when `/mnt/ssd` is over 90% full. Lower `immich_library_backup_large_file_limit_mib` in
+`immich_library_backup` then, so more files go to the archive pool instead.
 
 ## Restore
 

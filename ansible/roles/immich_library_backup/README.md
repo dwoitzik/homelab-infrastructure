@@ -4,6 +4,18 @@ Nightly hard-linked snapshot of the Immich photo library from the Proxmox host t
 SSD on rpi-srv-02. The library lives on a USB stick bind-mounted into the NFS LXC;
 Velero excludes the volume and vzdump skips bind mounts, so this is its only copy.
 
+The Pi's SSD (94 GB) cannot hold the whole library, so files above
+`immich_library_backup_large_file_limit_mib` (long videos) are copied to the ZFS dataset
+`archive/immich-large` on the Proxmox host instead. Every file has exactly one backup:
+
+| Files         | Copy                                | History                   |
+| ------------- | ----------------------------------- | ------------------------- |
+| up to 100 MiB | rpi-srv-02 SSD, a separate machine  | 7 days, hard links        |
+| over 100 MiB  | `archive` pool, another disk in PVE | 30 days, ZFS snapshots    |
+
+Large files therefore survive a dead USB stick but not the loss of the whole Proxmox
+host. `immich_offsite_backup` reads the Pi's snapshot, so it does not cover them either.
+
 ## What it sets up
 
 On the Proxmox host (`pve_hosts` play):
@@ -19,6 +31,9 @@ On the Proxmox host (`pve_hosts` play):
   `--link-dest` against the previous snapshot (unchanged files cost no space, deletions
   stay recoverable for the retention window). `thumbs/` and `encoded-video/` are
   excluded because Immich regenerates them.
+- Dataset `archive/immich-large` (`/mnt/pbs-storage/immich-large`, root only). The script
+  updates it first, takes a ZFS snapshot and prunes snapshots older than
+  `immich_library_backup_large_retention_days`; the newest one is always kept.
 - `immich-library-backup.service` (oneshot, `Nice=10`, idle I/O class,
   `RequiresMountsFor=` the USB mount) and `immich-library-backup.timer`
   (`immich_library_backup_schedule`, default 01:30, up to 10 min random delay,
@@ -41,6 +56,10 @@ Pruning old snapshots is done on the Pi by `immich_library_mirror_target`.
 | `immich_library_backup_target_user`           | `immich-backup`                       |
 | `immich_library_backup_target_root`           | `/mnt/ssd/immich-library`             |
 | `immich_library_backup_excludes`              | `/thumbs/`, `/encoded-video/`         |
+| `immich_library_backup_large_file_limit_mib`  | `100`                                 |
+| `immich_library_backup_large_dataset`         | `archive/immich-large`                |
+| `immich_library_backup_large_mountpoint`      | `/mnt/pbs-storage/immich-large`       |
+| `immich_library_backup_large_retention_days`  | `30`                                  |
 
 Retention of the snapshots on the Pi is `immich_library_mirror_target_retention_days`
 (`immich_library_mirror_target`).
@@ -70,7 +89,8 @@ fires when there was no successful run for 36 h.
 ## Restore
 
 Copy the newest snapshot from `/mnt/ssd/immich-library/snapshots/<date>/` on rpi-srv-02
-back to the library path, start Immich, then run the thumbnail and video transcoding
+back to the library path, copy `/mnt/pbs-storage/immich-large/` over it (same directory
+layout, both are needed), start Immich, then run the thumbnail and video transcoding
 jobs (Administration > Jobs) to rebuild `thumbs/` and `encoded-video/`. See
 `DISASTER-RECOVERY.md`.
 

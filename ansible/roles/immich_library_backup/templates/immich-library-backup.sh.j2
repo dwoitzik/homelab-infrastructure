@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Snapshot the Immich library to the SSD on {{ immich_library_backup_target_inventory_host }}. Each run is a new
 # directory hard-linked against the previous one, so unchanged photos cost no space
-# and a deletion in Immich stays recoverable for the retention window.
+# and a deletion in Immich stays recoverable for the retention window. Files above
+# {{ immich_library_backup_large_file_limit_mib }} MiB go to the ZFS dataset {{ immich_library_backup_large_dataset }} on this host instead.
 set -euo pipefail
 src="{{ immich_library_backup_source }}"
 state="{{ immich_library_backup_state_dir }}/last_snapshot"
@@ -34,6 +35,10 @@ write_metrics() {
 }
 trap 'write_metrics 0' ERR
 
+large_dataset="{{ immich_library_backup_large_dataset }}"
+large_dir="{{ immich_library_backup_large_mountpoint }}"
+excludes=({% for e in immich_library_backup_excludes %}--exclude={{ e | quote }} {% endfor %})
+
 # An unmounted or empty source would produce an empty snapshot.
 if ! mountpoint -q "{{ immich_library_backup_source_mount }}" || [ -z "$(ls -A "$src" 2>/dev/null)" ]; then
   echo "source $src is not mounted or empty, refusing to snapshot" >&2
@@ -41,7 +46,23 @@ if ! mountpoint -q "{{ immich_library_backup_source_mount }}" || [ -z "$(ls -A "
   exit 1
 fi
 
+if ! mountpoint -q "$large_dir"; then
+  echo "$large_dir is not mounted, refusing to write below it" >&2
+  write_metrics 0
+  exit 1
+fi
+
 snap="$(date +%Y%m%d-%H%M%S)"
+
+# Before the mirror, which leaves these files out: they are never without a copy.
+rsync -rltH --delete --prune-empty-dirs --min-size={{ immich_library_backup_large_file_limit_mib }}M "${excludes[@]}" "$src"/ "$large_dir"/
+zfs snapshot "$large_dataset@$snap"
+cutoff="$(date -d '-{{ immich_library_backup_large_retention_days }} days' +%Y%m%d)"
+zfs list -H -t snapshot -o name -s creation -d 1 "$large_dataset" | head -n -1 | while read -r s; do
+  day="${s#*@}"
+  if [[ "$day" =~ ^[0-9]{8}-[0-9]{6}$ ]] && [ "${day%%-*}" -lt "$cutoff" ]; then zfs destroy "$s"; fi
+done
+
 link_dest=()
 if [ -s "$state" ]; then
   link_dest=(--link-dest="/snapshots/$(cat "$state")")
@@ -49,7 +70,7 @@ fi
 
 # rrsync confines this key to the mirror root; paths, including --link-dest, are
 # anchored at that root and may not contain "..".
-stats=$(rsync -rltH --delete --stats{% for e in immich_library_backup_excludes %} --exclude={{ e | quote }}{% endfor %} "${link_dest[@]}" -e "$ssh_cmd" "$src"/ "$remote:snapshots/$snap/")
+stats=$(rsync -rltH --delete --stats --max-size={{ immich_library_backup_large_file_limit_mib }}M "${excludes[@]}" "${link_dest[@]}" -e "$ssh_cmd" "$src"/ "$remote:snapshots/$snap/")
 echo "$snap" > "$state"
 
 # Marks the snapshot as complete for immich-offsite-backup on the target.

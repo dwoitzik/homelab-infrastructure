@@ -1,7 +1,8 @@
 ---
 # The Immich library lives on a USB stick bind-mounted into the NFS LXC.
 # Velero excludes the volume and vzdump skips bind mounts, so this role is its
-# only copy: a nightly snapshot on rpi-srv-02's SSD, a separate machine.
+# only copy: a nightly snapshot on rpi-srv-02's SSD, a separate machine. Files above
+# the size limit go to the archive pool instead, because that SSD is only 94 GB.
 immich_library_backup_source: /mnt/pve/usb-immich/immich-library
 immich_library_backup_source_mount: /mnt/pve/usb-immich
 immich_library_backup_schedule: "*-*-* 01:30:00"
@@ -18,3 +19,9 @@ immich_library_backup_state_dir: /var/lib/immich-library-backup
 immich_library_backup_excludes:
   - /thumbs/
   - /encoded-video/
+
+# Every file is in exactly one of the two copies. MiB, as rsync's M suffix.
+immich_library_backup_large_file_limit_mib: 100
+immich_library_backup_large_dataset: archive/immich-large
+immich_library_backup_large_mountpoint: /mnt/pbs-storage/immich-large
+immich_library_backup_large_retention_days: 30

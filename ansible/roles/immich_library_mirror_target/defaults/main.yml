@@ -3,8 +3,7 @@
 # itself is authorized from that role, which owns it.
 immich_library_mirror_target_user: immich-backup
 immich_library_mirror_target_root: /mnt/ssd/immich-library
-# Short on purpose: the SSD stays at 94 GB. Longer history is in the restic repository
-# on oci-fra-01 (immich_offsite_backup: 7 daily, 5 weekly, 12 monthly).
+# Short on purpose: the SSD stays at 94 GB.
 immich_library_mirror_target_retention_days: 7
 # ext4 keeps 5% for root by default, which is 5 GB of a data-only disk.
 immich_library_mirror_target_reserved_percent: 1

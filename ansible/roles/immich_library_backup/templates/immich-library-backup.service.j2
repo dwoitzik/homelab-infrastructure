@@ -1,6 +1,7 @@
 [Unit]
 Description=Snapshot the Immich library to the SSD on rpi-srv-02
 RequiresMountsFor={{ immich_library_backup_source_mount }}
+After=zfs-mount.service
 
 [Service]
 Type=oneshot

@@ -37,6 +37,37 @@
     key: "{{ immich_library_backup_target_address }} {{ lookup('ansible.builtin.pipe', 'ssh-keyscan -t ed25519 ' + immich_library_backup_target_address + ' 2>/dev/null | grep -v \"^#\" | cut -d\" \" -f2-') }}"
     path: /root/.ssh/known_hosts
 
+- name: Look up the dataset for large files
+  ansible.builtin.command:
+    argv: [zfs, list, -H, -o, name, "{{ immich_library_backup_large_dataset }}"]
+  register: immich_library_backup_large_lookup
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the dataset for large files
+  ansible.builtin.command:
+    argv:
+      - zfs
+      - create
+      - -o
+      - "mountpoint={{ immich_library_backup_large_mountpoint }}"
+      - -o
+      - recordsize=1M
+      - -o
+      - atime=off
+      - "{{ immich_library_backup_large_dataset }}"
+  when: immich_library_backup_large_lookup.rc != 0
+  changed_when: true
+
+- name: Restrict the dataset to root
+  ansible.builtin.file:
+    path: "{{ immich_library_backup_large_mountpoint }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
 - name: Deploy the Immich library backup script
   ansible.builtin.template:
     src: immich-library-backup.sh.j2
