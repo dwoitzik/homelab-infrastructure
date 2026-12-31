@@ -47,6 +47,10 @@ as without it. If a source fails or knows nothing, the card disappears.
 - Opening hours come from OpenStreetMap, else from the schema.org data on the shop's own
   website (only if the postcode matches). Rules the parser does not fully understand are
   shown as raw text. Without hours the card says so.
+- A place missing in OpenStreetMap gets a card from the schema.org data of up to twelve result
+  pages, if name and town match. When those pages disagree on today's hours, the card lists each
+  version with its source. Ratings are those of the directory named next to them.
+- One wrong letter in the default place or a big city is forgiven (`hambrug`).
 - On public holidays without a stated rule, and on 24 and 31 December, the card shows the usual
   hours as uncertain instead of "open". Holidays are those of North Rhine-Westphalia.
 - Weather, currency and time cards replace the AI answer.

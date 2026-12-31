@@ -556,7 +556,7 @@ data:
     from concurrent.futures import ThreadPoolExecutor
     from datetime import date, datetime, timedelta
     from pathlib import Path
-    from urllib.parse import quote, urlencode
+    from urllib.parse import quote, urlencode, urlsplit
     from zoneinfo import ZoneInfo
 
     import flask
@@ -566,6 +566,7 @@ data:
     from searx.plugins import Plugin, PluginInfo
     from searx.result_types import EngineResults
     from searx.result_types.answer import BaseAnswer
+    from searx.results import calculate_score
     from searx.utils import searxng_useragent
 
     AGENT = searxng_useragent()
@@ -628,16 +629,34 @@ data:
 
 
     def load_towns():
+        """Map every spelling (köln, koeln, koln) to the town's name."""
         try:
-            return {t.lower() for t in TOWNS_FILE.read_text(encoding="utf-8").split("\n") if len(t) > 2}
+            names = [t for t in TOWNS_FILE.read_text(encoding="utf-8").split("\n") if len(t) > 2]
         except OSError:
-            return set()
+            names = []
+        names += [HOME["name"]] if HOME else []
+        towns = {t.lower(): t for t in names}
+        for umlauts in ({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}, {"ä": "a", "ö": "o", "ü": "u", "ß": "ss"}):
+            for low, name in list(towns.items()):
+                towns.setdefault(low.translate(str.maketrans(umlauts)), name)
+        return towns
 
 
     HOME = load_home()
     TOWNS = load_towns()
+    # Typos are only forgiven for these: with every town, ordinary words would turn into places.
+    TYPO_TOWNS = ["köln", "düsseldorf", "berlin", "hamburg", "münchen", "frankfurt", "stuttgart", "leipzig", "dortmund"]
     if HOME:
-        TOWNS.add(HOME["name"].lower())
+        TYPO_TOWNS.insert(0, HOME["name"].lower())
+
+
+    def one_typo(a, b):
+        """True if one wrong, missing, extra or swapped letter separates two words."""
+        if a[:1] != b[:1] or min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1:
+            return False
+        i = next((n for n, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        return a[i + 1:] == b[i + 1:] or a[i:] == b[i + 1:] or a[i + 1:] == b[i:] or (
+            a[i:i + 2] == b[i:i + 2][::-1] and a[i + 2:] == b[i + 2:])
 
 
     def currency(word):
@@ -664,9 +683,13 @@ data:
         for size in (3, 2, 1):
             if len(words) > size:
                 if " ".join(low[-size:]) in TOWNS:
-                    return " ".join(words[:-size]), " ".join(words[-size:])
+                    return " ".join(words[:-size]), TOWNS[" ".join(low[-size:])]
                 if " ".join(low[:size]) in TOWNS:
-                    return " ".join(words[size:]), " ".join(words[:size])
+                    return " ".join(words[size:]), TOWNS[" ".join(low[:size])]
+        if len(words) > 1:
+            for town in TYPO_TOWNS:
+                if one_typo(low[-1], town):
+                    return " ".join(words[:-1]), TOWNS.get(town, town)
         return " ".join(words), ""
 
 
@@ -917,8 +940,8 @@ data:
         return False, "Geschlossen"
 
 
-    def schema_hours(page, postcode):
-        """Read schema.org opening hours from a shop's own page as {weekday: spans}."""
+    def schema_items(page):
+        """Yield every schema.org object of a page, nested ones included."""
         doc = lxml_html.fromstring(page.encode(), parser=lxml_html.HTMLParser(encoding="utf-8"))
         stack = []
         for node in doc.xpath("//script[@type='application/ld+json']/text()"):
@@ -930,56 +953,162 @@ data:
             item = stack.pop()
             if isinstance(item, list):
                 stack.extend(item)
+            elif isinstance(item, dict):
+                stack.extend(v for v in item.values() if isinstance(v, (dict, list)))
+                yield item
+
+
+    def item_hours(item):
+        """Read the opening hours of a schema.org business as {weekday: spans}."""
+        specs = item.get("openingHoursSpecification") or []
+        week = {}
+        for spec in specs if isinstance(specs, list) else [specs]:
+            if not isinstance(spec, dict) or spec.get("validFrom") or not spec.get("dayOfWeek"):
                 continue
-            if not isinstance(item, dict):
-                continue
-            stack.extend(v for v in item.values() if isinstance(v, (dict, list)))
-            address = item.get("address")
-            code = address.get("postalCode") if isinstance(address, dict) else None
-            if not postcode or str(code or "").strip() != postcode:
-                continue
-            specs = item.get("openingHoursSpecification") or []
-            week = {}
-            for spec in specs if isinstance(specs, list) else [specs]:
-                if not isinstance(spec, dict) or spec.get("validFrom") or not spec.get("dayOfWeek"):
+            days = spec["dayOfWeek"]
+            for day in days if isinstance(days, list) else [days]:
+                name = str(day).rsplit("/", 1)[-1]
+                times = [re.match(r"\d{1,2}:\d{2}", str(spec.get(k) or "")) for k in ("opens", "closes")]
+                if name not in SCHEMA_DAYS or not all(times):
                     continue
-                days = spec["dayOfWeek"]
-                for day in days if isinstance(days, list) else [days]:
-                    name = str(day).rsplit("/", 1)[-1]
-                    times = [re.match(r"\d{1,2}:\d{2}", str(spec.get(k) or "")) for k in ("opens", "closes")]
-                    if name not in SCHEMA_DAYS or not all(times):
-                        continue
-                    start, end = (minutes(t[0]) for t in times)
-                    spans = week.setdefault(SCHEMA_DAYS.index(name), [])
-                    if start != end and (start, end) not in spans:
-                        spans.append((start, end if end > start else end + 1440))
-            if any(week.values()):
-                return {d: sorted(s) for d, s in week.items()}
-            plain = item.get("openingHours")
-            if plain:
-                return parse_hours("; ".join(plain) if isinstance(plain, list) else str(plain))
-        return None
+                start, end = (minutes(t[0]) for t in times)
+                spans = week.setdefault(SCHEMA_DAYS.index(name), [])
+                if start != end and (start, end) not in spans:
+                    spans.append((start, end if end > start else end + 1440))
+        if any(week.values()):
+            return {d: sorted(s) for d, s in week.items()}
+        lines = item.get("openingHours")
+        if not lines:
+            return None
+        text = "; ".join(str(x) for x in lines) if isinstance(lines, list) else str(lines)
+        for long, short in zip(SCHEMA_DAYS, DAYS):
+            text = text.replace(long, short)
+        try:
+            return parse_hours(text)
+        except ValueError:
+            return None
 
 
-    def site_hours(url, postcode):
+    def item_address(item):
+        address = item.get("address")
+        address = address[0] if isinstance(address, list) and address else address
+        return address if isinstance(address, dict) else {}
+
+
+    def read_page(url, seconds):
         from searx.plugins.ai_answer import is_public  # pylint: disable=import-outside-toplevel
 
+        deadline = time.monotonic() + seconds
         for _ in range(4):
             if not is_public(url):
-                return None
-            with httpx.stream("GET", url, headers={"User-Agent": AGENT, "Accept-Language": "de"}, timeout=4) as resp:
+                return ""
+            with httpx.stream("GET", url, headers={"User-Agent": AGENT, "Accept-Language": "de"}, timeout=seconds) as resp:
                 if resp.is_redirect:
                     url = str(resp.url.join(resp.headers["location"]))
                     continue
                 if resp.status_code != 200:
-                    return None
+                    return ""
                 body = b""
                 for chunk in resp.iter_bytes():
                     body += chunk
-                    if len(body) > 3_000_000:
+                    if len(body) > 3_000_000 or time.monotonic() > deadline:
                         break
-                return schema_hours(body.decode("utf-8", "ignore"), postcode)
+                return body.decode("utf-8", "ignore")
+        return ""
+
+
+    def site_hours(url, postcode):
+        for item in schema_items(read_page(url, 4)):
+            if postcode and str(item_address(item).get("postalCode") or "").strip() == postcode:
+                week = item_hours(item)
+                if week:
+                    return week
         return None
+
+
+    def number_or_none(value):
+        try:
+            return float(str(value).replace(",", "."))
+        except ValueError:
+            return None
+
+
+    def business_on(url, what, town):
+        """Return the business from one result page if its name and town match the query."""
+        best = None
+        for item in schema_items(read_page(url, 3)):
+            address, name = item_address(item), item.get("name")
+            if not isinstance(name, str) or not address.get("streetAddress"):
+                continue
+            if plain(town) not in plain(str(address.get("addressLocality") or "")):
+                continue
+            if not all(plain(w) in plain(name) for w in what.split()):
+                continue
+            geo = item.get("geo") if isinstance(item.get("geo"), dict) else {}
+            rating = item.get("aggregateRating") if isinstance(item.get("aggregateRating"), dict) else {}
+            found = {
+                "site": urlsplit(url).hostname.removeprefix("www."), "url": url, "name": lxml_html.fromstring(name).text_content(),
+                "street": str(address["streetAddress"]), "postcode": str(address.get("postalCode") or ""),
+                "phone": str(item.get("telephone") or ""), "week": item_hours(item),
+                "lat": number_or_none(geo.get("latitude")), "lon": number_or_none(geo.get("longitude")),
+                "rating": number_or_none(rating.get("ratingValue")), "top": number_or_none(rating.get("bestRating") or 5),
+                "votes": number_or_none(rating.get("ratingCount") or rating.get("reviewCount")),
+            }
+            if not best or (found["week"] and not best["week"]):
+                best = found
+        return best
+
+
+    def from_results(what, town, urls, now):
+        """Build one card from the directory pages among the search results."""
+
+        def read(url):
+            try:
+                return business_on(url, what, town)
+            except Exception:  # pylint: disable=broad-exception-caught
+                return None
+
+        with ThreadPoolExecutor(10) as pool:
+            found = [b for b in pool.map(read, urls) if b]
+        if not found:
+            return None
+        # Branches of one name differ in the street; keep the address most pages agree on.
+        streets = [re.sub(r"\D", "", b["street"]) for b in found]
+        number = max(streets, key=streets.count)
+        found = [b for b, s in zip(found, streets) if s == number]
+
+        def first(key):
+            return next((b[key] for b in found if b[key]), "")
+
+        phones = [b["phone"] for b in found if b["phone"]]
+        tails = [re.sub(r"\D", "", p)[-7:] for p in phones]
+        own = [u for u in urls if plain(what) in plain(urlsplit(u).hostname.split(".")[-2])]
+        lat, lon, street, postcode = first("lat"), first("lon"), first("street"), first("postcode")
+        card = {
+            "name": found[0]["name"], "address": f"{street}, {postcode} {town}".replace("  ", " "), "postcode": postcode,
+            "phone": max(zip(phones, tails), key=lambda p: tails.count(p[1]))[0] if phones else "",
+            "website": own[0] if own else "",
+            "google": "https://www.google.com/maps/search/?" + urlencode(
+                {"api": 1, "query": f"{found[0]['name']}, {street}, {postcode} {town}"}),
+            "route": "https://www.google.com/maps/dir/?" + urlencode(
+                {"api": 1, "destination": f"{found[0]['name']}, {street}, {postcode} {town}"}),
+            "map": map_url(lat, lon) if lat and lon else "",
+            "ratings": [(f"{b['rating']:.1f}".replace(".", ","), f"{b['top']:.0f}", int(b["votes"]), b["site"], b["url"])
+                        for b in found if b["rating"] and b["top"] and b["votes"]][:3],
+        }
+        timed = [b for b in found if b["week"]]
+        if timed:
+            weeks = [b["week"] for b in timed]
+            week = max(weeks, key=weeks.count)
+            add_week(card, week, now)
+            card["hours_source"] = ", ".join(b["site"] for b in timed if b["week"] == week)
+            today = {}
+            for b in timed:
+                today.setdefault(spans_text(hours_on(now.date(), b["week"])), []).append(b["site"])
+            if len(today) > 1:
+                card["open"], card["state"] = None, "Heute je nach Quelle unterschiedlich:"
+                card["differ"] = [(text, ", ".join(sites)) for text, sites in today.items()]
+        return card
 
 
     def distance_km(a_lat, a_lon, b_lat, b_lon):
@@ -1037,23 +1166,28 @@ data:
 
 
     def place_card(args, now=None):
-        what, town, asked = args
+        what, town, asked, *urls = args
+        now = now or datetime.now(ZoneInfo("Europe/Berlin"))
         tag = KINDS.get(what.lower())
         spots = (by_kind(tag, town) if tag else by_name(what, town))[:4]
         if not spots:
-            return None
+            found = None if tag else from_results(what, town or HOME["name"], urls, now)
+            return {"places": [found], "source": "Angaben aus den Suchtreffern"} if found else None
         details = get_json(
             "https://nominatim.openstreetmap.org/lookup", osm_ids=",".join(s[0] for s in spots), format="jsonv2",
             extratags=1, addressdetails=1, **{"accept-language": "de"})
         order = {s[0][1:]: n for n, s in enumerate(spots)}
         details.sort(key=lambda d: order.get(str(d["osm_id"]), 9))
-        now = now or datetime.now(ZoneInfo("Europe/Berlin"))
         cards = [describe(d, now) for d in details]
         with ThreadPoolExecutor(4) as pool:
             for card, week in zip(cards, pool.map(lambda c: missing_hours(c), cards)):
                 if week:
                     card["hours_source"] = "Website des Anbieters"
                     add_week(card, week, now)
+        if len(cards) == 1 and "rows" not in cards[0] and "raw" not in cards[0]:
+            found = from_results(what, town or HOME["name"], urls, now)
+            if found and "rows" in found:
+                cards = [found]
         if not asked and len(cards) > 1:
             cards.sort(key=lambda c: "rows" not in c and "raw" not in c)
         return {"places": cards, "source": "© OpenStreetMap-Mitwirkende", "source_url": "https://www.openstreetmap.org/copyright"}
@@ -1066,6 +1200,11 @@ data:
             return site_hours(card["website"], card["postcode"])
         except Exception:  # pylint: disable=broad-exception-caught
             return None
+
+
+    def map_url(lat, lon):
+        return "https://www.openstreetmap.org/export/embed.html?" + urlencode(
+            {"bbox": f"{lon - .004},{lat - .002},{lon + .004},{lat + .002}", "layer": "mapnik", "marker": f"{lat},{lon}"})
 
 
     def web_url(value):
@@ -1085,8 +1224,7 @@ data:
             "phone": phone.split(";")[0].strip(),
             "website": web_url(tags.get("website") or tags.get("contact:website")),
             "route": "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": f"{lat},{lon}"}),
-            "map": "https://www.openstreetmap.org/export/embed.html?" + urlencode(
-                {"bbox": f"{lon - .004},{lat - .002},{lon + .004},{lat + .002}", "layer": "mapnik", "marker": f"{lat},{lon}"}),
+            "map": map_url(lat, lon),
         }
         text = tags.get("opening_hours")
         if text:
@@ -1152,6 +1290,11 @@ data:
             if sq.pageno > 1 or "general" not in sq.categories or request.form.get("format", "html") != "html":
                 return results
             found = match(sq.query)
+            if found and found[0] == "place":
+                rows = search.result_container.main_results_map.values()
+                rows = sorted(rows, key=lambda x: calculate_score(x, x.priority), reverse=True)
+                urls = [u for u in (getattr(x, "url", "") for x in rows) if web_url(u)]
+                found = ("place", (*found[1], *urls[:12]))
             if found:
                 token = uuid.uuid4().hex
                 with self.lock:
@@ -1237,12 +1380,15 @@ data:
         {%- else %}
         <div class="qc-note">Keine Öffnungszeiten gefunden</div>
         {%- endif %}
+        {%- for text, sites in p.differ or [] %}<div>{{ text }} <span class="qc-note">({{ sites }})</span></div>{% endfor %}
         {%- if p.warn %}<div class="qc-note">⚠️ {{ p.warn }}</div>{% endif %}
         <div class="qc-sub">{{ p.address }}</div>
+        {%- for value, top, votes, site, url in p.ratings or [] %}<div>★ {{ value }} von {{ top }} <span class="qc-note">({{ votes }} Bewertungen, <a href="{{ url }}" rel="noreferrer">{{ site }}</a>)</span></div>{% endfor %}
         <div class="qc-links">
           {%- if p.phone %}<a href="tel:{{ p.phone|replace(' ', '') }}">{{ p.phone }}</a>{% endif %}
           <a href="{{ p.route }}" rel="noreferrer">Route</a>
           {%- if p.website %}<a href="{{ p.website }}" rel="noreferrer">Website</a>{% endif %}
+          {%- if p.google %}<a href="{{ p.google }}" rel="noreferrer">Google Maps</a>{% endif %}
         </div>
         {%- if p.rows %}
         <details><summary>Alle Zeiten</summary>
@@ -1250,7 +1396,7 @@ data:
           {%- if p.hours_source %}<div class="qc-note">Zeiten: {{ p.hours_source }}</div>{% endif %}
         </details>
         {%- endif %}
-        <details data-map="{{ p.map }}"><summary>Karte</summary></details>
+        {%- if p.map %}<details data-map="{{ p.map }}"><summary>Karte</summary></details>{% endif %}
       </div>
       {%- endfor %}
     {%- else %}
@@ -1263,7 +1409,7 @@ data:
       <div class="qc-strip">{% for s in strip %}<div><span>{{ s.head }}</span><span>{{ s.icon }}</span><span>{{ s.main }}</span><span class="qc-note">{{ s.low }}</span></div>{% endfor %}</div>
       {%- endfor %}
     {%- endif %}
-    {%- if card.source %}<div class="qc-note"><a href="{{ card.source_url }}" rel="noreferrer">{{ card.source }}</a></div>{% endif %}
+    {%- if card.source %}<div class="qc-note">{% if card.source_url %}<a href="{{ card.source_url }}" rel="noreferrer">{{ card.source }}</a>{% else %}{{ card.source }}{% endif %}</div>{% endif %}
   # Towns in Germany, © OpenStreetMap contributors (ODbL). Local, so that only searches naming a town go out.
   quick_cards_towns.txt: |
     Aachen
