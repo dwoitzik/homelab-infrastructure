@@ -23,6 +23,9 @@ Two general-web engines are enabled:
   (`cse.google.com`), not the JS-rendered `google.com/search` that `google` uses;
   see [ADR-060](../../../docs/decisions/ADR-060-searxng-google-cse-reenable.md).
 
+Image search uses `bing images`, `google cse images`, `pinterest`, `unsplash` and
+`wikicommons.images`. A page waits for its slowest source, so check `/stats` before adding one.
+
 The robust long-term fix remains SearXNG's official `braveapi` engine (a real API,
 not scraped) -- needs a paid Brave Search API key, not wired up here.
 
