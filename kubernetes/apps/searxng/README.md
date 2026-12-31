@@ -26,6 +26,40 @@ Two general-web engines are enabled:
 The robust long-term fix remains SearXNG's official `braveapi` engine (a real API,
 not scraped) -- needs a paid Brave Search API key, not wired up here.
 
+## Info cards
+
+`quick_cards.py` (ConfigMap `searxng-quick-cards`) puts a card above the results. The page
+carries only a token and the browser fetches the card afterwards, so searches stay as fast
+as without it. If a source fails or knows nothing, the card disappears.
+
+| Card     | Example                            | Source                                              |
+| -------- | ---------------------------------- | --------------------------------------------------- |
+| Place    | `rewe köln`, `apotheke in der nähe`| Photon and Nominatim (OpenStreetMap), shop website  |
+| Weather  | `wetter`, `wetter berlin`          | Open-Meteo                                          |
+| Currency | `100 usd in eur`                   | Frankfurter (ECB reference rates)                   |
+| Time     | `uhrzeit tokio`                    | Open-Meteo geocoding                                |
+| Article  | `angela merkel`                    | German Wikipedia                                    |
+
+- All sources are free and need no account or key.
+- Which card fits is decided from the query text in the pod. A place card needs a German town
+  from the bundled list or a word such as "öffnungszeiten"; only then OpenStreetMap services
+  see the query. Other queries of up to four words go to Wikipedia as a page title.
+- Opening hours come from OpenStreetMap, else from the schema.org data on the shop's own
+  website (only if the postcode matches). Rules the parser does not fully understand are
+  shown as raw text. Without hours the card says so.
+- On public holidays without a stated rule, and on 24 and 31 December, the card shows the usual
+  hours as uncertain instead of "open". Holidays are those of North Rhine-Westphalia.
+- Weather, currency and time cards replace the AI answer.
+- Searches without a town use the Secret `searxng-home` (`name;lat;lon`), written by
+  `ansible/searxng-home-secret.yml` from `vault_searxng_home_place`. Without it, these
+  searches show no card.
+- The built-in Wikipedia and Wikidata engines stay disabled: every search waits for them,
+  which doubled the response time.
+- Not possible for free: reviews, popular times.
+
+To turn it off, disable "Info-Karten" in the preferences. `ai_answer.py` imports `match` from
+this plugin, so remove both together or drop that import.
+
 ## AI answer
 
 `ai_answer.py` (ConfigMap `searxng-ai-answer`, mounted into the image's plugin
