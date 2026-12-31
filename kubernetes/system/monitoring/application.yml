@@ -294,6 +294,17 @@ spec:
                 value: "1"
         alertmanager:
           alertmanagerSpec:
+            # Both keep the record of what was already sent (and silences) for the
+            # one-year repeatInterval in alertmanager-config.yml, across restarts too.
+            retention: 8760h
+            storage:
+              volumeClaimTemplate:
+                spec:
+                  storageClassName: nfs-client
+                  accessModes: [ReadWriteOnce]
+                  resources:
+                    requests:
+                      storage: 1Gi
             resources:
               requests:
                 cpu: 10m
