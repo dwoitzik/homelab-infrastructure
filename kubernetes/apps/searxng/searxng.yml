@@ -70,6 +70,8 @@ data:
         active: true
       searx.plugins.ai_answer.SXNGPlugin:
         active: true
+      searx.plugins.quick_cards.SXNGPlugin:
+        active: true
     # Scraped general-web engines are blocked by request-fingerprint detection,
     # not IP reputation (ADR-041). bing still parses; google cse is a real JSON
     # API, not scraped, and is unaffected (ADR-060).
@@ -160,6 +162,7 @@ data:
     from lxml import html as lxml_html
 
     from searx.plugins import Plugin, PluginInfo
+    from searx.plugins.quick_cards import match as match_card
     from searx.result_types import EngineResults
     from searx.result_types.answer import BaseAnswer
     from searx.results import calculate_score
@@ -349,6 +352,11 @@ data:
             if sq.pageno > 1 or "general" not in sq.categories or request.form.get("format", "html") != "html":
                 return results
 
+            # Weather, currency and time cards already are the full answer.
+            card = match_card(sq.query)
+            if card and card[0] in ("weather", "currency", "clock"):
+                return results
+
             # get_ordered_results() would close the container and drop this answer.
             found = search.result_container.main_results_map.values()
             hits = []
@@ -523,6 +531,3036 @@ data:
       </script>
     </div>
 ---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: searxng-quick-cards
+  namespace: apps
+data:
+  quick_cards.py: |
+    """Cards above the results: places with opening hours, weather, currency, local time.
+
+    The results page only carries a token; the browser fetches the card afterwards, so a slow
+    source never delays the search. All sources are free and need no account.
+    """
+
+    import json
+    import math
+    import os
+    import re
+    import threading
+    import time
+    import uuid
+    from base64 import b64encode
+    from collections import OrderedDict
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date, datetime, timedelta
+    from pathlib import Path
+    from urllib.parse import quote, urlencode
+    from zoneinfo import ZoneInfo
+
+    import flask
+    import httpx
+    from lxml import html as lxml_html
+
+    from searx.plugins import Plugin, PluginInfo
+    from searx.result_types import EngineResults
+    from searx.result_types.answer import BaseAnswer
+    from searx.utils import searxng_useragent
+
+    AGENT = searxng_useragent()
+    MAX_ENTRIES = 200
+    DAYS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"]
+    DAY_NAMES = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+    SCHEMA_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    TOWNS_FILE = Path(__file__).with_name("quick_cards_towns.txt")
+
+    WEATHER = re.compile(r"\b(wetter|wettervorhersage|wetterbericht|weather|forecast)\b", re.I)
+    CLOCK = re.compile(r"\b(uhrzeit|wie ?spät ist es|wie ?viel uhr(?: ist es)?|current time|time in)\b", re.I)
+    HOURS = re.compile(
+        r"\b(öffnungszeit(?:en)?|oeffnungszeiten|opening hours|geöffnet|offen|adresse|telefonnummer|telefon|"
+        r"in der nähe|near me|route)\b", re.I)
+    FILLER = re.compile(
+        r"\b(heute|morgen|jetzt|aktuell|aktuelle|gerade|wochenende|woche|tage|in|im|bei|für|von|der|die|das|ist|es|"
+        r"hat|wann|wie|wird|am|zum|lange|noch|now|today|tomorrow|the|for|\d+)\b|[?!.,]", re.I)
+    CURRENCIES = {
+        "euro": "EUR", "euros": "EUR", "€": "EUR", "dollar": "USD", "dollars": "USD", "us-dollar": "USD", "$": "USD",
+        "pfund": "GBP", "£": "GBP", "franken": "CHF", "yen": "JPY", "¥": "JPY", "zloty": "PLN", "złoty": "PLN",
+        "kronen": "SEK", "lira": "TRY", "yuan": "CNY", "rupien": "INR", "won": "KRW", "forint": "HUF",
+    }
+    ISO = set(
+        "AUD BRL CAD CHF CNY CZK DKK EUR GBP HKD HUF IDR ILS INR ISK JPY KRW MXN MYR NOK NZD PHP PLN RON SEK SGD THB "
+        "TRY USD ZAR".split())
+    MONEY = re.compile(
+        r"^\s*(?:(\d[\d.,]*)\s*)?([a-zł-]+|[€$£¥])\s*(?:(\d[\d.,]*)\s*)?(?:in|to|nach|=|zu)?\s*([a-zł-]+|[€$£¥])\s*"
+        r"(?:kurs|umrechnen|wechselkurs)?\s*\??$", re.I)
+    WMO = {
+        0: ("☀️", "klar"), 1: ("🌤️", "meist klar"), 2: ("⛅", "teils bewölkt"), 3: ("☁️", "bedeckt"), 45: ("🌫️", "Nebel"),
+        48: ("🌫️", "Reifnebel"), 51: ("🌦️", "leichter Niesel"), 53: ("🌦️", "Niesel"), 55: ("🌧️", "starker Niesel"),
+        56: ("🌧️", "gefrierender Niesel"), 57: ("🌧️", "gefrierender Niesel"), 61: ("🌧️", "leichter Regen"),
+        63: ("🌧️", "Regen"), 65: ("🌧️", "starker Regen"), 66: ("🌧️", "gefrierender Regen"),
+        67: ("🌧️", "gefrierender Regen"), 71: ("🌨️", "leichter Schnee"), 73: ("🌨️", "Schnee"), 75: ("❄️", "starker Schnee"),
+        77: ("🌨️", "Schneegriesel"), 80: ("🌦️", "leichte Schauer"), 81: ("🌧️", "Schauer"), 82: ("⛈️", "heftige Schauer"),
+        85: ("🌨️", "Schneeschauer"), 86: ("🌨️", "starke Schneeschauer"), 95: ("⛈️", "Gewitter"),
+        96: ("⛈️", "Gewitter mit Hagel"), 99: ("⛈️", "Gewitter mit Hagel"),
+    }
+    KINDS = {
+        "apotheke": "amenity:pharmacy", "supermarkt": "shop:supermarket", "bäckerei": "shop:bakery", "bäcker": "shop:bakery",
+        "tankstelle": "amenity:fuel", "restaurant": "amenity:restaurant", "café": "amenity:cafe", "cafe": "amenity:cafe",
+        "friseur": "shop:hairdresser", "bank": "amenity:bank", "post": "amenity:post_office", "arzt": "amenity:doctors",
+        "zahnarzt": "amenity:dentist", "baumarkt": "shop:doityourself", "krankenhaus": "amenity:hospital",
+        "metzger": "shop:butcher", "metzgerei": "shop:butcher", "optiker": "shop:optician", "imbiss": "amenity:fast_food",
+        "eisdiele": "amenity:ice_cream", "drogerie": "shop:chemist", "getränkemarkt": "shop:beverages",
+        "tierarzt": "amenity:veterinary", "bibliothek": "amenity:library", "kino": "amenity:cinema",
+        "schwimmbad": "leisure:swimming_pool", "fitnessstudio": "leisure:fitness_centre",
+    }
+    KINDS |= {k + "n": v for k, v in KINDS.items() if k.endswith("e")} | {"supermärkte": "shop:supermarket"}
+    PLACE_KEYS = {"shop", "amenity", "leisure", "tourism", "office", "craft", "healthcare", "historic"}
+
+
+    def load_home():
+        """HOME_PLACE is "name;lat;lon", the default for searches without a town."""
+        try:
+            name, lat, lon = os.environ.get("HOME_PLACE", "").split(";")
+            return {"name": name, "lat": float(lat), "lon": float(lon)}
+        except ValueError:
+            return None
+
+
+    def load_towns():
+        try:
+            return {t.lower() for t in TOWNS_FILE.read_text(encoding="utf-8").split("\n") if len(t) > 2}
+        except OSError:
+            return set()
+
+
+    HOME = load_home()
+    TOWNS = load_towns()
+    if HOME:
+        TOWNS.add(HOME["name"].lower())
+
+
+    def currency(word):
+        word = word.lower()
+        return CURRENCIES.get(word) or (word.upper() if word.upper() in ISO else None)
+
+
+    def amount(text):
+        """1.234,56 and 1,234.56 both mean the same; a lone separator with three digits groups thousands."""
+        if "," in text and "." in text:
+            text = text.replace("." if text.rfind(",") > text.rfind(".") else ",", "")
+        elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", text):
+            text = re.sub(r"[.,]", "", text)
+        return float(text.replace(",", ".").rstrip("."))
+
+
+    def rest(query, pattern):
+        return " ".join(FILLER.sub(" ", pattern.sub(" ", query)).split())
+
+
+    def split_town(words):
+        """Return (what, town) if the query ends or starts with a German town."""
+        low = [w.lower() for w in words]
+        for size in (3, 2, 1):
+            if len(words) > size:
+                if " ".join(low[-size:]) in TOWNS:
+                    return " ".join(words[:-size]), " ".join(words[-size:])
+                if " ".join(low[:size]) in TOWNS:
+                    return " ".join(words[size:]), " ".join(words[:size])
+        return " ".join(words), ""
+
+
+    def match(query):
+        """Decide from the text alone whether a card fits. Nothing leaves the pod here."""
+        query = " ".join(query.split())
+        if not query or len(query) > 80:
+            return None
+        money = MONEY.match(query)
+        if money:
+            source, target = currency(money[2]), currency(money[4])
+            if source and target and source != target:
+                try:
+                    return ("currency", (amount(money[1] or money[3] or "1"), source, target))
+                except ValueError:
+                    return None
+        if WEATHER.search(query):
+            place = rest(query, WEATHER)
+            if len(place.split()) <= 3 and (place or HOME):
+                return ("weather", place)
+            return None
+        if CLOCK.search(query):
+            place = rest(query, CLOCK)
+            return ("clock", place) if len(place.split()) <= 3 else None
+        asked = bool(HOURS.search(query))
+        words = (rest(query, HOURS) if asked else re.sub(r"[?!,]", " ", query)).split()
+        what, town = split_town(words)
+        if what and len(what.split()) <= 4 and (town or (asked and HOME)):
+            return ("place", (what, town, asked))
+        if len(query.split()) <= 4 and re.fullmatch(r"[^\W\d_][\w .&'’-]+", query):
+            return ("wiki", query)
+        return None
+
+
+    def get_json(url, **params):
+        resp = httpx.get(url, params=params, headers={"User-Agent": AGENT}, timeout=5, follow_redirects=True)
+        resp.raise_for_status()
+        return resp.json()
+
+
+    def geocode(name):
+        found = get_json("https://geocoding-api.open-meteo.com/v1/search", name=name, count=5, language="de").get("results")
+        if not found:
+            return None
+        hit = found[0]
+        label = ", ".join(dict.fromkeys(x for x in (hit["name"], hit.get("country")) if x))
+        return {"name": label, "lat": hit["latitude"], "lon": hit["longitude"], "tz": hit.get("timezone")}
+
+
+    def currency_card(args):
+        value, source, target = args
+        data = get_json("https://api.frankfurter.dev/v1/latest", base=source, symbols=target)
+        rate = data["rates"][target]
+
+        def number(x, digits):
+            return f"{x:,.{digits}f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+
+        return {
+            "title": f"{number(value, 2)} {source} = {number(value * rate, 2)} {target}",
+            "sub": f"1 {source} = {number(rate, 4)} {target}",
+            "note": f"EZB-Referenzkurs vom {date.fromisoformat(data['date']):%d.%m.%Y}",
+        }
+
+
+    def clock_card(place):
+        if place:
+            spot = geocode(place)
+            if not spot or not spot["tz"]:
+                return None
+            name, zone = spot["name"], spot["tz"]
+        else:
+            name, zone = "Deutschland", "Europe/Berlin"
+        now = datetime.now(ZoneInfo(zone))
+        shift = (now.utcoffset() - now.astimezone(ZoneInfo("Europe/Berlin")).utcoffset()).total_seconds() / 3600
+        note = "gleiche Zeit wie in Deutschland" if not shift else f"{shift:+g} Stunden zu Deutschland".replace(".", ",")
+        return {"title": f"{now:%H:%M} Uhr", "sub": f"{DAY_NAMES[now.weekday()]}, {now:%d.%m.%Y} in {name}", "note": note}
+
+
+    def weather_card(place):
+        spot = geocode(place) if place else HOME
+        if not spot:
+            return None
+        data = get_json(
+            "https://api.open-meteo.com/v1/forecast", latitude=round(spot["lat"], 2), longitude=round(spot["lon"], 2),
+            current="temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m",
+            hourly="temperature_2m,precipitation_probability,weather_code",
+            daily="weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+            timezone="auto", forecast_days=7)
+        now, day, hour = data["current"], data["daily"], data["hourly"]
+        icon, text = WMO.get(now["weather_code"], ("", ""))
+        start = next((i for i, t in enumerate(hour["time"]) if t > now["time"]), 0)
+        return {
+            "icon": icon,
+            "title": f"{now['temperature_2m']:.0f} °C, {text}",
+            "sub": spot["name"],
+            "note": f"gefühlt {now['apparent_temperature']:.0f} °C · Wind {now['wind_speed_10m']:.0f} km/h · "
+                    f"Luftfeuchte {now['relative_humidity_2m']} %",
+            "strips": [
+                [{"head": hour["time"][i][11:16], "icon": WMO.get(hour["weather_code"][i], ("", ""))[0],
+                  "main": f"{hour['temperature_2m'][i]:.0f}°", "low": f"{hour['precipitation_probability'][i] or 0} %"}
+                 for i in range(start, min(start + 24, len(hour["time"])), 3)],
+                [{"head": "Heute" if i == 0 else DAY_NAMES[date.fromisoformat(d).weekday()][:2],
+                  "icon": WMO.get(day["weather_code"][i], ("", ""))[0],
+                  "main": f"{day['temperature_2m_max'][i]:.0f}° / {day['temperature_2m_min'][i]:.0f}°",
+                  "low": f"{day['precipitation_probability_max'][i] or 0} %"}
+                 for i, d in enumerate(day["time"])],
+            ],
+            "source": "Open-Meteo", "source_url": "https://open-meteo.com/",
+        }
+
+
+    def wiki_card(query):
+        title = query
+        if query.islower():
+            title = query.upper() if len(query) <= 3 else query.title()
+        url = "https://de.wikipedia.org/api/rest_v1/page/summary/" + quote(title.replace(" ", "_"), safe="")
+        resp = httpx.get(url, headers={"User-Agent": AGENT}, timeout=4, follow_redirects=True)
+        if resp.status_code != 200:
+            return None
+        page = resp.json()
+        if page.get("type") != "standard" or not page.get("extract"):
+            return None
+        card = {"title": page["title"], "sub": page.get("description", ""), "text": page["extract"][:500]}
+        image = (page.get("thumbnail") or {}).get("source", "")
+        if re.match(r"https://(upload|thumb)\.wikimedia\.org/", image):
+            try:
+                picture = httpx.get(image, headers={"User-Agent": AGENT}, timeout=3)
+                kind = picture.headers.get("content-type", "")
+                if picture.status_code == 200 and kind in ("image/jpeg", "image/png", "image/webp"):
+                    card["image"] = f"data:{kind};base64,{b64encode(picture.content).decode()}"
+            except httpx.HTTPError:
+                pass
+        return card | {"source": "Wikipedia", "source_url": page["content_urls"]["desktop"]["page"]}
+
+
+    def holidays(year):
+        """Holidays of North Rhine-Westphalia."""
+        a, b, c = year % 19, year // 100, year % 100
+        h = (19 * a + b - b // 4 - (b - (b + 8) // 25 + 1) // 3 + 15) % 30
+        k = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+        m = (a + 11 * h + 22 * k) // 451
+        month, day = divmod(h + k - 7 * m + 114, 31)
+        easter = date(year, month, day + 1)
+        fixed = [(1, 1), (5, 1), (10, 3), (11, 1), (12, 25), (12, 26)]
+        return {date(year, *d) for d in fixed} | {easter + timedelta(n) for n in (-2, 1, 39, 50, 60)}
+
+
+    def minutes(text):
+        h, m = text.split(":")
+        return int(h) * 60 + int(m)
+
+
+    SPAN = re.compile(r"(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})")
+    DAYSPEC = r"(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)"
+    RULE = re.compile(rf"^(?:({DAYSPEC}(?:\s*[-,]\s*{DAYSPEC})*)\s*:?\s*)?(.*)$")
+
+
+    def parse_hours(text):
+        """Read the common part of the OSM opening_hours syntax.
+
+        Returns {0..6 or "PH": [(start, end)]}, or None for anything not fully understood: raw text
+        on the card is better than a wrong "open now".
+        """
+        text = text.strip().rstrip(";")
+        if text == "24/7":
+            return {d: [(0, 1440)] for d in [*range(7), "PH"]}
+        week = {}
+        for rule in re.split(rf"\s*;\s*|(?<=:\d\d)\s*,\s*(?={DAYSPEC})", text):
+            found = RULE.match(rule.strip())
+            days, times = found[1], found[2].strip()
+            if times.lower() in ("off", "closed"):
+                spans = []
+            else:
+                spans = [(minutes(a), minutes(b)) for a, b in SPAN.findall(times)]
+                if not spans or re.sub(r"[\s,]", "", SPAN.sub("", times)):
+                    return None
+                if any(a >= 1440 or b > 2880 for a, b in spans):
+                    return None
+                spans = [(a, b if b > a else b + 1440) for a, b in spans]
+            chosen = []
+            for part in re.split(r"\s*,\s*", days) if days else ["Mo-Su"]:
+                ends = re.split(r"\s*-\s*", part)
+                if part in ("PH", "SH"):
+                    chosen += ["PH"] if part == "PH" else []
+                elif all(e in DAYS for e in ends) and len(ends) <= 2:
+                    first, last = DAYS.index(ends[0]), DAYS.index(ends[-1])
+                    chosen += [(first + n) % 7 for n in range((last - first) % 7 + 1)]
+                else:
+                    return None
+            for d in chosen:
+                week[d] = spans
+        return week or None
+
+
+    def clock_text(value):
+        value = value if value <= 1440 else value - 1440
+        return f"{value // 60:02d}:{value % 60:02d}"
+
+
+    def spans_text(spans):
+        if spans == [(0, 1440)]:
+            return "durchgehend geöffnet"
+        return ", ".join(f"{clock_text(a)}–{clock_text(b)}" for a, b in spans) or "geschlossen"
+
+
+    def unsure(day, week):
+        """Days on which the usual hours often do not apply and the source says nothing about it."""
+        if week.get("PH") == [(0, 1440)]:
+            return ""
+        if (day.month, day.day) in ((12, 24), (12, 31)):
+            return "Heiligabend und Silvester: viele Läden schließen früher."
+        if day in holidays(day.year) and "PH" not in week:
+            return "Heute ist Feiertag, die Zeiten können abweichen."
+        return ""
+
+
+    def hours_on(day, week):
+        if day in holidays(day.year):
+            return week.get("PH", [])
+        return week.get(day.weekday(), [])
+
+
+    def open_state(week, now):
+        """Return (is_open, text) for the moment `now`, looking up to a week ahead.
+
+        is_open is None when the usual hours may not apply.
+        """
+
+        def spans(day):
+            return hours_on(day, week)
+
+        today, minute = now.date(), now.hour * 60 + now.minute
+        if unsure(today, week):
+            usual = spans_text(week.get(today.weekday(), []))
+            return None, f"Heute unsicher, sonst {usual}"
+        for back in (0, 1):
+            for start, end in spans(today - timedelta(back)):
+                if start <= minute + 1440 * back < end:
+                    if spans(today) == [(0, 1440)]:
+                        return True, "Durchgehend geöffnet"
+                    return True, f"Geöffnet · schließt um {clock_text(end)} Uhr"
+        for ahead in range(8):
+            day = today + timedelta(ahead)
+            for start, _ in sorted(spans(day)):
+                if ahead or start > minute:
+                    when = {0: "", 1: "morgen "}.get(ahead, DAY_NAMES[day.weekday()] + " ")
+                    return False, f"Geschlossen · öffnet {when}um {clock_text(start)} Uhr"
+        return False, "Geschlossen"
+
+
+    def schema_hours(page, postcode):
+        """Read schema.org opening hours from a shop's own page as {weekday: spans}."""
+        doc = lxml_html.fromstring(page.encode(), parser=lxml_html.HTMLParser(encoding="utf-8"))
+        stack = []
+        for node in doc.xpath("//script[@type='application/ld+json']/text()"):
+            try:
+                stack.append(json.loads(node, strict=False))
+            except ValueError:
+                continue
+        while stack:
+            item = stack.pop()
+            if isinstance(item, list):
+                stack.extend(item)
+                continue
+            if not isinstance(item, dict):
+                continue
+            stack.extend(v for v in item.values() if isinstance(v, (dict, list)))
+            address = item.get("address")
+            code = address.get("postalCode") if isinstance(address, dict) else None
+            if not postcode or str(code or "").strip() != postcode:
+                continue
+            specs = item.get("openingHoursSpecification") or []
+            week = {}
+            for spec in specs if isinstance(specs, list) else [specs]:
+                if not isinstance(spec, dict) or spec.get("validFrom") or not spec.get("dayOfWeek"):
+                    continue
+                days = spec["dayOfWeek"]
+                for day in days if isinstance(days, list) else [days]:
+                    name = str(day).rsplit("/", 1)[-1]
+                    times = [re.match(r"\d{1,2}:\d{2}", str(spec.get(k) or "")) for k in ("opens", "closes")]
+                    if name not in SCHEMA_DAYS or not all(times):
+                        continue
+                    start, end = (minutes(t[0]) for t in times)
+                    spans = week.setdefault(SCHEMA_DAYS.index(name), [])
+                    if start != end and (start, end) not in spans:
+                        spans.append((start, end if end > start else end + 1440))
+            if any(week.values()):
+                return {d: sorted(s) for d, s in week.items()}
+            plain = item.get("openingHours")
+            if plain:
+                return parse_hours("; ".join(plain) if isinstance(plain, list) else str(plain))
+        return None
+
+
+    def site_hours(url, postcode):
+        from searx.plugins.ai_answer import is_public  # pylint: disable=import-outside-toplevel
+
+        for _ in range(4):
+            if not is_public(url):
+                return None
+            with httpx.stream("GET", url, headers={"User-Agent": AGENT, "Accept-Language": "de"}, timeout=4) as resp:
+                if resp.is_redirect:
+                    url = str(resp.url.join(resp.headers["location"]))
+                    continue
+                if resp.status_code != 200:
+                    return None
+                body = b""
+                for chunk in resp.iter_bytes():
+                    body += chunk
+                    if len(body) > 3_000_000:
+                        break
+                return schema_hours(body.decode("utf-8", "ignore"), postcode)
+        return None
+
+
+    def distance_km(a_lat, a_lon, b_lat, b_lon):
+        x = math.radians(b_lon - a_lon) * math.cos(math.radians((a_lat + b_lat) / 2))
+        return math.hypot(x, math.radians(b_lat - a_lat)) * 6371
+
+
+    def plain(text):
+        return re.sub(r"[^a-z0-9äöüß]", "", text.lower())
+
+
+    def fits(what, props):
+        """Every word asked for must appear in the name, the kind or the street."""
+        target = plain(" ".join(str(props.get(k) or "") for k in ("name", "osm_value", "street", "district", "locality")))
+        return all(plain(w) in target for w in what.split() if plain(w))
+
+
+    def by_kind(tag, town):
+        """The nearest places of one kind around the town, or around home."""
+        centre = geocode(town) if town else HOME
+        if not centre:
+            return []
+        params = {"lat": centre["lat"], "lon": centre["lon"], "radius": 10, "limit": 20, "lang": "de", "osm_tag": tag}
+        spots = []
+        for feature in get_json("https://photon.komoot.io/reverse", **params)["features"]:
+            props = feature["properties"]
+            if props.get("name"):
+                lon, lat = feature["geometry"]["coordinates"]
+                spots.append((props["osm_type"] + str(props["osm_id"]), lat, lon))
+        return sorted(spots, key=lambda s: distance_km(centre["lat"], centre["lon"], s[1], s[2]))
+
+
+    def by_name(what, town):
+        if town:
+            params = {"q": f"{what} {town}", "limit": 15, "lang": "de"}
+            if HOME:
+                params |= {"lat": HOME["lat"], "lon": HOME["lon"]}
+        else:
+            lat, lon = HOME["lat"], HOME["lon"]
+            box = f"{lon - 0.3:.2f},{lat - 0.2:.2f},{lon + 0.3:.2f},{lat + 0.2:.2f}"
+            params = {"q": what, "limit": 40, "lang": "de", "lat": lat, "lon": lon, "bbox": box}
+        spots = []
+        for feature in get_json("https://photon.komoot.io/api/", **params)["features"]:
+            props = feature["properties"]
+            where = plain(" ".join(str(props.get(k) or "") for k in ("city", "district", "locality", "county", "name")))
+            if props.get("osm_key") not in PLACE_KEYS or not props.get("name") or not fits(what, props):
+                continue
+            if town and plain(town) not in where:
+                continue
+            lon, lat = feature["geometry"]["coordinates"]
+            spots.append((props["osm_type"] + str(props["osm_id"]), lat, lon))
+        if not town:
+            spots.sort(key=lambda s: distance_km(HOME["lat"], HOME["lon"], s[1], s[2]))
+        return spots
+
+
+    def place_card(args, now=None):
+        what, town, asked = args
+        tag = KINDS.get(what.lower())
+        spots = (by_kind(tag, town) if tag else by_name(what, town))[:4]
+        if not spots:
+            return None
+        details = get_json(
+            "https://nominatim.openstreetmap.org/lookup", osm_ids=",".join(s[0] for s in spots), format="jsonv2",
+            extratags=1, addressdetails=1, **{"accept-language": "de"})
+        order = {s[0][1:]: n for n, s in enumerate(spots)}
+        details.sort(key=lambda d: order.get(str(d["osm_id"]), 9))
+        now = now or datetime.now(ZoneInfo("Europe/Berlin"))
+        cards = [describe(d, now) for d in details]
+        with ThreadPoolExecutor(4) as pool:
+            for card, week in zip(cards, pool.map(lambda c: missing_hours(c), cards)):
+                if week:
+                    card["hours_source"] = "Website des Anbieters"
+                    add_week(card, week, now)
+        if not asked and len(cards) > 1:
+            cards.sort(key=lambda c: "rows" not in c and "raw" not in c)
+        return {"places": cards, "source": "© OpenStreetMap-Mitwirkende", "source_url": "https://www.openstreetmap.org/copyright"}
+
+
+    def missing_hours(card):
+        if "rows" in card or "raw" in card or not card["website"]:
+            return None
+        try:
+            return site_hours(card["website"], card["postcode"])
+        except Exception:  # pylint: disable=broad-exception-caught
+            return None
+
+
+    def web_url(value):
+        return value if re.match(r"https?://", value or "") else ""
+
+
+    def describe(data, now):
+        tags, address = data.get("extratags") or {}, data.get("address") or {}
+        town = next((address[k] for k in ("city", "town", "village", "municipality") if address.get(k)), "")
+        street = " ".join(x for x in (address.get("road"), address.get("house_number")) if x)
+        phone = tags.get("phone") or tags.get("contact:phone") or ""
+        lat, lon = float(data["lat"]), float(data["lon"])
+        card = {
+            "name": data["name"],
+            "address": ", ".join(x for x in (street, f"{address.get('postcode', '')} {town}".strip()) if x),
+            "postcode": address.get("postcode", ""),
+            "phone": phone.split(";")[0].strip(),
+            "website": web_url(tags.get("website") or tags.get("contact:website")),
+            "route": "https://www.google.com/maps/dir/?" + urlencode({"api": 1, "destination": f"{lat},{lon}"}),
+            "map": "https://www.openstreetmap.org/export/embed.html?" + urlencode(
+                {"bbox": f"{lon - .004},{lat - .002},{lon + .004},{lat + .002}", "layer": "mapnik", "marker": f"{lat},{lon}"}),
+        }
+        text = tags.get("opening_hours")
+        if text:
+            try:
+                week = parse_hours(text)
+            except ValueError:
+                week = None
+            if week:
+                add_week(card, week, now)
+            else:
+                card["raw"] = text
+        return card
+
+
+    def add_week(card, week, now):
+        today = now.date()
+        card["open"], card["state"] = open_state(week, now)
+        order = [(today + timedelta(n)) for n in range(7)]
+        card["rows"] = [
+            (DAY_NAMES[d.weekday()], "Feiertag" if d in holidays(d.year) and "PH" not in week
+             else spans_text(hours_on(d, week)))
+            for d in order]
+        card["warn"] = unsure(today, week)
+
+
+    CARDS = {
+        "currency": (currency_card, 6 * 3600), "clock": (clock_card, 0),
+        "weather": (weather_card, 900), "place": (place_card, 60), "wiki": (wiki_card, 86400),
+    }
+
+
+    class CardAnswer(BaseAnswer, kw_only=True):
+        template: str = "answer/0_card.html"
+        token: str
+        kind: str
+
+        def __hash__(self):
+            return hash(self.token)
+
+
+    class SXNGPlugin(Plugin):
+        id = "quick_cards"
+
+        def __init__(self, plg_cfg):
+            super().__init__(plg_cfg)
+            self.info = PluginInfo(
+                id=self.id,
+                name="Info-Karten",
+                description="Öffnungszeiten, Wetter, Währung, Uhrzeit und Wikipedia über den Ergebnissen",
+                preference_section="general",
+            )
+            self.entries = OrderedDict()
+            self.cache = OrderedDict()
+            self.lock = threading.Lock()
+
+        def init(self, app):
+            app.add_url_rule("/quick_card/<token>", "quick_card", self.card, methods=["GET"])
+            return True
+
+        def post_search(self, request, search):
+            results = EngineResults()
+            sq = search.search_query
+            if sq.pageno > 1 or "general" not in sq.categories or request.form.get("format", "html") != "html":
+                return results
+            found = match(sq.query)
+            if found:
+                token = uuid.uuid4().hex
+                with self.lock:
+                    self.entries[token] = found
+                    while len(self.entries) > MAX_ENTRIES:
+                        self.entries.popitem(last=False)
+                results.add(CardAnswer(token=token, kind=found[0]))
+            return results
+
+        def card(self, token):
+            entry = self.entries.get(token)
+            if not entry:
+                return "", 404
+            build, keep = CARDS[entry[0]]
+            with self.lock:
+                saved = self.cache.get(entry)
+            if saved and time.monotonic() - saved[0] < keep:
+                data = saved[1]
+            else:
+                try:
+                    data = build(entry[1])
+                except Exception as exc:  # pylint: disable=broad-exception-caught
+                    self.log.warning("no %s card: %s", entry[0], exc)
+                    return "", 204
+                with self.lock:
+                    self.cache[entry] = (time.monotonic(), data)
+                    while len(self.cache) > MAX_ENTRIES:
+                        self.cache.popitem(last=False)
+            if not data:
+                return "", 204
+            return flask.render_template("simple/answer/0_card_body.html", card=data)
+  0_card.html: |
+    <div class="quick-card" data-src="{{ url_for('quick_card', token=answer.token) }}" data-kind="{{ answer.kind }}">
+      <style>
+        /* Most searches have no article, so this kind stays invisible until it has one. */
+        .answer:has(> .quick-card[data-kind=wiki]:not(.qc-ready)) { display: none; }
+        .quick-card .qc-image { float: right; max-width: 9em; max-height: 11em; margin: 0 0 .5em 1em; border-radius: .4em; }
+        .quick-card::after { content: ""; display: block; clear: both; }
+        .quick-card .qc-title { font-size: 1.4em; font-weight: 600; }
+        .quick-card .qc-sub { margin: .15em 0; }
+        .quick-card .qc-note { font-size: .85em; opacity: .75; }
+        .quick-card .qc-place + .qc-place { margin-top: .8em; padding-top: .8em; border-top: 1px solid var(--color-result-border); }
+        .quick-card .qc-open { color: var(--color-success); font-weight: 600; }
+        .quick-card .qc-closed { color: var(--color-error); font-weight: 600; }
+        .quick-card .qc-links a { margin-right: 1em; }
+        .quick-card td { padding: .1em 1em .1em 0; }
+        .quick-card .qc-week tr:first-child { font-weight: 600; }
+        .quick-card summary { cursor: pointer; }
+        .quick-card iframe { width: 100%; height: 16rem; border: 0; margin-top: .5em; }
+        .quick-card .qc-strip { display: flex; gap: .4em; overflow-x: auto; margin-top: .7em; }
+        .quick-card .qc-strip div { flex: 1 0 3.6em; text-align: center; font-size: .9em; }
+        .quick-card .qc-strip span { display: block; }
+      </style>
+      <span class="qc-note">Karte wird geladen …</span>
+      <script>
+        (() => {
+          const box = document.currentScript.closest(".quick-card");
+          fetch(box.dataset.src).then((r) => (r.status === 200 ? r.text() : "")).catch(() => "").then((html) => {
+            if (!html) { (box.closest(".answer") || box).remove(); return; }
+            box.querySelector(":scope > .qc-note").outerHTML = html;
+            box.classList.add("qc-ready");
+            // The map only loads from OpenStreetMap once it is opened.
+            box.querySelectorAll("details[data-map]").forEach((d) => d.addEventListener("toggle", () => {
+              if (!d.open || d.querySelector("iframe")) return;
+              const frame = document.createElement("iframe");
+              frame.src = d.dataset.map;
+              frame.title = "Karte";
+              d.append(frame);
+            }));
+          });
+        })();
+      </script>
+    </div>
+  0_card_body.html: |
+    {%- if card.places %}
+      {%- for p in card.places %}
+      <div class="qc-place">
+        <div class="{{ 'qc-title' if loop.first else 'qc-sub' }}">{{ p.name }}</div>
+        {%- if p.state %}
+        <div class="{{ 'qc-sub' if p.open is none else 'qc-open' if p.open else 'qc-closed' }}">{{ p.state }}</div>
+        {%- elif p.raw %}
+        <div>Öffnungszeiten: {{ p.raw }}</div>
+        {%- else %}
+        <div class="qc-note">Keine Öffnungszeiten gefunden</div>
+        {%- endif %}
+        {%- if p.warn %}<div class="qc-note">⚠️ {{ p.warn }}</div>{% endif %}
+        <div class="qc-sub">{{ p.address }}</div>
+        <div class="qc-links">
+          {%- if p.phone %}<a href="tel:{{ p.phone|replace(' ', '') }}">{{ p.phone }}</a>{% endif %}
+          <a href="{{ p.route }}" rel="noreferrer">Route</a>
+          {%- if p.website %}<a href="{{ p.website }}" rel="noreferrer">Website</a>{% endif %}
+        </div>
+        {%- if p.rows %}
+        <details><summary>Alle Zeiten</summary>
+          <table class="qc-week">{% for day, times in p.rows %}<tr><td>{{ day }}</td><td>{{ times }}</td></tr>{% endfor %}</table>
+          {%- if p.hours_source %}<div class="qc-note">Zeiten: {{ p.hours_source }}</div>{% endif %}
+        </details>
+        {%- endif %}
+        <details data-map="{{ p.map }}"><summary>Karte</summary></details>
+      </div>
+      {%- endfor %}
+    {%- else %}
+      {%- if card.image %}<img class="qc-image" src="{{ card.image }}" alt="">{% endif %}
+      <div class="qc-title">{{ card.icon }} {{ card.title }}</div>
+      <div class="qc-sub">{{ card.sub }}</div>
+      {%- if card.note %}<div class="qc-note">{{ card.note }}</div>{% endif %}
+      {%- if card.text %}<p>{{ card.text }}</p>{% endif %}
+      {%- for strip in card.strips or [] %}
+      <div class="qc-strip">{% for s in strip %}<div><span>{{ s.head }}</span><span>{{ s.icon }}</span><span>{{ s.main }}</span><span class="qc-note">{{ s.low }}</span></div>{% endfor %}</div>
+      {%- endfor %}
+    {%- endif %}
+    {%- if card.source %}<div class="qc-note"><a href="{{ card.source_url }}" rel="noreferrer">{{ card.source }}</a></div>{% endif %}
+  # Towns in Germany, © OpenStreetMap contributors (ODbL). Local, so that only searches naming a town go out.
+  quick_cards_towns.txt: |
+    Aachen
+    Aalen
+    Abensberg
+    Achern
+    Achim
+    Adelebsen
+    Adelsheim
+    Adenau
+    Adorf/Vogtland
+    Aerzen
+    Ahaus
+    Ahlen
+    Ahrensburg
+    Ahrensfelde
+    Aichach
+    Aken
+    Albersdorf
+    Alfeld (Leine)
+    Allendorf (Eder)
+    Allersberg
+    Allstedt
+    Alpirsbach
+    Alsdorf
+    Alsfeld
+    Alsleben
+    Altdorf bei Nürnberg
+    Altena
+    Altenberg
+    Altenburg
+    Altenkirchen (Westerwald)
+    Altenmarkt an der Alz
+    Altenstadt
+    Altensteig
+    Altentreptow
+    Altlandsberg
+    Altusried
+    Altötting
+    Alzenau
+    Alzey
+    Amberg
+    Amorbach
+    Andernach
+    Angermünde
+    Anklam
+    Ankum
+    Annaberg-Buchholz
+    Annaburg
+    Annweiler am Trifels
+    Ansbach
+    Apolda
+    Arendsee
+    Arneburg
+    Arnsberg
+    Arnstadt
+    Arnstein
+    Arnstorf
+    Artern
+    Arzberg
+    Aschaffenburg
+    Ascheberg
+    Aschendorf
+    Aschersleben
+    Aschheim
+    Asperg
+    Attendorn
+    Aub
+    Aue
+    Auerbach in der Oberpfalz
+    Auerbach/Vogtland
+    Augsburg
+    Augustusburg
+    Aulendorf
+    Auma
+    Aurich
+    Aßlar
+    Babenhausen
+    Bacharach
+    Backnang
+    Bad Abbach
+    Bad Aibling
+    Bad Arolsen
+    Bad Belzig
+    Bad Bentheim
+    Bad Bergzabern
+    Bad Berka
+    Bad Berleburg
+    Bad Berneck
+    Bad Bevensen
+    Bad Bibra
+    Bad Birnbach
+    Bad Blankenburg
+    Bad Bodenteich
+    Bad Bramstedt
+    Bad Breisig
+    Bad Brückenau
+    Bad Buchau
+    Bad Camberg
+    Bad Doberan
+    Bad Driburg
+    Bad Düben
+    Bad Dürkheim
+    Bad Dürrenberg
+    Bad Dürrheim
+    Bad Eilsen
+    Bad Elster
+    Bad Ems
+    Bad Endorf
+    Bad Essen
+    Bad Fallingbostel
+    Bad Feilnbach
+    Bad Frankenhausen/Kyffhäuser
+    Bad Freienwalde (Oder)
+    Bad Friedrichshall
+    Bad Füssing
+    Bad Gandersheim
+    Bad Griesbach im Rottal
+    Bad Grund
+    Bad Harzburg
+    Bad Herrenalb
+    Bad Hersfeld
+    Bad Hindelang
+    Bad Homburg vor der Höhe
+    Bad Honnef
+    Bad Hönningen
+    Bad Iburg
+    Bad Karlshafen
+    Bad Kissingen
+    Bad Kleinen
+    Bad Kohlgrub
+    Bad Kreuznach
+    Bad Krozingen
+    Bad König
+    Bad Königshofen
+    Bad Kösen
+    Bad Kötzting
+    Bad Laasphe
+    Bad Langensalza
+    Bad Lauchstädt
+    Bad Lausick
+    Bad Lauterberg im Harz
+    Bad Liebenstein
+    Bad Liebenwerda
+    Bad Liebenzell
+    Bad Lippspringe
+    Bad Lobenstein
+    Bad Malente-Gremsmühlen
+    Bad Marienberg (Westerwald)
+    Bad Mergentheim
+    Bad Muskau - Mužakow
+    Bad Münder
+    Bad Münstereifel
+    Bad Nauheim
+    Bad Nenndorf
+    Bad Neuenahr-Ahrweiler
+    Bad Neustadt an der Saale
+    Bad Oeynhausen
+    Bad Oldesloe
+    Bad Orb
+    Bad Pyrmont
+    Bad Rappenau
+    Bad Reichenhall
+    Bad Rodach
+    Bad Rothenfelde
+    Bad Sachsa
+    Bad Salzdetfurth
+    Bad Salzuflen
+    Bad Salzungen
+    Bad Saulgau
+    Bad Schandau
+    Bad Schmiedeberg
+    Bad Schussenried
+    Bad Schwalbach
+    Bad Schwartau
+    Bad Segeberg
+    Bad Sobernheim
+    Bad Soden
+    Bad Soden am Taunus
+    Bad Sooden-Allendorf
+    Bad Staffelstein
+    Bad Steben
+    Bad Sulza
+    Bad Säckingen
+    Bad Sülze
+    Bad Tennstedt
+    Bad Tölz
+    Bad Urach
+    Bad Vilbel
+    Bad Waldsee
+    Bad Weißenstadt
+    Bad Wildbad
+    Bad Wildungen
+    Bad Wilsnack
+    Bad Wimpfen
+    Bad Windsheim
+    Bad Wurzach
+    Bad Wörishofen
+    Bad Wünnenberg
+    Bad Zwischenahn
+    Baden-Baden
+    Baesweiler
+    Baiersbronn
+    Baiersdorf
+    Balingen
+    Ballenstedt
+    Balve
+    Bamberg
+    Barby
+    Barchfeld-Immelborn
+    Bargteheide
+    Barmstedt
+    Barnstorf
+    Barntrup
+    Barsbüttel
+    Barsinghausen
+    Barth
+    Baruth/Mark
+    Bassum
+    Battenberg
+    Baumholder
+    Baunach
+    Baunatal
+    Bautzen - Budyšin
+    Bayreuth
+    Bebra
+    Beckingen
+    Beckum
+    Bedburg
+    Beelitz
+    Beeskow
+    Beilngries
+    Beilstein
+    Belgern
+    Belm
+    Bendorf
+    Bensheim
+    Berching
+    Berchtesgaden
+    Bergen
+    Bergen auf Rügen
+    Bergheim
+    Bergisch Gladbach
+    Bergkamen
+    Bergneustadt
+    Berlin
+    Bernau bei Berlin
+    Bernburg (Saale)
+    Bernkastel-Kues
+    Bernsdorf
+    Bernstadt auf dem Eigen
+    Bersenbrück
+    Besigheim
+    Bestwig
+    Betzdorf
+    Betzenstein
+    Beverstedt
+    Beverungen
+    Bexbach
+    Biberach an der Riß
+    Biblis
+    Biedenkopf
+    Bielefeld
+    Bienenbüttel
+    Biesenthal
+    Bietigheim-Bissingen
+    Billerbeck
+    Bingen
+    Birkenfeld
+    Bischofsheim
+    Bischofsheim in der Rhön
+    Bischofswerda
+    Bismark (Altmark)
+    Bissendorf
+    Bitburg
+    Bitterfeld-Wolfen
+    Blankenburg (Harz)
+    Blankenhain
+    Blaubeuren
+    Blaustein
+    Bleckede
+    Bleicherode
+    Blieskastel
+    Blomberg
+    Blumberg
+    Bobingen
+    Bocholt
+    Bochum
+    Bockenem
+    Bodenfelde
+    Bodenwerder
+    Bogen
+    Bohmte
+    Boizenburg/Elbe
+    Bonn
+    Bonndorf
+    Boostedt
+    Bopfingen
+    Boppard
+    Borgentreich
+    Borgholzhausen
+    Borken
+    Borken (Hessen)
+    Borkum
+    Borna
+    Bornheim
+    Bottrop
+    Bovenden
+    Boxberg
+    Brackenheim
+    Brake (Unterweser)
+    Brakel
+    Bramsche
+    Brand-Erbisdorf
+    Brandenburg an der Havel
+    Brandis
+    Braubach
+    Braunfels
+    Braunlage
+    Braunsbedra
+    Braunschweig
+    Breckerfeld
+    Bredstedt
+    Brehna
+    Breisach am Rhein
+    Breitungen/Werra
+    Bremen
+    Bremerhaven
+    Bremervörde
+    Bretten
+    Brilon
+    Brotterode-Trusetal
+    Bruchhausen-Vilsen
+    Bruchköbel
+    Bruchsal
+    Bruck in der Oberpfalz
+    Bruckmühl
+    Brunsbüttel
+    Bräunlingen
+    Brück
+    Brüel
+    Brüggen
+    Brühl
+    Brüssow
+    Buchen (Odenwald)
+    Buchholz in der Nordheide
+    Buchloe
+    Buckow (Märkische Schweiz)
+    Burg
+    Burg (Dithmarschen)
+    Burg Stargard
+    Burg auf Fehmarn
+    Burgau
+    Burgbernheim
+    Burgdorf
+    Burgebrach
+    Burghausen
+    Burgkirchen an der Alz
+    Burgkunstadt
+    Burglengenfeld
+    Burgstädt
+    Burgthann
+    Burgwedel
+    Burladingen
+    Burscheid
+    Buttlar
+    Butzbach
+    Buxtehude
+    Bärnau
+    Böblingen
+    Böhlen
+    Bönen
+    Bönnigheim
+    Bösingfeld
+    Büchen
+    Bückeburg
+    Büdelsdorf
+    Büdingen
+    Bühl
+    Bünde
+    Büren
+    Bürgel
+    Bürstadt
+    Büsum
+    Bützow
+    Cadolzburg
+    Calau - Kalawa
+    Calbe (Saale)
+    Calw
+    Castrop-Rauxel
+    Celle
+    Cham
+    Chemnitz
+    Clausthal-Zellerfeld
+    Cloppenburg
+    Coburg
+    Cochem
+    Coesfeld
+    Colditz
+    Colmberg
+    Coppenbrügge
+    Coswig
+    Coswig (Anhalt)
+    Cottbus - Chóśebuz
+    Crailsheim
+    Creglingen
+    Creuzburg
+    Creußen
+    Crimmitschau
+    Crivitz
+    Cuxhaven
+    Cölbe
+    Dachau
+    Dahlen
+    Dahme/Mark
+    Dahn
+    Damme
+    Dannenberg (Elbe)
+    Dargun
+    Darmstadt
+    Dassel
+    Dassow
+    Datteln
+    Daun
+    Deggendorf
+    Delbrück
+    Delitzsch
+    Delmenhorst
+    Demmin
+    Denzlingen
+    Dermbach
+    Dessau
+    Detmold
+    Dettelbach
+    Dieburg
+    Diedorf
+    Diepholz
+    Dierdorf
+    Dietenheim
+    Dietenhofen
+    Dietfurt an der Altmühl
+    Dietzenbach
+    Diez
+    Dießen am Ammersee
+    Dillenburg
+    Dillingen an der Donau
+    Dillingen/Saar
+    Dingelstädt
+    Dingolfing
+    Dinkelsbühl
+    Dinkelscherben
+    Dinklage
+    Dinslaken
+    Dippoldiswalde
+    Dissen am Teutoburger Wald
+    Ditzingen
+    Doberlug-Kirchhain
+    Dohna
+    Dommitzsch
+    Donaueschingen
+    Donauwörth
+    Donzdorf
+    Dorfen
+    Dormagen
+    Dornhan
+    Dornstetten
+    Dorsten
+    Dortmund
+    Dorum
+    Dossenheim
+    Dransfeld
+    Drebkau - Drjowk
+    Drensteinfurt
+    Dresden
+    Drochtersen
+    Drolshagen
+    Duderstadt
+    Duisburg
+    Döbeln
+    Dömitz
+    Dörentrup
+    Dörnigheim
+    Dörverden
+    Dülken
+    Dülmen
+    Düren
+    Düsseldorf
+    Ebeleben
+    Eberbach
+    Ebermannstadt
+    Ebern
+    Ebersbach an der Fils
+    Ebersberg
+    Eberswalde
+    Ebstorf
+    Eckartsberga
+    Eckental
+    Eckernförde
+    Edenkoben
+    Edewecht
+    Egeln
+    Egelsbach
+    Eggenfelden
+    Eggesin
+    Ehingen (Donau)
+    Ehrenfriedersdorf
+    Eibelstadt
+    Eibenstock
+    Eichstätt
+    Eilenburg
+    Eilsleben
+    Einbeck
+    Eisenach
+    Eisenberg
+    Eisenberg (Pfalz)
+    Eisenhüttenstadt
+    Eisfeld
+    Eislingen/Fils
+    Eitorf
+    Ellingen
+    Ellrich
+    Ellwangen
+    Elmshorn
+    Elsdorf
+    Elsenfeld
+    Elsfleth
+    Elsterberg
+    Elsterwerda
+    Elstra
+    Elterlein
+    Eltmann
+    Eltville
+    Elz
+    Elzach
+    Elze
+    Emden
+    Emlichheim
+    Emmelshausen
+    Emmendingen
+    Emmerich am Rhein
+    Emsdetten
+    Endingen am Kaiserstuhl
+    Engelskirchen
+    Engen
+    Enger
+    Eningen unter Achalm
+    Ennepetal
+    Ennigerloh
+    Eppelheim
+    Eppingen
+    Erbach
+    Erbach (Odenwald)
+    Erbendorf
+    Erding
+    Erfurt
+    Ergolding
+    Erkelenz
+    Erkner
+    Erkrath
+    Erlangen
+    Erlenbach am Main
+    Ermsleben
+    Erwitte
+    Eschborn
+    Eschede
+    Eschenbach in der Oberpfalz
+    Eschershausen
+    Eschwege
+    Eschweiler
+    Esens
+    Eslarn
+    Eslohe (Sauerland)
+    Espelkamp
+    Essen
+    Essen (Oldenburg)
+    Esslingen am Neckar
+    Ettenheim
+    Ettlingen
+    Euskirchen
+    Eutin
+    Falkenberg/Elster
+    Falkensee
+    Falkenstein/Vogtland
+    Fehrbellin
+    Feldberg
+    Feldkirchen
+    Fellbach
+    Felsberg
+    Feucht
+    Feuchtwangen
+    Finnentrop
+    Finsterwalde
+    Fischach
+    Fischbachtal
+    Fladungen
+    Flensburg
+    Flöha
+    Flörsheim am Main
+    Forchheim
+    Forchtenberg
+    Forst (Lausitz) - Baršć (Łužyca)
+    Frankenberg (Eder)
+    Frankenberg/Sachsen
+    Frankenthal (Pfalz)
+    Frankfurt (Oder)
+    Frankfurt am Main
+    Franzburg
+    Frauenstein
+    Frechen
+    Freden (Leine)
+    Fredenbeck
+    Freiberg
+    Freiberg am Neckar
+    Freiburg im Breisgau
+    Freilassing
+    Freising
+    Freital
+    Freudenberg
+    Freudenstadt
+    Freyburg (Unstrut)
+    Freystadt
+    Freyung
+    Friedberg
+    Friedland
+    Friedrichroda
+    Friedrichsdorf
+    Friedrichshafen
+    Friedrichstadt
+    Friedrichsthal
+    Frielendorf
+    Friesack
+    Friesoythe
+    Fritzlar
+    Frohburg
+    Fröndenberg/Ruhr
+    Fulda
+    Furth im Wald
+    Furtwangen
+    Förderstedt
+    Fürstenau
+    Fürstenberg/Havel
+    Fürstenfeldbruck
+    Fürstenwalde/Spree
+    Fürth
+    Füssen
+    Gadebusch
+    Gaggenau
+    Gaildorf
+    Gaimersheim
+    Gammertingen
+    Ganderkesee
+    Garbsen
+    Garching an der Alz
+    Garching bei München
+    Gardelegen
+    Garding
+    Garmisch-Partenkirchen
+    Gartz (Oder)
+    Garz/Rügen
+    Gau-Algesheim
+    Gauting
+    Gebesee
+    Gedern
+    Geesthacht
+    Geestland
+    Gefell
+    Gefrees
+    Gehrden
+    Geilenkirchen
+    Geisa
+    Geiselhöring
+    Geisenfeld
+    Geisenheim
+    Geising
+    Geisingen
+    Geislingen
+    Geislingen an der Steige
+    Geithain
+    Geldern
+    Gelnhausen
+    Gelsenkirchen
+    Gemünden
+    Gemünden am Main
+    Gengenbach
+    Genthin
+    Georgsmarienhütte
+    Gera
+    Gerabronn
+    Gerbstedt
+    Geretsried
+    Geringswalde
+    Gerlingen
+    Germering
+    Germersheim
+    Gernsbach
+    Gernsheim
+    Gerolstein
+    Gerolzhofen
+    Gersthofen
+    Gerstungen
+    Gescher
+    Geseke
+    Gettorf
+    Gevelsberg
+    Geyer
+    Giengen an der Brenz
+    Gießen
+    Gifhorn
+    Gilching
+    Gladbeck
+    Gladenbach
+    Glashütte
+    Glauchau
+    Glinde
+    Glonn
+    Glücksburg (Ostsee)
+    Glückstadt
+    Gnarrenburg
+    Gnoien
+    Goch
+    Goldbach
+    Goldberg
+    Goldkronach
+    Golßen
+    Gommern
+    Goslar
+    Gotha
+    Graal-Müritz
+    Grabow
+    Grafenau
+    Grafenwöhr
+    Grafing bei München
+    Gransee
+    Grebenstein
+    Greding
+    Grefrath
+    Greifswald
+    Greiz
+    Greußen
+    Greven
+    Grevenbroich
+    Grevesmühlen
+    Griesheim
+    Grimma
+    Grimmen
+    Groitzsch
+    Gronau
+    Gronau (Leine)
+    Groß-Gerau
+    Groß-Umstadt
+    Groß-Zimmern
+    Großalmerode
+    Großbottwar
+    Großbreitenbach
+    Großenhain
+    Großhansdorf
+    Großkrotzenburg
+    Großostheim
+    Großräschen
+    Großröhrsdorf
+    Großschirma
+    Gräfelfing
+    Gräfenberg
+    Gräfenhainichen
+    Gräfenthal
+    Gröbzig
+    Gröditz
+    Grömitz
+    Gröningen
+    Grünberg
+    Grünhain
+    Grünhain-Beierfeld
+    Grünstadt
+    Grünwald
+    Guben
+    Gudensberg
+    Gummersbach
+    Gundelfingen
+    Gundelfingen an der Donau
+    Gundelsheim
+    Gunzenhausen
+    Guxhagen
+    Göppingen
+    Görlitz
+    Göttingen
+    Gößnitz
+    Gößweinstein
+    Günzburg
+    Güsten
+    Güstrow
+    Gütersloh
+    Gützkow
+    Haag in Oberbayern
+    Haan
+    Haar
+    Hachenburg
+    Hagen
+    Hagen am Teutoburger Wald
+    Hagen im Bremischen
+    Hagenow
+    Haiger
+    Haigerloch
+    Hainichen
+    Haiterbach
+    Halberstadt
+    Haldensleben
+    Halle (Saale)
+    Halle (Westf.)
+    Hallstadt
+    Halstenbek
+    Haltern am See
+    Halver
+    Hambergen
+    Hamburg
+    Hameln
+    Hamm
+    Hammelburg
+    Hamminkeln
+    Hanau
+    Handewitt
+    Hankensbüttel
+    Hann. Münden
+    Hannover
+    Harburg (Schwaben)
+    Hardegsen
+    Haren (Ems)
+    Harrislee
+    Harsefeld
+    Harsewinkel
+    Hartenstein
+    Hartha
+    Harzgerode
+    Haselünne
+    Haslach im Kinzigtal
+    Hattersheim am Main
+    Hattingen
+    Hausach
+    Hausen
+    Hausham
+    Hauzenberg
+    Havelberg
+    Havixbeck
+    Hayingen
+    Haßfurt
+    Haßloch
+    Hechingen
+    Heide (Holstein)
+    Heideck
+    Heidelberg
+    Heidenau
+    Heidenheim an der Brenz
+    Heikendorf
+    Heilbad Heiligenstadt
+    Heilbronn
+    Heiligenhafen
+    Heiligenhaus
+    Heilsbronn
+    Heimsheim
+    Heinsberg
+    Heitersheim
+    Heldburg
+    Helgoland
+    Helmbrechts
+    Helmstedt
+    Hemau
+    Hemer
+    Hemmingen
+    Hemmoor
+    Hemsbach
+    Hennef
+    Hennigsdorf
+    Henstedt-Ulzburg
+    Heppenheim
+    Herbolzheim
+    Herborn
+    Herbrechtingen
+    Herdecke
+    Herdorf
+    Herford
+    Heringen (Werra)
+    Heringen/Helme
+    Hermeskeil
+    Hermsdorf
+    Herne
+    Heroldsberg
+    Herrenberg
+    Herrieden
+    Herrnhut
+    Herrsching am Ammersee
+    Hersbruck
+    Herscheid
+    Herten
+    Herxheim bei Landau/Pfalz
+    Herzberg (Elster)
+    Herzberg am Harz
+    Herzogenaurach
+    Herzogenrath
+    Hessisch Lichtenau
+    Hessisch Oldendorf
+    Hettstedt
+    Heubach
+    Heusenstamm
+    Hiddenhausen
+    Hilchenbach
+    Hildburghausen
+    Hilden
+    Hildesheim
+    Hillesheim
+    Hilpoltstein
+    Hilter am Teutoburger Wald
+    Himmelpforten
+    Hirschaid
+    Hirschberg
+    Hirschhorn (Neckar)
+    Hitzacker (Elbe)
+    Hochheim am Main
+    Hockenheim
+    Hof
+    Hofgeismar
+    Hofheim am Taunus
+    Hofheim in Unterfranken
+    Hohen Neuendorf
+    Hohenberg an der Eger
+    Hohenhausen
+    Hohenlockstedt
+    Hohenmölsen
+    Hohenstein-Ernstthal
+    Hohenwestedt
+    Hohnstein
+    Holle
+    Hollfeld
+    Holzgerlingen
+    Holzkirchen
+    Holzminden
+    Holzwickede
+    Homberg (Efze)
+    Homberg (Ohm)
+    Homburg
+    Horb am Neckar
+    Horn
+    Hornbach
+    Hornberg
+    Horneburg
+    Horstmar
+    Hoya
+    Hoyerswerda - Wojerecy
+    Hude
+    Hungen
+    Husum
+    Höchberg
+    Höchst im Odenwald
+    Höchstadt an der Aisch
+    Höchstädt an der Donau
+    Höhenkirchen-Siegertsbrunn
+    Höhr-Grenzhausen
+    Hörstel
+    Hösbach
+    Hövelhof
+    Höxter
+    Hückelhoven
+    Hückeswagen
+    Hüfingen
+    Hünfeld
+    Hürth
+    Hüsten
+    Ibbenbüren
+    Ichenhausen
+    Idar-Oberstein
+    Idstein
+    Illertissen
+    Ilmenau
+    Ilsede
+    Ilsenburg (Harz)
+    Ilshofen
+    Immenhausen
+    Immenstadt im Allgäu
+    Ingelfingen
+    Ingelheim am Rhein
+    Ingolstadt
+    Iphofen
+    Iserlohn
+    Ismaning
+    Isny im Allgäu
+    Itzehoe
+    Jarmen
+    Jena
+    Jerichow
+    Jessen (Elster)
+    Jever
+    Jeßnitz (Anhalt)
+    Joachimsthal
+    Johanngeorgenstadt
+    Jöhstadt
+    Jüchen
+    Jülich
+    Jüterbog
+    Kaarst
+    Kahla
+    Kaisersesch
+    Kaiserslautern
+    Kalbe (Milde)
+    Kaldenkirchen
+    Kalkar
+    Kall
+    Kaltenkirchen
+    Kaltennordheim
+    Kamen
+    Kamenz - Kamjenc
+    Kamp-Lintfort
+    Kandel
+    Kandern
+    Kappeln
+    Karlsruhe
+    Karlstadt
+    Karstädt
+    Kassel
+    Kastellaun
+    Katzenelnbogen
+    Kaub
+    Kaufbeuren
+    Kaufering
+    Kaufungen
+    Kehl
+    Kelbra
+    Kelheim
+    Kelkheim (Taunus)
+    Kellinghusen
+    Kelsterbach
+    Kemberg
+    Kemnath
+    Kempen
+    Kempten (Allgäu)
+    Kenzingen
+    Kerpen
+    Ketzin/Havel
+    Kevelaer
+    Kiel
+    Kierspe
+    Kirchberg
+    Kirchberg an der Jagst
+    Kirchenlamitz
+    Kirchhain
+    Kirchheim bei München
+    Kirchheim unter Teck
+    Kirchheimbolanden
+    Kirchhellen
+    Kirchhundem
+    Kirchlengern
+    Kirchlinteln
+    Kirchzarten
+    Kirn
+    Kirtorf
+    Kitzingen
+    Kitzscher
+    Kleinmachnow
+    Kleve
+    Klingenberg am Main
+    Klingenthal
+    Klötze
+    Klütz
+    Knittlingen
+    Koblenz
+    Kolbermoor
+    Konstanz
+    Konz
+    Korbach
+    Kornwestheim
+    Korschenbroich
+    Krakow am See
+    Kranenburg
+    Kranichfeld
+    Krefeld
+    Kremmen
+    Kreuzau
+    Kreuztal
+    Kronach
+    Kronberg im Taunus
+    Kronshagen
+    Krumbach (Schwaben)
+    Kröpelin
+    Kulmbach
+    Kuppenheim
+    Kurort Oberwiesenthal
+    Kusel
+    Kyritz
+    Kölleda
+    Köln
+    Königs Wusterhausen
+    Königsbrunn
+    Königsbrück
+    Königsee
+    Königslutter am Elm
+    Königstein
+    Königstein im Taunus
+    Königswinter
+    Könnern
+    Kösching
+    Köthen (Anhalt)
+    Kühlungsborn
+    Külsheim
+    Künzelsau
+    Kürten
+    Laage
+    Laatzen
+    Laboe
+    Ladenburg
+    Lage
+    Lahnstein
+    Lahr/Schwarzwald
+    Laichingen
+    Lampertheim
+    Lamspringe
+    Lamstedt
+    Landau an der Isar
+    Landau in der Pfalz
+    Landsberg
+    Landsberg am Lech
+    Landshut
+    Landstuhl
+    Langelsheim
+    Langen (Hessen)
+    Langenau
+    Langenberg
+    Langenburg
+    Langenfeld
+    Langenhagen
+    Langenselbold
+    Langenzenn
+    Langwedel
+    Lassan
+    Lathen
+    Laubach
+    Laucha an der Unstrut
+    Lauchhammer
+    Lauchheim
+    Lauda
+    Lauenburg/Elbe
+    Lauf an der Pegnitz
+    Laufen
+    Laufenburg (Baden)
+    Lauffen am Neckar
+    Lauingen (Donau)
+    Laupheim
+    Lauscha
+    Lauta
+    Lauter
+    Lauterbach
+    Lauterecken
+    Lebach
+    Lebus
+    Lechenich
+    Leck
+    Leer (Ostfriesland)
+    Lehesten
+    Lehrte
+    Leichlingen
+    Leimen
+    Leinefelde
+    Leingarten
+    Leipheim
+    Leipzig
+    Leisnig
+    Lemgo
+    Lemwerder
+    Lengede
+    Lengefeld
+    Lengenfeld
+    Lengerich
+    Lenggries
+    Lennestadt
+    Lensahn
+    Lenzen (Elbe)
+    Leonberg
+    Leuna
+    Leutershausen
+    Leutkirch im Allgäu
+    Leverkusen
+    Liblar
+    Lich
+    Lichtenfels
+    Lichtenstein/Sachsen
+    Liebenwalde
+    Lieberose
+    Liebstadt
+    Lilienthal
+    Limbach-Oberfrohna
+    Limburg an der Lahn
+    Lindau (Bodensee)
+    Lindenberg im Allgäu
+    Lindenfels
+    Lindlar
+    Lindow (Mark)
+    Lingen (Ems)
+    Linnich
+    Linz am Rhein
+    Lippstadt
+    Lobberich
+    Loburg
+    Lohfelden
+    Lohmar
+    Lohne (Oldenburg)
+    Lohr am Main
+    Loitz
+    Lollar
+    Lommatzsch
+    Lorch
+    Lorsch
+    Losheim am See
+    Lotte
+    Loxstedt
+    Lucka
+    Luckau
+    Luckenwalde
+    Ludwigsburg
+    Ludwigsfelde
+    Ludwigshafen am Rhein
+    Ludwigslust
+    Ludwigsstadt
+    Lugau
+    Lunzenau
+    Lutherstadt Eisleben
+    Lutherstadt Wittenberg
+    Lychen
+    Löbau
+    Löbejün
+    Löffingen
+    Löhne
+    Löningen
+    Lörrach
+    Löwenstein
+    Lößnitz
+    Lübbecke
+    Lübben (Spreewald) - Lubin (Błota)
+    Lübbenau/Spreewald - Lubnjow/Błota
+    Lübeck
+    Lübtheen
+    Lübz
+    Lüchow
+    Lüdenscheid
+    Lüdinghausen
+    Lügde
+    Lüneburg
+    Lünen
+    Lütjenburg
+    Lützen
+    Magdala
+    Magdeburg
+    Mainbernheim
+    Mainburg
+    Mainz
+    Malchin
+    Malchow
+    Mallersdorf-Pfaffenberg
+    Manching
+    Mannheim
+    Mansfeld
+    Marbach am Neckar
+    Marburg
+    Marienberg
+    Marienheide
+    Markdorf
+    Markgröningen
+    Markkleeberg
+    Markneukirchen
+    Markranstädt
+    Marksuhl
+    Markt Bibart
+    Markt Indersdorf
+    Markt Schwaben
+    Marktbreit
+    Marktheidenfeld
+    Marktleuthen
+    Marktoberdorf
+    Marktredwitz
+    Marktsteft
+    Marl
+    Marlow
+    Marne
+    Marsberg
+    Maulbronn
+    Maxhütte-Haidhof
+    Mayen
+    Mechernich
+    Meckenbeuren
+    Meckenheim
+    Medebach
+    Meerane
+    Meerbusch
+    Meersburg
+    Meinerzhagen
+    Meiningen
+    Meisenheim
+    Meitingen
+    Meißen
+    Meldorf
+    Melle
+    Mellrichstadt
+    Melsungen
+    Memmingen
+    Menden (Sauerland)
+    Mendig
+    Mengen
+    Meppen
+    Mering
+    Merkendorf
+    Merseburg
+    Merzig
+    Meschede
+    Mettlach
+    Mettmann
+    Metzingen
+    Meuselwitz
+    Meyenburg
+    Meßkirch
+    Meßstetten
+    Michelstadt
+    Miesbach
+    Miltenberg
+    Mindelheim
+    Minden
+    Mirow
+    Mittenwald
+    Mittenwalde
+    Mitterteich
+    Mittweida
+    Moers
+    Monheim
+    Monheim am Rhein
+    Monschau
+    Monsheim
+    Montabaur
+    Moosburg an der Isar
+    Morbach
+    Moringen
+    Morsbach
+    Mosbach
+    Munderkingen
+    Munster
+    Murnau am Staffelsee
+    Murrhardt
+    Mutterstadt
+    Märkisch Buchholz
+    Möckern
+    Möckmühl
+    Mölln
+    Mömbris
+    Mönchengladbach
+    Mörfelden
+    Mössingen
+    Mücheln (Geiseltal)
+    Mügeln
+    Mühlacker
+    Mühlberg/Elbe
+    Mühldorf am Inn
+    Mühlhausen/Thüringen
+    Mühlheim am Main
+    Mühlheim an der Donau
+    Mülheim an der Ruhr
+    Mülheim-Kärlich
+    Müllheim im Markgräflerland
+    Müllrose
+    Münchberg
+    Müncheberg
+    München
+    Münnerstadt
+    Münsingen
+    Münster
+    Münstermaifeld
+    Nabburg
+    Nachterstedt
+    Nagold
+    Naila
+    Nassau (Lahn)
+    Nastätten
+    Nauen
+    Naumburg
+    Naumburg (Saale)
+    Naunhof
+    Nebra (Unstrut)
+    Neckarbischofsheim
+    Neckargemünd
+    Neckarsulm
+    Neheim
+    Neresheim
+    Netphen
+    Netzschkau
+    Neu Wulmstorf
+    Neu-Anspach
+    Neu-Isenburg
+    Neu-Ulm
+    Neubiberg
+    Neubrandenburg
+    Neubukow
+    Neubulach
+    Neuburg an der Donau
+    Neudenau
+    Neuenburg am Rhein
+    Neuenbürg
+    Neuendettelsau
+    Neuenhaus
+    Neuenrade
+    Neuenstadt am Kocher
+    Neuenstein
+    Neuerburg
+    Neuffen
+    Neuhaus am Rennweg
+    Neukalen
+    Neukirchen-Vluyn
+    Neukloster
+    Neumarkt in der Oberpfalz
+    Neumarkt-Sankt Veit
+    Neumünster
+    Neunburg vorm Wald
+    Neunkirchen (Saar)
+    Neunkirchen am Brand
+    Neunkirchen-Seelscheid
+    Neuruppin
+    Neusalza-Spremberg
+    Neusorg
+    Neuss
+    Neustadt
+    Neustadt (Dosse)
+    Neustadt (Hessen)
+    Neustadt am Kulm
+    Neustadt am Rübenberge
+    Neustadt an der Aisch
+    Neustadt an der Donau
+    Neustadt an der Orla
+    Neustadt an der Waldnaab
+    Neustadt an der Weinstraße
+    Neustadt bei Coburg
+    Neustadt in Sachsen
+    Neustadt-Glewe
+    Neustrelitz
+    Neusäß
+    Neutraubling
+    Neuwied
+    Neuötting
+    Nidda
+    Nidderau
+    Niebüll
+    Niedenstein
+    Nieder-Olm
+    Niederkassel
+    Niederkrüchten
+    Niedernhall
+    Niedernhausen
+    Niederstetten
+    Nieheim
+    Niemegk
+    Nienburg (Saale)
+    Nienburg/Weser
+    Nierstein
+    Niesky
+    Nittenau
+    Norden
+    Nordenham
+    Norderney
+    Norderstedt
+    Nordhalben
+    Nordhausen
+    Nordholz
+    Nordhorn
+    Nordstemmen
+    Northeim
+    Nortorf
+    Nossen
+    Nottuln
+    Nördlingen
+    Nümbrecht
+    Nürnberg
+    Nürtingen
+    Ober-Ramstadt
+    Oberammergau
+    Oberasbach
+    Oberderdingen
+    Obergünzburg
+    Oberhaching
+    Oberhausen
+    Oberhof
+    Oberkirch
+    Oberkochen
+    Oberlungwitz
+    Obermoschel
+    Obernburg am Main
+    Oberndorf am Neckar
+    Obernkirchen
+    Oberschleißheim
+    Oberstdorf
+    Obertshausen
+    Oberursel (Taunus)
+    Oberviechtach
+    Oberweißbach
+    Oberwesel
+    Ochsenfurt
+    Ochsenhausen
+    Ochtrup
+    Odenthal
+    Oderberg
+    Oebisfelde
+    Oederan
+    Oelde
+    Oelsnitz
+    Oer-Erkenschwick
+    Oerlinghausen
+    Oettingen in Bayern
+    Offenbach am Main
+    Offenburg
+    Ohrdruf
+    Olbernhau
+    Olching
+    Oldenburg
+    Oldenburg in Holstein
+    Olfen
+    Olpe
+    Olsberg
+    Oppenau
+    Oppenheim
+    Oranienbaum
+    Oranienburg
+    Ortenberg
+    Ortenburg
+    Ortrand
+    Oschatz
+    Oschersleben (Bode)
+    Osnabrück
+    Osterburg
+    Osterburken
+    Ostercappeln
+    Osterfeld
+    Osterhofen
+    Osterholz-Scharmbeck
+    Osterode am Harz
+    Osterwieck
+    Ostheim vor der Rhön
+    Osthofen
+    Ostritz
+    Ottendorf-Okrilla
+    Otterberg
+    Otterndorf
+    Ottobeuren
+    Ottobrunn
+    Ottweiler
+    Overath
+    Oyten
+    Paderborn
+    Panketal
+    Papenburg
+    Pappenheim
+    Parchim
+    Parsberg
+    Pasewalk
+    Passau
+    Pattensen
+    Pausa
+    Pegau
+    Pegnitz
+    Peine
+    Peiting
+    Peitz - Picnjo
+    Peißenberg
+    Penig
+    Penkun
+    Penzberg
+    Penzlin
+    Perleberg
+    Perlesreut
+    Petershagen
+    Pfaffenhofen an der Ilm
+    Pfarrkirchen
+    Pforzheim
+    Pfreimd
+    Pfronten
+    Pfullendorf
+    Pfullingen
+    Pfungstadt
+    Philippsburg
+    Pinneberg
+    Pirmasens
+    Pirna
+    Planegg
+    Plattling
+    Plau am See
+    Plaue
+    Plauen
+    Pleinfeld
+    Plettenberg
+    Pleystein
+    Plochingen
+    Plön
+    Pocking
+    Poing
+    Polch
+    Porta Westfalica
+    Postbauer-Heng
+    Potsdam
+    Pottenstein
+    Preetz
+    Premnitz
+    Prenzlau
+    Pressath
+    Prettin
+    Preußisch Oldendorf
+    Prien am Chiemsee
+    Pritzwalk
+    Prüm
+    Puchheim
+    Pulheim
+    Pulsnitz
+    Putbus
+    Putlitz
+    Pöttmes
+    Pößneck
+    Püttlingen
+    Quakenbrück
+    Quedlinburg
+    Querfurt
+    Quickborn
+    Rabenau
+    Radeberg
+    Radebeul
+    Radeburg
+    Radevormwald
+    Radolfzell am Bodensee
+    Raesfeld
+    Raguhn
+    Rahden
+    Rain
+    Ramstein-Miesenbach
+    Ranis
+    Ransbach-Baumbach
+    Rastatt
+    Rastede
+    Rathenow
+    Ratingen
+    Ratzeburg
+    Raubling
+    Rauenberg
+    Raunheim
+    Ravensburg
+    Recklinghausen
+    Rees
+    Regen
+    Regensburg
+    Regenstauf
+    Regis-Breitingen
+    Rehau
+    Rehna
+    Reichenbach
+    Reichenbach/Oberlausitz
+    Reichertshofen
+    Reichshof
+    Reinbek
+    Reinfeld (Holstein)
+    Reinheim
+    Rellingen
+    Remagen
+    Remscheid
+    Renchen
+    Rendsburg
+    Rennerod
+    Renningen
+    Rerik
+    Rethem (Aller)
+    Reutlingen
+    Rheda-Wiedenbrück
+    Rhede
+    Rheinbach
+    Rheinberg
+    Rheinbrohl
+    Rheinböllen
+    Rheine
+    Rheinfelden (Baden)
+    Rheinsberg
+    Rheinstetten
+    Rhens
+    Rheurdt
+    Rhinow
+    Ribnitz-Damgarten
+    Richtenberg
+    Riedenburg
+    Riedlingen
+    Riegelsberg
+    Riesa
+    Rietberg
+    Rinteln
+    Ritterhude
+    Rochlitz
+    Rockenhausen
+    Rodenberg
+    Rodewisch
+    Rodgau
+    Roding
+    Rohrbach an der Ilm
+    Ronneburg
+    Ronnenberg
+    Rosbach vor der Höhe
+    Rosdorf
+    Rosenfeld
+    Rosenheim
+    Rostock
+    Rotenburg (Wümme)
+    Rotenburg an der Fulda
+    Roth
+    Rothenburg ob der Tauber
+    Rothenburg/Oberlausitz
+    Rottenburg am Neckar
+    Rottenburg an der Laaber
+    Rottweil
+    Roßdorf
+    Roßlau
+    Roßtal
+    Roßwein
+    Rudolstadt
+    Ruhla
+    Ruhland
+    Rutesheim
+    Röbel/Müritz
+    Rödental
+    Rödinghausen
+    Römhild
+    Rösrath
+    Rötha
+    Röthenbach an der Pegnitz
+    Röttingen
+    Rötz
+    Rüdesheim
+    Rüsselsheim am Main
+    Saalfeld/Saale
+    Saarbrücken
+    Saarburg
+    Saarlouis
+    Sachsenhagen
+    Salmünster
+    Salzgitter
+    Salzhemmendorf
+    Salzkotten
+    Salzwedel
+    Sandau (Elbe)
+    Sandhausen
+    Sandkrug
+    Sangerhausen
+    Sanitz
+    Sankt Augustin
+    Sankt Goar
+    Sankt Goarshausen
+    Sankt Michaelisdonn
+    Sankt Wendel
+    Sarstedt
+    Sassnitz
+    Sayda
+    Schafstädt
+    Schalkau
+    Schalksmühle
+    Scharbeutz
+    Scheeßel
+    Scheibenberg
+    Scheinfeld
+    Schellerten
+    Schenefeld
+    Schermbeck
+    Scheßlitz
+    Schieder-Schwalenberg
+    Schifferstadt
+    Schiffweiler
+    Schildau
+    Schillingsfürst
+    Schiltach
+    Schirgiswalde-Kirschau
+    Schkeuditz
+    Schkopau
+    Schkölen
+    Schlangenbad
+    Schleiden
+    Schleiz
+    Schleswig
+    Schlettau
+    Schleusingen
+    Schlieben
+    Schlotheim
+    Schloß Holte-Stukenbrock
+    Schlüchtern
+    Schlüsselfeld
+    Schmalkalden
+    Schmallenberg
+    Schmelz
+    Schmitten im Taunus
+    Schmölln
+    Schnackenburg
+    Schnaittach
+    Schneeberg
+    Schneverdingen
+    Schongau
+    Schopfheim
+    Schorndorf
+    Schortens
+    Schotten
+    Schramberg
+    Schraplau
+    Schriesheim
+    Schrobenhausen
+    Schrozberg
+    Schwaan
+    Schwabach
+    Schwabmünchen
+    Schwaigern
+    Schwalbach am Taunus
+    Schwallungen
+    Schwandorf
+    Schwanewede
+    Schwarmstedt
+    Schwarzenbach am Wald
+    Schwarzenbach an der Saale
+    Schwarzenbek
+    Schwarzenberg/Erzgebirge
+    Schwarzenbruck
+    Schwarzheide
+    Schwedt
+    Schweich
+    Schweinfurt
+    Schwelm
+    Schwentinental
+    Schwerin
+    Schwerte
+    Schwetzingen
+    Schwieberdingen
+    Schwäbisch Gmünd
+    Schwäbisch Hall
+    Schöllnach
+    Schömberg
+    Schönau
+    Schönau im Schwarzwald
+    Schönberg
+    Schönebeck (Elbe)
+    Schöneck
+    Schönefeld
+    Schöneiche bei Berlin
+    Schönewalde
+    Schöningen
+    Schönkirchen
+    Schönsee
+    Schönwald
+    Schöppenstedt
+    Schüttorf
+    Sebnitz
+    Seehausen (Altmark)
+    Seeheim
+    Seelow
+    Seelze
+    Seesen
+    Sehnde
+    Seifhennersdorf
+    Selb
+    Selbitz
+    Seligenstadt
+    Selm
+    Selters (Westerwald)
+    Senden
+    Sendenhorst
+    Senftenberg - Zły Komorow
+    Seßlach
+    Sibbesse
+    Siegburg
+    Siegen
+    Siegenburg
+    Siegsdorf
+    Sigmaringen
+    Simbach am Inn
+    Simmerath
+    Simmern
+    Sindelfingen
+    Sindorf
+    Singen (Hohentwiel)
+    Sinsheim
+    Sinzig
+    Sittensen
+    Soest
+    Solingen
+    Soltau
+    Sondershausen
+    Sonneberg
+    Sonnewalde
+    Sonthofen
+    Sontra
+    Spaichingen
+    Spalt
+    Spangenberg
+    Speicher
+    Speichersdorf
+    Spenge
+    Speyer
+    Spremberg - Grodk
+    Sprendlingen
+    Springe
+    Sprockhövel
+    St. Blasien
+    St. Georgen
+    St. Ingbert
+    St. Tönis
+    Stade
+    Stadt Elbingerode (Harz)
+    Stadt Gernrode
+    Stadt Wehlen
+    Stadtallendorf
+    Stadtbergen
+    Stadthagen
+    Stadtilm
+    Stadtlohn
+    Stadtoldendorf
+    Stadtroda
+    Stadtsteinach
+    Stahnsdorf
+    Starnberg
+    Staufen im Breisgau
+    Stavenhagen
+    Staßfurt
+    Stein
+    Steinach
+    Steinau an der Straße
+    Steinbach
+    Steinbach-Hallenberg
+    Steinfeld (Oldenburg)
+    Steinfurt
+    Steinhagen
+    Steinheim
+    Steinheim an der Murr
+    Stendal
+    Sternberg
+    Steyerberg
+    Stockach
+    Stockelsdorf
+    Stolberg
+    Stollberg
+    Stolpen
+    Stolzenau
+    Storkow (Mark)
+    Straelen
+    Stralsund
+    Strasburg (Uckermark)
+    Straubing
+    Strausberg
+    Straußfurt
+    Strehla
+    Stromberg
+    Stuhr
+    Stuttgart
+    Suhl
+    Sulingen
+    Sulz am Neckar
+    Sulzbach-Rosenberg
+    Sulzbach/Saar
+    Sulzburg
+    Sundern
+    Syke
+    Sögel
+    Sömmerda
+    Süchteln
+    Süderbrarup
+    Süßen
+    Tambach-Dietharz
+    Tamm
+    Tangerhütte
+    Tangermünde
+    Tanna
+    Tarmstedt
+    Tarp
+    Tauberbischofsheim
+    Taucha
+    Taufkirchen
+    Taufkirchen (Vils)
+    Tecklenburg
+    Tegernsee
+    Teisendorf
+    Telgte
+    Teltow
+    Templin
+    Tengen
+    Tessin
+    Teterow
+    Tettnang
+    Teublitz
+    Teuchern
+    Teupitz
+    Thale
+    Thalheim/Erzgebirge
+    Thalmässing
+    Thannhausen
+    Tharandt
+    Thedinghausen
+    Themar
+    Thierstein
+    Thum
+    Tiengen
+    Timmendorfer Strand
+    Tirschenreuth
+    Tittling
+    Tittmoning
+    Todtnau
+    Torgau
+    Torgelow
+    Tornesch
+    Tostedt
+    Traben-Trarbach
+    Trappenkamp
+    Traunreut
+    Traunstein
+    Trebbin
+    Trebsen/Mulde
+    Trebur
+    Treffurt
+    Trendelburg
+    Treuchtlingen
+    Treuen
+    Treuenbrietzen
+    Treysa
+    Triberg
+    Tribsees
+    Triebes
+    Trier
+    Triptis
+    Trittau
+    Trochtelfingen
+    Troisdorf
+    Trossingen
+    Trostberg
+    Tuttlingen
+    Tutzing
+    Twistringen
+    Tönning
+    Tübingen
+    Türkheim
+    Uchte
+    Uebigau
+    Ueckermünde
+    Uedem
+    Uelzen
+    Uetersen
+    Uetze
+    Uffenheim
+    Uhingen
+    Ulm
+    Ulmen
+    Ulrichstein
+    Ummerstadt
+    Unna
+    Unterbreizbach
+    Unterföhring
+    Untergriesbach
+    Unterhaching
+    Unterschleißheim
+    Usedom
+    Usingen
+    Uslar
+    Vacha
+    Vaihingen an der Enz
+    Vallendar
+    Varel
+    Vaterstetten
+    Vechelde
+    Vechta
+    Velbert
+    Vellberg
+    Vellmar
+    Velten
+    Verden (Aller)
+    Verl
+    Versmold
+    Vetschau/Spreewald - Wětošow/Błota
+    Viechtach
+    Viernheim
+    Viersen
+    Villingen-Schwenningen
+    Vilsbiburg
+    Vilseck
+    Vilshofen an der Donau
+    Visselhövede
+    Vlotho
+    Voerde
+    Vohburg an der Donau
+    Vohenstrauß
+    Volkach
+    Volkmarsen
+    Vreden
+    Vöhringen
+    Völklingen
+    Wabern
+    Wadern
+    Waghäusel
+    Waging am See
+    Wahlstedt
+    Waiblingen
+    Waibstadt
+    Waischenfeld
+    Waldbronn
+    Waldbröl
+    Waldenbuch
+    Waldenburg
+    Waldershof
+    Waldheim
+    Waldkappel
+    Waldkirch
+    Waldkirchen
+    Waldkraiburg
+    Waldmohr
+    Waldmünchen
+    Waldniel
+    Waldsassen
+    Waldshut
+    Walldorf
+    Walldürn
+    Wallenfels
+    Wallenhorst
+    Walsrode
+    Waltershausen
+    Waltrop
+    Wanfried
+    Wangen im Allgäu
+    Wanzleben
+    Warburg
+    Wardenburg
+    Waren (Müritz)
+    Warendorf
+    Warin
+    Warstein
+    Wassenberg
+    Wasserburg am Inn
+    Wassertrüdingen
+    Wasungen
+    Wedel
+    Weener
+    Wegberg
+    Wegeleben
+    Wehr
+    Weida
+    Weiden in der Oberpfalz
+    Weidenberg
+    Weikersheim
+    Weil am Rhein
+    Weil der Stadt
+    Weilheim an der Teck
+    Weilheim in Oberbayern
+    Weimar
+    Weingarten
+    Weinheim
+    Weinsberg
+    Weismain
+    Weißenberg - Wóspork
+    Weißenburg in Bayern
+    Weißenfels
+    Weißenhorn
+    Weißensee
+    Weißenthurm
+    Weißwasser/Oberlausitz - Běła Woda
+    Welzheim
+    Welzow - Wjelcej
+    Wemding
+    Wendelstein
+    Wenden
+    Wendlingen am Neckar
+    Wennigsen (Deister)
+    Werben (Elbe)
+    Werdau
+    Werder (Havel)
+    Werdohl
+    Werl
+    Werlte
+    Wermelskirchen
+    Wermsdorf
+    Wernau (Neckar)
+    Werne
+    Werneuchen
+    Wernigerode
+    Wertheim
+    Werther (Westf.)
+    Wertingen
+    Wesel
+    Wesenberg
+    Wesselburen
+    Wesseling
+    Westerburg
+    Westerland
+    Westerstede
+    Wetter
+    Wetter (Ruhr)
+    Wettin
+    Wetzlar
+    Weyhe
+    Wickede (Ruhr)
+    Wiefelstede
+    Wiehl
+    Wiesbaden
+    Wiesensteig
+    Wiesloch
+    Wiesmoor
+    Wildau
+    Wildberg
+    Wildenfels
+    Wildeshausen
+    Wilhelmshaven
+    Wilkau-Haßlau
+    Willebadessen
+    Willich
+    Willingen (Upland)
+    Wilsdruff
+    Wilster
+    Wilthen
+    Windeck
+    Windischeschenbach
+    Windsbach
+    Winnenden
+    Winsen (Aller)
+    Winsen (Luhe)
+    Winterberg
+    Wipperfürth
+    Wirges
+    Wismar
+    Wissen
+    Witten
+    Wittenberge
+    Wittenburg
+    Wittichenau - Kulow
+    Wittingen
+    Wittlich
+    Wittmund
+    Wittstock/Dosse
+    Witzenhausen
+    Woldegk
+    Wolfach
+    Wolfenbüttel
+    Wolfhagen
+    Wolframs-Eschenbach
+    Wolfratshausen
+    Wolfsburg
+    Wolfstein
+    Wolgast
+    Wolkenstein
+    Wolmirstedt
+    Wolnzach
+    Worbis
+    Worms
+    Worpswede
+    Wriezen
+    Wulfen
+    Wunsiedel
+    Wunstorf
+    Wuppertal
+    Wurzbach
+    Wurzen
+    Wusterhausen/Dosse
+    Wustrow
+    Wyk auf Föhr
+    Wächtersbach
+    Wörrstadt
+    Wörth am Main
+    Wörth am Rhein
+    Wörth an der Donau
+    Wülfrath
+    Würselen
+    Würzburg
+    Xanten
+    Zarrentin am Schaalsee
+    Zehdenick
+    Zeil am Main
+    Zeithain
+    Zeitz
+    Zell (Mosel)
+    Zell am Harmersbach
+    Zell im Wiesental
+    Zella-Mehlis
+    Zerbst/Anhalt
+    Zetel
+    Zeulenroda
+    Zeven
+    Ziegenhain
+    Ziegenrück
+    Zierenberg
+    Ziesar
+    Zingst
+    Zirndorf
+    Zittau
+    Zossen
+    Zschopau
+    Zusmarshausen
+    Zweibrücken
+    Zwenkau
+    Zwickau
+    Zwiesel
+    Zwingenberg
+    Zwönitz
+    Zöblitz
+    Zörbig
+    Zülpich
+    Öhringen
+    Östringen
+    Übach-Palenberg
+    Überlingen
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -571,6 +3609,12 @@ spec:
               name: searxng-ai-worker
               key: token
               optional: true
+        - name: HOME_PLACE
+          valueFrom:
+            secretKeyRef:
+              name: searxng-home
+              key: place
+              optional: true
         - name: GRANIAN_BLOCKING_THREADS
           value: "32"
         ports:
@@ -587,6 +3631,22 @@ spec:
         - name: ai-answer
           mountPath: /usr/local/searxng/searx/templates/simple/answer/ai.html
           subPath: ai.html
+          readOnly: true
+        - name: quick-cards
+          mountPath: /usr/local/searxng/searx/plugins/quick_cards.py
+          subPath: quick_cards.py
+          readOnly: true
+        - name: quick-cards
+          mountPath: /usr/local/searxng/searx/plugins/quick_cards_towns.txt
+          subPath: quick_cards_towns.txt
+          readOnly: true
+        - name: quick-cards
+          mountPath: /usr/local/searxng/searx/templates/simple/answer/0_card.html
+          subPath: 0_card.html
+          readOnly: true
+        - name: quick-cards
+          mountPath: /usr/local/searxng/searx/templates/simple/answer/0_card_body.html
+          subPath: 0_card_body.html
           readOnly: true
         - name: tmp
           mountPath: /tmp
@@ -621,6 +3681,9 @@ spec:
       - name: ai-answer
         configMap:
           name: searxng-ai-answer
+      - name: quick-cards
+        configMap:
+          name: searxng-quick-cards
       - name: tmp
         emptyDir: {}
       - name: cache
