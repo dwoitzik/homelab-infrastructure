@@ -49,7 +49,7 @@ as without it. If a source fails or knows nothing, the card disappears.
   shown as raw text. Without hours the card says so.
 - A place missing in OpenStreetMap gets a card from the schema.org data of up to twelve result
   pages, if name and town match. When those pages disagree on today's hours, the card lists each
-  version with its source. Ratings are those of the directory named next to them.
+  version with its source. Delivery services are left out, their hours are delivery hours. Ratings are those of the directory named next to them.
 - One wrong letter in the default place or a big city is forgiven (`hambrug`).
 - On public holidays without a stated rule, and on 24 and 31 December, the card shows the usual
   hours as uncertain instead of "open". Holidays are those of North Rhine-Westphalia.
@@ -60,6 +60,9 @@ as without it. If a source fails or knows nothing, the card disappears.
 - The built-in Wikipedia and Wikidata engines stay disabled: every search waits for them,
   which doubled the response time.
 - Not possible for free: reviews, popular times.
+
+The files are mounted with `subPath`: after changing only the ConfigMap, run
+`kubectl -n apps rollout restart deploy/searxng`.
 
 To turn it off, disable "Info-Karten" in the preferences. `ai_answer.py` imports `match` from
 this plugin, so remove both together or drop that import.

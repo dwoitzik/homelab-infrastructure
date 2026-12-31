@@ -553,7 +553,7 @@ data:
     import uuid
     from base64 import b64encode
     from collections import OrderedDict
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import ThreadPoolExecutor, wait
     from datetime import date, datetime, timedelta
     from pathlib import Path
     from urllib.parse import quote, urlencode, urlsplit
@@ -616,6 +616,9 @@ data:
         "schwimmbad": "leisure:swimming_pool", "fitnessstudio": "leisure:fitness_centre",
     }
     KINDS |= {k + "n": v for k, v in KINDS.items() if k.endswith("e")} | {"supermärkte": "shop:supermarket"}
+    # Their hours say when they deliver, not when the place is open.
+    DELIVERY = ("lieferando.de", "ubereats.com", "wolt.com")
+    PAGES = ThreadPoolExecutor(24)
     PLACE_KEYS = {"shop", "amenity", "leisure", "tourism", "office", "craft", "healthcare", "historic"}
 
 
@@ -1054,6 +1057,8 @@ data:
                 "rating": number_or_none(rating.get("ratingValue")), "top": number_or_none(rating.get("bestRating") or 5),
                 "votes": number_or_none(rating.get("ratingCount") or rating.get("reviewCount")),
             }
+            if any(found["site"].endswith(d) for d in DELIVERY):
+                found["week"] = None
             if not best or (found["week"] and not best["week"]):
                 best = found
         return best
@@ -1068,8 +1073,13 @@ data:
             except Exception:  # pylint: disable=broad-exception-caught
                 return None
 
-        with ThreadPoolExecutor(10) as pool:
-            found = [b for b in pool.map(read, urls) if b]
+        jobs = [PAGES.submit(read, url) for url in urls]
+        wait(jobs, timeout=2)
+        found = {}
+        for business in (j.result() for j in jobs if j.done()):
+            if business and (business["site"] not in found or business["week"] and not found[business["site"]]["week"]):
+                found[business["site"]] = business
+        found = list(found.values())
         if not found:
             return None
         # Branches of one name differ in the street; keep the address most pages agree on.
