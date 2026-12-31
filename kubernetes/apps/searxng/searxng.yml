@@ -115,7 +115,7 @@ data:
         disabled: true
       - name: yahoo
         disabled: true
-      # An image search waits for its slowest source: pexels took 3 to 8 s, flickr up to 2 s.
+      # An image search waits for its slowest source: pexels took 3 to 8 s, flickr 2 s, pinterest 4 s.
       # artic returns paintings whose thumbnails answer 403, the other two only icons.
       - name: pexels
         disabled: true
@@ -128,13 +128,16 @@ data:
       - name: lucide
         disabled: true
       - name: pinterest
+        disabled: true
+      # The largest timeout in a category applies to all its engines, so each one needs it.
+      - name: bing images
         timeout: 2.0
       - name: unsplash
         timeout: 2.0
       - name: wikicommons.images
         timeout: 2.0
       - name: google cse images
-        timeout: 2.5
+        timeout: 2.0
       # Same root cause as the general engines above, different category --
       # ADR-041 never checked images. /stats/errors showed these three at a
       # sustained 100% failure rate (rate-limit suspension, CAPTCHA
