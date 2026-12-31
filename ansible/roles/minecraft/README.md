@@ -43,6 +43,14 @@ Run it by hand with `systemctl start minecraft-update`. To add a plugin, append 
 Modrinth slug to `minecraft_plugins` and run the role. A plugin that stops getting
 releases holds back the Minecraft version; the journal names it.
 
+## Slow connections
+
+At join the server queues several MB of chunks, and its keepalive waits behind them. With
+Paper's default limit of 30 s a player on a slow line is kicked with "keepalive timeout".
+`minecraft_keepalive_seconds` is therefore 120. In a test with throttled clients, 0.3 Mbit/s was
+kicked at 30 s, and both 0.3 and 0.15 Mbit/s stayed connected at 120 s. A lower chunk send rate
+alone did not help. The cost: a player whose line is dead stays in the world for up to 2 minutes.
+
 ## Access
 
 LAN players reach the server through the NPM stream proxy on the DMZ proxy host

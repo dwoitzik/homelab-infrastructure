@@ -52,6 +52,9 @@
             TYPE: "PAPER"
             INIT_MEMORY: "2G"
             MAX_MEMORY: "4G"
+            # On a slow line the keepalive waits behind the chunks sent at join; the default of
+            # 30 s then kicks the player.
+            JVM_DD_OPTS: "paper.playerconnection.keepalive={{ minecraft_keepalive_seconds }}"
             # Versions come from .env, which minecraft-update.py writes.
             VERSION: "${MC_VERSION:?run minecraft-update.service}"
             PAPER_BUILD: "${PAPER_BUILD}"

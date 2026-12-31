@@ -34,6 +34,15 @@ spec:
           annotations:
             summary: "Minecraft is unreachable from outside ({{ $labels.instance }})"
             description: "{{ $labels.job }} has failed for 15+ minutes. minecraft-external: the playit relay returns no real server status (Paper server or playit agent on ct-dmz-games-01 down, or a playit outage). minecraft-external-dns: the public SRV of mc.woitzik.dev no longer points at the playit address."
+        - alert: MinecraftTunnelFlaky
+          expr: |
+            avg_over_time(probe_success{job="minecraft-external"}[1h]) < 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The Minecraft tunnel drops connections ({{ $labels.instance }})"
+            description: "Only {{ $value | humanizePercentage }} of the status pings through playit succeeded in the last hour. Check `systemctl status playit` on ct-dmz-games-01 and the playit status page."
         - alert: ExternalProbeSlow
           expr: |
             probe_duration_seconds{job=~"blackbox-.*"} > 5
