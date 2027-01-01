@@ -20,7 +20,7 @@ if [ "$UP" -eq 1 ]; then
   done
 fi
 
-if iptables -w -C DOCKER-USER -p tcp -m multiport --dports 80,81 -j DROP 2>/dev/null; then
+if /usr/sbin/iptables -w -C DOCKER-USER -p tcp -m multiport --dports 80,81 -j DROP 2>/dev/null; then
   GUARD=1
 else
   GUARD=0
