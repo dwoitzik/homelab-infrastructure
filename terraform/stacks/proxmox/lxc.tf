@@ -55,7 +55,7 @@ resource "proxmox_virtual_environment_container" "ct_srv_docker_01" {
     nesting = true
   }
 
-  # Noisy-neighbor throttle, host cgroup2 io.max not Terraform-managed --
+  # Noisy-neighbor throttle, cgroup2 io.max from Ansible, not Terraform --
   # see ct_srv_ai_01's disk comment for why. Grown 40->60G live (was 97%
   # used) once pve/data had headroom again after the fstrim pass.
   disk {
@@ -144,8 +144,7 @@ resource "proxmox_virtual_environment_container" "ct_srv_ai_01" {
   }
 
   # rootfs has no mbps/speed attribute here (PVE schema rejects it) --
-  # throttled via cgroup2 io.max instead (lxc.cgroup2.io.max in
-  # /etc/pve/lxc/201.conf, 50MB/s write), not Terraform-managed.
+  # throttled via cgroup2 io.max instead (Ansible role pve_lxc_io_limits).
   disk {
     datastore_id = local.storage
     size         = 80
@@ -235,7 +234,7 @@ resource "proxmox_virtual_environment_container" "ct_srv_media_acq_01" {
     nesting = true
   }
 
-  # Noisy-neighbor throttle, host cgroup2 io.max not Terraform-managed --
+  # Noisy-neighbor throttle, cgroup2 io.max from Ansible, not Terraform --
   # see ct_srv_ai_01's disk comment for why.
   disk {
     datastore_id = local.storage

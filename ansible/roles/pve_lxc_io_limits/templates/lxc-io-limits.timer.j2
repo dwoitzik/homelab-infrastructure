@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply the LXC disk bandwidth limits every {{ pve_lxc_io_limits_interval }}
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec={{ pve_lxc_io_limits_interval }}
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

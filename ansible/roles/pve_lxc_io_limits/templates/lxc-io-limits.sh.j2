@@ -1,0 +1,16 @@
+#!/bin/bash
+# Device numbers of LVM volumes change between boots, so each one is looked up by name.
+set -euo pipefail
+
+apply() {
+  local id=$1 want=$2 cg="/sys/fs/cgroup/lxc/$1/io.max" dev
+  [ -e "$cg" ] || return 0
+  dev=$(lsblk -dnro MAJ:MIN "/dev/{{ pve_lxc_io_limits_vg }}/vm-$id-disk-0")
+  grep -q "^$dev $want " "$cg" || echo "$dev $want" > "$cg"
+}
+
+rc=0
+{% for l in pve_lxc_io_limits_containers %}
+apply {{ l.ctid }} "rbps={{ l.rbps }} wbps={{ l.wbps }}" || rc=1
+{% endfor %}
+exit "$rc"

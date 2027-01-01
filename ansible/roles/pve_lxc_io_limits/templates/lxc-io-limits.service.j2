@@ -1,0 +1,8 @@
+[Unit]
+Description=Apply the disk bandwidth limits of the LXC containers
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lxc-io-limits.sh
+# Keeps PID 1's start and stop lines out of the host journal (worn NVMe).
+LogLevelMax=notice
