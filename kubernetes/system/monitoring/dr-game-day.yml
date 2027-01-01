@@ -72,6 +72,8 @@ data:
 
     TARGET_LABEL="app=homepage"
     TARGET_URL="http://homepage.apps.svc.cluster.local:80/"
+    # homepage answers 400 to any Host outside HOMEPAGE_ALLOWED_HOSTS.
+    TARGET_HOST="home.woitzik.dev"
     NAMESPACE=apps
     MAX_WAIT_SECONDS=180
 
@@ -85,7 +87,7 @@ data:
     }
 
     log "pre-check: confirming target is healthy before killing anything"
-    if ! curl -fsS -m 10 -o /dev/null "$TARGET_URL"; then
+    if ! curl -fsS -m 10 -o /dev/null -H "Host: $TARGET_HOST" "$TARGET_URL"; then
       log "FAIL: target already unhealthy before the test started -- aborting, not running the test against an already-broken service"
       post_discord "**Quarterly DR game day -- $(date -u +%Y-%m-%d)**
     **ABORTED**: homepage was already unhealthy before the test started. Not killing an already-broken service. Check it directly."
@@ -93,6 +95,7 @@ data:
     fi
 
     log "killing the target: deleting all pods matching ${TARGET_LABEL} in ${NAMESPACE}"
+    OLD_PODS=$(kubectl get pods -l "$TARGET_LABEL" -n "$NAMESPACE" -o name)
     START_EPOCH=$(date -u +%s)
     kubectl delete pods -l "$TARGET_LABEL" -n "$NAMESPACE" --wait=false
 
@@ -100,7 +103,10 @@ data:
     ELAPSED=0
     RECOVERED=0
     while [ "$ELAPSED" -lt "$MAX_WAIT_SECONDS" ]; do
-      if curl -fsS -m 5 -o /dev/null "$TARGET_URL" 2>/dev/null; then
+      # The terminating pod may still answer, so count only its replacement.
+      # shellcheck disable=SC2086
+      if [ -z "$(kubectl get $OLD_PODS -n "$NAMESPACE" --ignore-not-found -o name)" ] &&
+        curl -fsS -m 5 -o /dev/null -H "Host: $TARGET_HOST" "$TARGET_URL" 2>/dev/null; then
         RECOVERED=1
         break
       fi

@@ -23,5 +23,6 @@ immich_library_backup_excludes:
 # Every file is in exactly one of the two copies. MiB, as rsync's M suffix.
 immich_library_backup_large_file_limit_mib: 100
 immich_library_backup_large_dataset: archive/immich-large
-immich_library_backup_large_mountpoint: /mnt/pbs-storage/immich-large
+# Outside /mnt/pbs-storage: PBS garbage collection aborts on any directory there it cannot read.
+immich_library_backup_large_mountpoint: /mnt/immich-large
 immich_library_backup_large_retention_days: 30

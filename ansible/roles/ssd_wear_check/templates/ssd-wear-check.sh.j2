@@ -1,7 +1,7 @@
 #!/bin/sh
 # Monthly boot-NVMe wear report to Discord, straight from the host so it does not
-# depend on Prometheus. WARNING (@here) at >= {{ ssd_wear_check_warning_pct }}% used or spare < {{ ssd_wear_check_warning_spare_below }}%;
-# CRITICAL at >= {{ ssd_wear_check_critical_pct }}% used, spare < {{ ssd_wear_check_critical_spare_below }}% or any media error.
+# depend on Prometheus. WARNING at >= {{ ssd_wear_check_warning_pct }}% used or spare < {{ ssd_wear_check_warning_spare_below }}%;
+# CRITICAL (@here) at >= {{ ssd_wear_check_critical_pct }}% used, spare < {{ ssd_wear_check_critical_spare_below }}% or any media error.
 
 set -eu
 
@@ -22,18 +22,26 @@ post_discord() {
     -d "$PAYLOAD" "$(cat "$WEBHOOK_URL_FILE")" >/dev/null
 }
 
-SMART_JSON=$(smartctl -a -j "$DEVICE")
+# smartctl's exit status is a bitmask: 8 means the drive reports failing, which this report
+# must still deliver. Only an unreadable drive is an error.
+SMART_JSON=$(smartctl -a -j "$DEVICE") || true
+if ! echo "$SMART_JSON" | jq -e '.nvme_smart_health_information_log.percentage_used' >/dev/null; then
+  post_discord "@here **Monthly SSD wear check**: cannot read SMART data of ${DEVICE} on pve-mgmt-01."
+  exit 1
+fi
 
 PCT_USED=$(echo "$SMART_JSON" | jq -r '.nvme_smart_health_information_log.percentage_used')
 SPARE=$(echo "$SMART_JSON" | jq -r '.nvme_smart_health_information_log.available_spare')
 MEDIA_ERRORS=$(echo "$SMART_JSON" | jq -r '.nvme_smart_health_information_log.media_errors')
 DATA_UNITS=$(echo "$SMART_JSON" | jq -r '.nvme_smart_health_information_log.data_units_written')
+CRIT_WARNING=$(echo "$SMART_JSON" | jq -r '.nvme_smart_health_information_log.critical_warning')
 NOW_EPOCH=$(date -u +%s)
 
 log "percentage_used=${PCT_USED}% available_spare=${SPARE}% media_errors=${MEDIA_ERRORS}"
 
 STATUS="OK"
-if [ "$PCT_USED" -ge "$CRIT_PCT" ] || [ "$SPARE" -lt "$CRIT_SPARE_BELOW" ] || [ "$MEDIA_ERRORS" != "0" ]; then
+if [ "$PCT_USED" -ge "$CRIT_PCT" ] || [ "$SPARE" -lt "$CRIT_SPARE_BELOW" ] || [ "$MEDIA_ERRORS" != "0" ] ||
+  { [ "$CRIT_WARNING" != "0" ] && [ "$CRIT_WARNING" != "4" ]; }; then
   STATUS="CRITICAL"
 elif [ "$PCT_USED" -ge "$WARN_PCT" ] || [ "$SPARE" -lt "$WARN_SPARE_BELOW" ]; then
   STATUS="WARNING"
@@ -64,10 +72,11 @@ Status: **${STATUS}**
 percentage_used: ${PCT_USED}% (warning >= ${WARN_PCT}%, replace now >= ${CRIT_PCT}%)
 available_spare: ${SPARE}% (warning < ${WARN_SPARE_BELOW}%, replace now < ${CRIT_SPARE_BELOW}%)
 media_errors: ${MEDIA_ERRORS}
+critical_warning: ${CRIT_WARNING} (4 = rated endurance nearly used up, expected at this wear)
 Lifetime data written: ${DATA_UNITS} units
 Projection: ${PROJECTION}"
 
-if [ "$STATUS" != "OK" ]; then
+if [ "$STATUS" = "CRITICAL" ]; then
   MSG="@here ${MSG}
 See docs/HARDWARE.md's replacement trigger section for the sourcing/replacement procedure."
 fi
