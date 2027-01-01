@@ -20,7 +20,16 @@ if [ "$UP" -eq 1 ]; then
   done
 fi
 
+if iptables -w -C DOCKER-USER -p tcp -m multiport --dports 80,81 -j DROP 2>/dev/null; then
+  GUARD=1
+else
+  GUARD=0
+fi
+
 {
+  echo "# HELP npm_docker_user_rules Whether DOCKER-USER restricts ports 80 and 81 to internal sources (1) or not (0)"
+  echo "# TYPE npm_docker_user_rules gauge"
+  echo "npm_docker_user_rules $GUARD"
   echo "# HELP crowdsec_container_up Whether the crowdsec Docker container is running (1) or not (0)"
   echo "# TYPE crowdsec_container_up gauge"
   echo "crowdsec_container_up $UP"

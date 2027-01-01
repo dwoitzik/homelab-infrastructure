@@ -106,6 +106,17 @@ spec:
               decisions and community-blocklist sync stops. Check: ssh + `docker ps` /
               `docker logs crowdsec` on that host.
 
+        - alert: NPMAdminPortUnguarded
+          expr: npm_docker_user_rules == 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "The DOCKER-USER rules are missing on ct-dmz-proxy-01"
+            description: >
+              Ports 80 and 81 (NPM admin UI) accept any source again; only the router still
+              keeps them private. Run: systemctl restart npm-docker-user.
+
         - alert: CrowdSecAcquisitionSourceMissing
           expr: |
             crowdsec_acquis_source_missing{instance=~"10.0.30.2.*"} > 0
@@ -401,6 +412,19 @@ spec:
               The filesystem went read-only, usually after I/O errors or a disk
               that dropped off the bus. Check dmesg on the host; anything writing
               there (backups, replicas) has stopped.
+        # HostFilesystemReadOnly needs the series to exist; a mount that vanishes has none.
+        - alert: BackupSSDNotMounted
+          expr: >
+            absent(node_filesystem_readonly{instance="10.0.20.3:9100", mountpoint="/mnt/ssd"})
+            and on() up{instance="10.0.20.3:9100"} == 1
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "/mnt/ssd on rpi-srv-02 is not mounted"
+            description: >
+              The SSD holds the Immich, kine and critical-state copies, the Home Assistant
+              config and the Authelia standby. Check lsblk and dmesg on the host.
         # A host whose root disk dropped off keeps answering ping and
         # node_exporter from memory; only new processes (sshd's child) fail.
         - alert: HostSSHUnresponsive

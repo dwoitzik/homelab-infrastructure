@@ -647,7 +647,7 @@ read-only live check. Nothing here is fixed yet.
 
 Read-only findings from the blog and YouTube sessions. Nothing was changed.
 
-- [ ] Immich library snapshots on rpi-srv-02 keep one day instead of 30. Live on
+- [x] Immich library snapshots on rpi-srv-02 keep one day instead of 30. Live on
       2026-12-22 `/mnt/ssd/immich-library/snapshots/` holds exactly one snapshot
       (`20261222-013007`) although the journal shows twelve successful runs. Cause: the
       prune cron in `ansible/roles/immich_library_mirror_target/tasks/main.yml:23-32`
@@ -658,11 +658,13 @@ Read-only findings from the blog and YouTube sessions. Nothing was changed.
       (`YYYYmmdd-HHMMSS`) instead of the mtime, then add a snapshot-count metric and an
       alert below 2. The stale alert cannot see this because every run succeeds. The
       README and script header promise a recovery window that does not exist today.
+      Done (#1813, #1814, #1831): age comes from the directory name, retention is 7 days, and
+      files over 100 MiB go to the archive pool.
 - [ ] Same host: `immich_offsite_backup` is not rolled out (`/etc/immich-offsite-backup`
       missing, no timer; matches #1697) and `/mnt/ssd` is 88 % full (78 of 94 GB, library
       76 GB). Thirty hardlinked snapshots need headroom for changed files; check before
       the prune fix lands.
-- [ ] `DOCKER-USER` on ct-dmz-proxy-01 is empty. `iptables -L DOCKER-USER -n` and
+- [x] `DOCKER-USER` on ct-dmz-proxy-01 is empty. `iptables -L DOCKER-USER -n` and
       `nft list chain ip filter DOCKER-USER` show no rules; the role
       (`ansible/roles/nginx_proxy_manager/tasks/main.yml:96-115`, #603) wants ACCEPT for
       tcp 80/81 from 10.0.0.0/8 and DROP for the rest. Likely cause: the rules are
@@ -674,18 +676,22 @@ Read-only findings from the blog and YouTube sessions. Nothing was changed.
       `crowdsec-healthcheck.sh`. Not checked: whether `ansible_drift_check` reports it.
       Before fixing, save the empty-chain output: the planned NPM + CrowdSec video uses
       it as evidence.
-- [ ] No `absent()` alert for `/mnt/ssd` on rpi-srv-02. `HostFilesystemReadOnly`
+      Done: `npm-docker-user.service` restores the rules with Docker, and
+      `NPMAdminPortUnguarded` fires when they are missing.
+- [x] No `absent()` alert for `/mnt/ssd` on rpi-srv-02. `HostFilesystemReadOnly`
       (`kubernetes/system/monitoring/silent-failure-alerts.yml:393`) only fires while the
       series exists; if the mount disappears, only the 36 h stale alerts remain.
       Suggested: `absent(node_filesystem_readonly{instance="10.0.20.3:9100",
       mountpoint="/mnt/ssd"})` with `for: 10m`. Raised by a reader on dev.to.
-- [ ] `kubernetes/apps/immich/README.md` ("Known gotchas") and ADR-061 state as fact that
+      Done: `BackupSSDNotMounted`.
+- [x] `kubernetes/apps/immich/README.md` ("Known gotchas") and ADR-061 state as fact that
       the Immich app refuses sync and upload against an older server ("the app-side
       guard"). The app source only sets `VersionStatus.serverOutOfDate` for display, and
       the upstream upgrade docs call the app compatible with the current and prior major.
       Proven is the observation (twice app ahead of server, twice aligning fixed it).
       Reword both to "observed twice, mechanism not confirmed upstream". The blog post
       was corrected on 2026-12-22.
+      Done: both say it is observed, not confirmed.
 
 ## Later
 

@@ -120,6 +120,16 @@
       };
     state: "{{ 'present' if common_uu_package_blacklist | length > 0 else 'absent' }}"
 
+- name: Reboot at a fixed time when an upgrade needs it
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52homelab-reboot
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "{{ common_uu_reboot_time }}";
+    mode: '0644'
+  when: common_uu_reboot_time is defined
+
 - name: Ensure the apt-daily-upgrade timer drop-in directory exists
   ansible.builtin.file:
     path: /etc/systemd/system/apt-daily-upgrade.timer.d

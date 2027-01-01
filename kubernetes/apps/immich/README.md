@@ -56,11 +56,10 @@ port-forwards.
 
 ## Known gotchas
 
-- **The mobile app refuses to sync/upload while the server is older than the app.**
-  The app checks `/api/server/version` against its own build; when it auto-updates
-  ahead of the pinned server image, uploads stop with no server-side error (the app
-  simply never calls `POST /api/assets`). Bump `immich-server`/`immich-machine-learning`
-  to match — see [ADR-061](../../../docs/decisions/ADR-061-immich-server-version-tracks-mobile-app.md).
+- **Uploads from the mobile app can stop while the app is newer than the server.** Observed
+  twice after the app updated itself ahead of the pinned server image; aligning the versions
+  fixed it both times. The server logs nothing, and upstream does not document such a guard.
+  See [ADR-061](../../../docs/decisions/ADR-061-immich-server-version-tracks-mobile-app.md).
   The `session.appVersion` column records what each client reports.
 - Major Postgres version bumps (this repo has been through 14→16) need a real dump/
   restore, not a bare image swap — the old PVC is kept declared-but-unused in git as a

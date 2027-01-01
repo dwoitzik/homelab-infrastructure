@@ -89,11 +89,14 @@ spec:
 
     - name: slo.burn-rate.ticket
       rules:
+        # One failed probe in 6h already exceeds a 1x burn, so require three.
         - alert: SLOAvailabilityBudgetBurn
           expr: |
             (1 - job_instance:probe_success:rate3d) / (1 - 0.999) > 1
             and
             (1 - job_instance:probe_success:rate6h) / (1 - 0.999) > 1
+            and on(job, instance)
+            (count_over_time(probe_success{job=~"blackbox-.*"}[6h]) - sum_over_time(probe_success{job=~"blackbox-.*"}[6h])) >= 3
           for: 1h
           labels:
             severity: warning
