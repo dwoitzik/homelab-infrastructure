@@ -72,6 +72,23 @@
   community.general.timezone:
     name: Europe/Berlin
 
+# timesyncd does not filter network jitter and drifted by up to 200 ms; its package is
+# replaced by chrony. LXC guests share the host's clock.
+- name: Install chrony
+  ansible.builtin.apt:
+    name: chrony
+    state: present
+  when: ansible_virtualization_type != "lxc"
+
+- name: Enable chrony
+  ansible.builtin.systemd_service:
+    name: chrony
+    enabled: true
+    state: started
+  when: ansible_virtualization_type != "lxc"
+  # The unit does not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"
+
 - name: Install unattended-upgrades
   ansible.builtin.apt:
     name: unattended-upgrades
