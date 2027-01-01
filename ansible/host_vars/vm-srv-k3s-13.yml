@@ -5,3 +5,7 @@ k3s_node_tuning_data_disks:
   - slot: scsi1  # pve_host_mounts_vm_disks attaches it there
     label: uptime-kuma
     path: /mnt/uptime-kuma-hdd
+
+# Kernel updates only take effect after a reboot. One node at a time, before the 01:30
+# Immich copy and the 03:00 backups.
+common_uu_reboot_time: "01:00"

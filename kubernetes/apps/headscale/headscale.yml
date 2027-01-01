@@ -76,7 +76,7 @@ spec:
               cpu: 5m
               memory: 8Mi
             limits:
-              cpu: 50m
+              cpu: 200m
               memory: 32Mi
       containers:
         # Keeps the public-address extra record current if the WAN IP changes.

@@ -63,7 +63,7 @@ but the role does not run on the Pis; the Pi play only removes a leftover
 
 ```sh
 docker compose -f /opt/npm/docker-compose.yml ps
-iptables -L DOCKER-USER -n --line-numbers
+systemctl status npm-docker-user; iptables -L DOCKER-USER -n --line-numbers
 docker exec crowdsec cscli metrics       # acquisition lines for both log files
 cat /opt/docker/node_exporter/textfile_collector/crowdsec_healthcheck.prom
 ```

@@ -1,0 +1,4 @@
+---
+# Kernel updates only take effect after a reboot. One node at a time, before the 01:30
+# Immich copy and the 03:00 backups.
+common_uu_reboot_time: "00:40"

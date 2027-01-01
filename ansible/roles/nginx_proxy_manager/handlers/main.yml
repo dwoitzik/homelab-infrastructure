@@ -17,3 +17,9 @@
     project_src: /opt/npm
     state: present
     recreate: always
+
+- name: Apply the DOCKER-USER rules
+  ansible.builtin.systemd_service:
+    name: npm-docker-user.service
+    state: restarted
+    daemon_reload: true

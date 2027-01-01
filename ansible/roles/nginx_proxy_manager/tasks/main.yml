@@ -93,26 +93,41 @@
 # RFC1918 sources at the DOCKER-USER chain (evaluated before Docker's own
 # ACCEPT rules) so a FritzBox misconfig/UPnP surprise can't expose the admin
 # UI, independent of what the router side does.
-- name: Allow internal sources to NPM admin UI (81) and plain HTTP (80)
-  ansible.builtin.iptables:
-    chain: DOCKER-USER
-    protocol: tcp
-    source: 10.0.0.0/8
-    destination_ports: "80,81"
-    jump: ACCEPT
-    action: insert
-    rule_num: 1
-    comment: "NPM admin/HTTP -- internal only, allow"
+# Docker empties the chain at every boot, so a unit tied to docker.service restores the rules.
+- name: Deploy the DOCKER-USER rules
+  ansible.builtin.copy:
+    src: npm-docker-user.sh
+    dest: /usr/local/sbin/npm-docker-user.sh
+    mode: '0755'
+  notify: Apply the DOCKER-USER rules
 
-- name: Drop non-internal sources to NPM admin UI (81) and plain HTTP (80)
-  ansible.builtin.iptables:
-    chain: DOCKER-USER
-    protocol: tcp
-    destination_ports: "80,81"
-    jump: DROP
-    action: insert
-    rule_num: 2
-    comment: "NPM admin/HTTP -- drop non-internal (defense in depth vs. WAN NAT misconfig)"
+- name: Deploy the unit that restores the DOCKER-USER rules with Docker
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/npm-docker-user.service
+    content: |
+      [Unit]
+      Description=DOCKER-USER rules for the NPM admin UI and plain HTTP
+      After=docker.service
+      PartOf=docker.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/npm-docker-user.sh
+
+      [Install]
+      WantedBy=docker.service
+    mode: '0644'
+  notify: Apply the DOCKER-USER rules
+
+- name: Enable the DOCKER-USER unit
+  ansible.builtin.systemd_service:
+    name: npm-docker-user.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  # The unit file does not exist yet in a check-mode run.
+  ignore_errors: "{{ ansible_check_mode }}"
 
 # The community blocklist (CAPI decisions) already syncs continuously on its
 # own -- confirmed live, real IPs in the nftables set. This is a different

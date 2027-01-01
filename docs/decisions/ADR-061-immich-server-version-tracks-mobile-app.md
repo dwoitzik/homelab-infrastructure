@@ -43,9 +43,9 @@ The app had auto-updated from `3.2.1` (what #747 pinned the server to match) to
 GET /api/server/version -> {"major":3,"minor":2,"patch":2,"prerelease":null}
 ```
 
-immich's mobile app refuses to sync or upload when the server is older than the app
-build — the app-side guard is silent to the server, which is why every server-side
-health signal was green while uploads simply stopped.
+Uploads stopped while the app was newer than the server, and aligning the versions fixed
+it, twice. Upstream does not document such a guard, so the mechanism is unconfirmed. The
+server saw nothing of it, which is why every server-side health signal stayed green.
 
 ## Decision
 
