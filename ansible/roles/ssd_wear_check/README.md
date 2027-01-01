@@ -11,11 +11,14 @@ pipeline is down.
   `ssd_wear_check_device` and posts `percentage_used`, `available_spare`,
   `media_errors`, data written and a wear projection to Discord. The projection uses
   the previous reading in `/var/lib/ssd-wear-check/state.json`, so it needs two runs.
-  - **WARNING** (`@here`): `percentage_used` at or above the warning threshold, or spare
-    below its warning threshold.
+  - **WARNING** (no ping, `NVMeWearWarning` already reported it): `percentage_used` at or
+    above the warning threshold, or spare below its warning threshold.
   - **CRITICAL** (`@here`): `percentage_used` at or above the critical threshold, spare
-    below its critical threshold, or any media error. The message points to the
-    replacement trigger section in `docs/HARDWARE.md`.
+    below its critical threshold, any media error, or a SMART critical warning other than 4
+    (rated endurance nearly used up). The message points to the replacement trigger section in
+    `docs/HARDWARE.md`.
+  - A drive that reports itself as failing still gets its report; only unreadable SMART data
+    fails the unit.
 - `ssd-wear-check.service` (oneshot) and `ssd-wear-check.timer`: 1st of the month,
   07:00, `Persistent=true`, up to 5 min random delay.
 - `/root/.secrets/ssd_wear_check_discord_webhook_url` (0600).

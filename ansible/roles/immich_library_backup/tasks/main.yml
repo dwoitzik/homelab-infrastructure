@@ -60,6 +60,22 @@
   when: immich_library_backup_large_lookup.rc != 0
   changed_when: true
 
+- name: Read the mountpoint of the dataset for large files
+  ansible.builtin.command:
+    argv: [zfs, get, -H, -o, value, mountpoint, "{{ immich_library_backup_large_dataset }}"]
+  register: immich_library_backup_large_mountpoint_now
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Move the dataset for large files to its mountpoint
+  ansible.builtin.command:
+    argv: [zfs, set, "mountpoint={{ immich_library_backup_large_mountpoint }}", "{{ immich_library_backup_large_dataset }}"]
+  when:
+    - immich_library_backup_large_mountpoint_now.rc == 0
+    - immich_library_backup_large_mountpoint_now.stdout != immich_library_backup_large_mountpoint
+  changed_when: true
+
 - name: Restrict the dataset to root
   ansible.builtin.file:
     path: "{{ immich_library_backup_large_mountpoint }}"

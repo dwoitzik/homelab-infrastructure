@@ -31,7 +31,7 @@ On the Proxmox host (`pve_hosts` play):
   `--link-dest` against the previous snapshot (unchanged files cost no space, deletions
   stay recoverable for the retention window). `thumbs/` and `encoded-video/` are
   excluded because Immich regenerates them.
-- Dataset `archive/immich-large` (`/mnt/pbs-storage/immich-large`, root only). The script
+- Dataset `archive/immich-large` (`/mnt/immich-large`, root only). The script
   updates it first, takes a ZFS snapshot and prunes snapshots older than
   `immich_library_backup_large_retention_days`; the newest one is always kept.
 - `immich-library-backup.service` (oneshot, `Nice=10`, idle I/O class,
@@ -58,7 +58,7 @@ Pruning old snapshots is done on the Pi by `immich_library_mirror_target`.
 | `immich_library_backup_excludes`              | `/thumbs/`, `/encoded-video/`         |
 | `immich_library_backup_large_file_limit_mib`  | `100`                                 |
 | `immich_library_backup_large_dataset`         | `archive/immich-large`                |
-| `immich_library_backup_large_mountpoint`      | `/mnt/pbs-storage/immich-large`       |
+| `immich_library_backup_large_mountpoint`      | `/mnt/immich-large`                   |
 | `immich_library_backup_large_retention_days`  | `30`                                  |
 
 Retention of the snapshots on the Pi is `immich_library_mirror_target_retention_days`
@@ -89,7 +89,7 @@ fires when there was no successful run for 36 h.
 ## Restore
 
 Copy the newest snapshot from `/mnt/ssd/immich-library/snapshots/<date>/` on rpi-srv-02
-back to the library path, copy `/mnt/pbs-storage/immich-large/` over it (same directory
+back to the library path, copy `/mnt/immich-large/` over it (same directory
 layout, both are needed), start Immich, then run the thumbnail and video transcoding
 jobs (Administration > Jobs) to rebuild `thumbs/` and `encoded-video/`. See
 `DISASTER-RECOVERY.md`.
