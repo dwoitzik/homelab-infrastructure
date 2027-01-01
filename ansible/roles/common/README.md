@@ -23,6 +23,7 @@ cd ansible && ansible-playbook site.yml --limit <group> --tags common
 - `common_packages` (`group_vars/all/common.yml`) installed; `common_absent_packages`
   purged, followed by `systemctl reset-failed`.
 - Timezone `Europe/Berlin`.
+- `chrony` instead of systemd-timesyncd, except in LXC guests, which share the host's clock.
 - `unattended-upgrades` enabled via `/etc/apt/apt.conf.d/20auto-upgrades` (daily
   list update and upgrade, apt cache cleaned every 7 days).
 - `/etc/apt/apt.conf.d/50unattended-upgrades`: an Ansible-managed
