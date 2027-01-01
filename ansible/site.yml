@@ -290,6 +290,8 @@
     # Per-LXC memory.events and memory.pressure for the LXCMemory* alerts.
     - role: pve_lxc_memory_metrics
       tags: [pve_lxc_memory_metrics]
+    - role: pve_lxc_io_limits
+      tags: [pve_lxc_io_limits]
     # Pool state, error counters and scrub age for the storage.zfs alerts.
     - role: pve_zfs_health
       tags: [pve_zfs_health]

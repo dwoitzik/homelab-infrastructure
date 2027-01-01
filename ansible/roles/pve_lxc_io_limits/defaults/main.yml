@@ -1,0 +1,8 @@
+---
+# Bytes per second on the root disk of each container.
+pve_lxc_io_limits_containers:
+  - { ctid: 200, rbps: 52428800, wbps: 31457280 }
+  - { ctid: 201, rbps: 52428800, wbps: 31457280 }
+  - { ctid: 202, rbps: 41943040, wbps: 20971520 }
+pve_lxc_io_limits_vg: pve
+pve_lxc_io_limits_interval: 1min

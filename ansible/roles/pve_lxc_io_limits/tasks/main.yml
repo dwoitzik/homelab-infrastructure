@@ -1,0 +1,38 @@
+---
+# A fixed device number in the container config keeps the container from starting once
+# the number moves.
+- name: Remove fixed I/O limits from the container configs
+  ansible.builtin.shell: |
+    f=/etc/pve/lxc/{{ item.ctid }}.conf
+    if grep -q '^lxc.cgroup2.io.max:' "$f"; then
+      sed -i '/^lxc.cgroup2.io.max:/d' "$f" && echo removed
+    fi
+  loop: "{{ pve_lxc_io_limits_containers }}"
+  register: pve_lxc_io_limits_removed
+  changed_when: "'removed' in pve_lxc_io_limits_removed.stdout"
+
+- name: Deploy the I/O limit script
+  ansible.builtin.template:
+    src: lxc-io-limits.sh.j2
+    dest: /usr/local/bin/lxc-io-limits.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Deploy the I/O limit service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - lxc-io-limits.service
+    - lxc-io-limits.timer
+
+- name: Enable and start the I/O limit timer
+  ansible.builtin.systemd:
+    name: lxc-io-limits.timer
+    enabled: true
+    state: started
+    daemon_reload: true
