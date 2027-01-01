@@ -147,7 +147,7 @@ or 120 % used) pages.
       the Dependency Dashboard. Revisit Nextcloud with Nextcloud 36, which lists 19.
       Done: all five CNPG clusters on 19.0 with identical row counts (#1668, #1672,
       #1673, #1675, #1677), Authelia's Pi standby reseeded on 19, Nextcloud 35 (#1679).
-- [ ] Delete the PostgreSQL 17 barman catalogs in Garage, `s3://cnpg-backups/<name>/postgres-<name>/`
+- [x] Delete the PostgreSQL 17 barman catalogs in Garage, `s3://cnpg-backups/<name>/postgres-<name>/`
       for authelia, firefly, n8n, scanopy and synapse (1308 objects, 923 MB, 732 MB of it
       n8n). Nothing archives there since the upgrades, so the ObjectStore retention no
       longer prunes them (`kubernetes/system/postgres/README.md`). Due after 2026-12-26 18:41 UTC: with the 7-day recovery
