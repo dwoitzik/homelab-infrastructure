@@ -41,14 +41,16 @@ of them a single failed probe.
 Use the Workbook windows and burn rates unchanged, and handle the low probe volume with
 `for:` instead of changing thresholds:
 
-- `SLOAvailabilityFastBurn`: 14.4x on 1h and 5m, `for: 10m`, severity `critical`.
-- `SLOAvailabilitySlowBurn`: 6x on 6h and 30m, `for: 1h`, severity `critical`.
+- `SLOAvailabilityFastBurn`: 14.4x on 1h and 5m, `for: 10m`, at least 3 failed probes in
+  5m, severity `critical`.
+- `SLOAvailabilitySlowBurn`: 6x on 6h and 30m, `for: 1h`, at least 10 failed probes in
+  6h, severity `critical`.
 - `SLOAvailabilityBudgetBurn`: 1x on 3d and 6h, `for: 1h`, severity `warning`.
 
 The `for:` makes a page need failures that keep recurring inside the short window for
 10 minutes (fast) or an hour (slow), which a lone failed probe cannot do. Page volume
 on the replay stays at the old level (~9 vs ~10 episodes) while the windows and burn
-rates become the standard ones. Detection of a hard outage takes about 11 minutes
+rates become the standard ones. Detection of a hard outage takes about 13 minutes
 instead of about 3; for a homelab that is acceptable.
 
 Only the two page alerts are `critical`, so only they match the severity=critical
@@ -70,6 +72,9 @@ the threshold. A `rate3d` recording rule was added and the unused `rate2h` dropp
   this.
 - **Require a minimum count of failed probes.** Works, but it is a second threshold
   that drifts from the burn-rate math; `for:` keeps the rules readable.
+  Adopted later on top of `for:`: scattered 5s timeouts while the nightly backups load
+  the disk keep both windows above the threshold for 10 minutes (five of them in 22
+  minutes paged once), although the service was up.
 
 ## Consequences
 
