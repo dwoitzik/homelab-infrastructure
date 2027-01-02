@@ -123,7 +123,7 @@ spec:
                   "podResources": {
                     "cpuRequest": "10m",
                     "cpuLimit": "1000m",
-                    "memoryRequest": "32Mi",
+                    "memoryRequest": "1Mi",
                     "memoryLimit": "1Gi"
                   }
                 }
