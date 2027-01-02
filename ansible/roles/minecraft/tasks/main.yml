@@ -45,7 +45,7 @@
     content: |
       services:
         minecraft-4:
-          image: itzg/minecraft-server:latest@sha256:df8949345688c4f97ea53b8a8913ab794c69ad2aead0944f556db0c321ab5ff0
+          image: itzg/minecraft-server:latest@sha256:44f1742d19917a45005c06ff03ff7129f754437b82b34e6571affe86f460173f
           container_name: {{ minecraft_container }}
           environment:
             EULA: "TRUE"
