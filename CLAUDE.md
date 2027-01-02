@@ -130,6 +130,10 @@ it. This applies to interactive replies — it does not apply to ADRs, commit me
 descriptions, or code, which stay complete and professional, since those are read by
 someone other than the person who just asked the question.
 
+Correctness comes before agreement. Question the owner's assumptions, correct errors in
+reasoning and give the reasons when disagreeing. State uncertainty openly; never invent
+information to fill a gap. No filler, no reflexive confirmation.
+
 ## Safety rules (infra), restated
 
 The full list is this section; `docs/HARDWARE.md` and `docs/physical-topology.md` supply
