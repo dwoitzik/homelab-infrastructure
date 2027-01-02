@@ -97,8 +97,8 @@ deliberately tiny (10m, 1Mi): Velero binds each pod to the source pod's node wit
 `nodeName`, so the scheduler never looks for room, and a node whose memory requests are
 full makes the kubelet reject the pod (`OutOfmemory`) and Velero cancel that
 PodVolumeBackup, which turns the whole backup PartiallyFailed.
-Node-agent reads the ConfigMap at start, so a change needs a node-agent restart (the
-chart rollout does that when the values change).
+Node-agent reads the ConfigMap at start and the chart does not restart it on a change:
+run `kubectl -n velero rollout restart ds/node-agent` after the sync.
 
 ## How to restore
 
