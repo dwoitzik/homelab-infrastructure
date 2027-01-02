@@ -1,6 +1,7 @@
 # 99.9% availability over 30d for every blackbox-* probe job (not ha-standby-*, which is down by design); ADR-085.
 # Only the page alerts are critical (Discord); the 3d ticket is warning (not routed).
-# The page rules need for: because one failed probe in 60/h already exceeds 14.4x.
+# One failed probe in 60/h already exceeds 14.4x, so the page rules also need for: and a
+# minimum number of failed probes. Single timeouts during the nightly backups do not page.
 
 ---
 apiVersion: monitoring.coreos.com/v1
@@ -58,6 +59,8 @@ spec:
             (1 - job_instance:probe_success:rate1h) / (1 - 0.999) > 14.4
             and
             (1 - job_instance:probe_success:rate5m) / (1 - 0.999) > 14.4
+            and on(job, instance)
+            (count_over_time(probe_success{job=~"blackbox-.*"}[5m]) - sum_over_time(probe_success{job=~"blackbox-.*"}[5m])) >= 3
           for: 10m
           labels:
             severity: critical
@@ -75,6 +78,8 @@ spec:
             (1 - job_instance:probe_success:rate6h) / (1 - 0.999) > 6
             and
             (1 - job_instance:probe_success:rate30m) / (1 - 0.999) > 6
+            and on(job, instance)
+            (count_over_time(probe_success{job=~"blackbox-.*"}[6h]) - sum_over_time(probe_success{job=~"blackbox-.*"}[6h])) >= 10
           for: 1h
           labels:
             severity: critical
